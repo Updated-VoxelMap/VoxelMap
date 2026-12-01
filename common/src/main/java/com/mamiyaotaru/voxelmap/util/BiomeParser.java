@@ -16,10 +16,7 @@ public class BiomeParser {
         String[] lineParts = line.split(" ");
 
         int id = Integer.parseInt(lineParts[0]);
-        Biome biome = world.registryAccess().lookupOrThrow(Registries.BIOME).get(Identifier.parse(lineParts[1])).get().value();
-        if (biome != null) {
-            map.forcePut(biome, id);
-        }
+        world.registryAccess().lookupOrThrow(Registries.BIOME).get(Identifier.parse(lineParts[1])).ifPresent(biome -> map.forcePut(biome.value(), id));
     }
 
     public static void populateLegacyBiomeMap(ClientLevel world, BiMap<Biome, Integer> map) {

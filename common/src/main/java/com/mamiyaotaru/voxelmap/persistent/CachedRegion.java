@@ -12,7 +12,7 @@ import com.mamiyaotaru.voxelmap.util.MutableBlockPos;
 import com.mamiyaotaru.voxelmap.util.TextUtils;
 import com.mojang.blaze3d.platform.NativeImage;
 import java.io.File;
-import java.io.FileOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Arrays;
@@ -23,6 +23,7 @@ import java.util.Properties;
 import java.util.Scanner;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
@@ -30,6 +31,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -53,6 +55,8 @@ public class CachedRegion {
     private final static int CHUNKS_WIDTH = 16;
     private final static int CHUNK_BLOCKS = 16;
     public final static int REGION_WIDTH = CHUNKS_WIDTH * CHUNK_BLOCKS;
+    public static final int FOG_EDGE = 10;
+    public static final int FOG_COLOR = 0xFF222222;
     public static final EmptyCachedRegion EMPTY_REGION = new EmptyCachedRegion();
 
     private long mostRecentView;
@@ -72,7 +76,7 @@ public class CachedRegion {
     private int x;
     private int z;
     private boolean empty = true;
-    private boolean liveChunksUpdated;
+    private volatile boolean liveChunksUpdated;
     boolean remoteWorld;
     private final boolean[] liveChunkUpdateQueued = new boolean[CHUNKS_WIDTH * CHUNKS_WIDTH];
     private final boolean[] chunkUpdateQueued = new boolean[CHUNKS_WIDTH * CHUNKS_WIDTH];
@@ -89,7 +93,7 @@ public class CachedRegion {
     boolean dataUpdated;
     boolean dataUpdateQueued;
     boolean loaded;
-    boolean closed;
+    volatile boolean closed;
     private static final Object anvilLock = new Object();
     private static final ReadWriteLock tickLock = new ReentrantReadWriteLock();
     private static int loadedChunkCount;
@@ -113,9 +117,7 @@ public class CachedRegion {
 
         String dimensionName = VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(world).getStorageName();
         this.dimensionNamePathPart = TextUtils.scrubNameFile(dimensionName);
-        boolean knownUnderground;
-        knownUnderground = dimensionName.toLowerCase().contains("erebus");
-        this.underground = world.dimensionType().cardinalLightType() != CardinalLighting.Type.NETHER && !world.dimensionType().hasSkyLight() || world.dimensionType().hasCeiling() || knownUnderground;
+        this.underground = isUnderground(world, dimensionName);
         this.remoteWorld = !VoxelConstants.getMinecraft().hasSingleplayerServer();
         persistentMap.getSettingsAndLightingChangeNotifier().addObserver(this);
         this.x = x;
@@ -138,6 +140,10 @@ public class CachedRegion {
 
         Arrays.fill(this.liveChunkUpdateQueued, false);
         Arrays.fill(this.chunkUpdateQueued, false);
+    }
+
+    static boolean isUnderground(ClientLevel world, String dimensionName) {
+        return world.dimensionType().cardinalLightType() != CardinalLighting.Type.NETHER && !world.dimensionType().hasSkyLight() || world.dimensionType().hasCeiling() || dimensionName.toLowerCase().contains("erebus");
     }
 
     public void renameSubworld(String oldName, String newName) {
@@ -171,7 +177,10 @@ public class CachedRegion {
         this.displayOptionsChanged = true;
     }
 
-    public void refresh(boolean forceCompress) {
+    public synchronized void refresh(boolean forceCompress) {
+        if (this.closed) {
+            return;
+        }
         this.mostRecentView = System.currentTimeMillis();
         if (this.future != null && (this.future.isDone() || this.future.isCancelled())) {
             this.refreshQueued = false;
@@ -263,6 +272,9 @@ public class CachedRegion {
                 this.persistentMap.getAndStoreData(this.data, chunk.getLevel(), chunk, this.blockPos, this.underground, this.x * REGION_WIDTH, this.z * REGION_WIDTH, chunkX * CHUNK_BLOCKS + t, chunkZ * CHUNK_BLOCKS + s);
             }
         }
+        if (this.data.takeChanged()) {
+            this.persistentMap.markChunkChanged(this.x * CHUNKS_WIDTH + chunkX, this.z * CHUNKS_WIDTH + chunkZ);
+        }
 
         this.empty = false;
         this.liveChunksUpdated = true;
@@ -270,7 +282,7 @@ public class CachedRegion {
     }
 
     private boolean isChunkEmptyOrUnlit(LevelChunk chunk) {
-        return this.closed || chunk.isEmpty() || !chunk.getPersistedStatus().isOrAfter(ChunkStatus.FULL);
+        return this.isChunkEmpty(chunk) || !chunk.getLevel().getLightEngine().lightOnInColumn(SectionPos.getZeroNode(chunk.getPos().x(), chunk.getPos().z()));
     }
 
     private boolean isChunkEmpty(LevelChunk chunk) {
@@ -455,71 +467,78 @@ public class CachedRegion {
         }
     }
 
+    static int readCachedData(File cachedRegionFile, ClientLevel world, CompressibleMapData data) throws IOException {
+        try (ZipFile zFile = new ZipFile(cachedRegionFile)) {
+            ZipEntry ze = zFile.getEntry("data");
+            InputStream is = zFile.getInputStream(ze);
+            byte[] decompressedByteData = is.readAllBytes();
+            is.close();
+            ze = zFile.getEntry("key");
+            is = zFile.getInputStream(ze);
+            BiMap<BlockState, Integer> blockstateMap = HashBiMap.create();
+            Scanner sc = new Scanner(is);
+
+            while (sc.hasNextLine()) {
+                BlockStateParser.parseLine(sc.nextLine(), blockstateMap);
+            }
+            sc.close();
+            is.close();
+
+            BiMap<Biome, Integer> biomeMap = HashBiMap.create();
+            ze = zFile.getEntry("biomes");
+            if (ze != null) {
+                is = zFile.getInputStream(ze);
+                sc = new Scanner(is);
+
+                while (sc.hasNextLine()) {
+                    BiomeParser.parseLine(world, sc.nextLine(), biomeMap);
+                }
+            } else {
+                BiomeParser.populateLegacyBiomeMap(world, biomeMap);
+            }
+
+            sc.close();
+            is.close();
+            int version = 1;
+            ze = zFile.getEntry("control");
+            if (ze != null) {
+                is = zFile.getInputStream(ze);
+                if (is != null) {
+                    Properties properties = new Properties();
+                    properties.load(is);
+                    String versionString = properties.getProperty("version", "1");
+
+                    try {
+                        version = Integer.parseInt(versionString);
+                    } catch (NumberFormatException ignored) {}
+
+                    is.close();
+                }
+            }
+
+            if (decompressedByteData.length == data.getExpectedDataLength(version)) {
+                data.setData(decompressedByteData, blockstateMap, biomeMap, version);
+                return version;
+            }
+            VoxelConstants.getLogger().warn("failed to load data from " + cachedRegionFile.getPath());
+            return -version;
+        }
+    }
+
     private void loadCachedData() {
         try {
             File cachedRegionFileDir = VoxelConstants.getVoxelMapInstance().getDataStore().getWorldCacheDir(this.subworldNamePathPart + this.dimensionNamePathPart);
             cachedRegionFileDir.mkdirs();
             File cachedRegionFile = new File(cachedRegionFileDir, "/" + this.key + ".zip");
+            ThreadManager.awaitSave(cachedRegionFile.toPath());
             if (cachedRegionFile.exists()) {
-                try (ZipFile zFile = new ZipFile(cachedRegionFile)) {
-                    ZipEntry ze = zFile.getEntry("data");
-                    InputStream is = zFile.getInputStream(ze);
-                    byte[] decompressedByteData = is.readAllBytes();
-                    is.close();
-                    ze = zFile.getEntry("key");
-                    is = zFile.getInputStream(ze);
-                    BiMap<BlockState, Integer> blockstateMap = HashBiMap.create();
-                    Scanner sc = new Scanner(is);
-
-                    while (sc.hasNextLine()) {
-                        BlockStateParser.parseLine(sc.nextLine(), blockstateMap);
-                    }
-                    sc.close();
-                    is.close();
-
-                    BiMap<Biome, Integer> biomeMap = HashBiMap.create();
-                    ze = zFile.getEntry("biomes");
-                    if (ze != null) {
-                        is = zFile.getInputStream(ze);
-                        sc = new Scanner(is);
-
-                        while (sc.hasNextLine()) {
-                            BiomeParser.parseLine(world, sc.nextLine(), biomeMap);
-                        }
-                    } else {
-                        BiomeParser.populateLegacyBiomeMap(world, biomeMap);
-                    }
-
-                    sc.close();
-                    is.close();
-                    int version = 1;
-                    ze = zFile.getEntry("control");
-                    if (ze != null) {
-                        is = zFile.getInputStream(ze);
-                        if (is != null) {
-                            Properties properties = new Properties();
-                            properties.load(is);
-                            String versionString = properties.getProperty("version", "1");
-
-                            try {
-                                version = Integer.parseInt(versionString);
-                            } catch (NumberFormatException ignored) {}
-
-                            is.close();
-                        }
-                    }
-
-                    if (decompressedByteData.length == this.data.getExpectedDataLength(version)) {
-                        this.data.setData(decompressedByteData, blockstateMap, biomeMap, version);
-                        this.empty = false;
-                        this.dataUpdated = true;
-                    } else {
-                        VoxelConstants.getLogger().warn("failed to load data from " + cachedRegionFile.getPath());
-                    }
-
-                    if (version < 2) {
-                        this.liveChunksUpdated = true;
-                    }
+                int version = readCachedData(cachedRegionFile, this.world, this.data);
+                if (version > 0) {
+                    this.empty = false;
+                    this.dataUpdated = true;
+                }
+                if (Math.abs(version) < 2) {
+                    this.liveChunksUpdated = true;
                 }
             }
         } catch (Exception ex) {
@@ -530,47 +549,53 @@ public class CachedRegion {
 
     private void saveData(boolean newThread) {
         if (this.liveChunksUpdated && !this.worldNamePathPart.isEmpty()) {
+            this.liveChunksUpdated = false;
+            File target = new File(VoxelConstants.getVoxelMapInstance().getDataStore().getWorldCacheDir(this.subworldNamePathPart + this.dimensionNamePathPart), this.key + ".zip");
             if (newThread) {
-                ThreadManager.saveExecutorService.execute(() -> {
-                    if (VoxelConstants.DEBUG) {
-                        VoxelConstants.getLogger().info("Saving region file for " + CachedRegion.this.x + "," + CachedRegion.this.z + " in " + CachedRegion.this.worldNamePathPart + "/" + CachedRegion.this.subworldNamePathPart + CachedRegion.this.dimensionNamePathPart);
-                    }
-                    CachedRegion.this.threadLock.lock();
+                try {
+                    ThreadManager.submitSave(target.toPath(), () -> {
+                        if (VoxelConstants.DEBUG) {
+                            VoxelConstants.getLogger().info("Saving region file for " + CachedRegion.this.x + "," + CachedRegion.this.z + " in " + CachedRegion.this.worldNamePathPart + "/" + CachedRegion.this.subworldNamePathPart + CachedRegion.this.dimensionNamePathPart);
+                        }
+                        CachedRegion.this.threadLock.lock();
 
-                    try {
-                        CachedRegion.this.doSave();
-                    } catch (Exception ex) {
-                        VoxelConstants.getLogger().error("Failed to save region file for " + CachedRegion.this.x + "," + CachedRegion.this.z + " in " + CachedRegion.this.worldNamePathPart + "/" + CachedRegion.this.subworldNamePathPart + CachedRegion.this.dimensionNamePathPart, ex);
-                    } finally {
-                        CachedRegion.this.threadLock.unlock();
-                    }
-                    if (VoxelConstants.DEBUG) {
-                        VoxelConstants.getLogger().info("Finished saving region file for " + CachedRegion.this.x + "," + CachedRegion.this.z + " in " + CachedRegion.this.worldNamePathPart + "/" + CachedRegion.this.subworldNamePathPart + CachedRegion.this.dimensionNamePathPart + " ("
-                                + ThreadManager.saveExecutorService.getQueue().size() + ")");
-                    }
-                });
+                        try {
+                            CachedRegion.this.doSave(target);
+                        } catch (Exception ex) {
+                            CachedRegion.this.liveChunksUpdated = true;
+                            VoxelConstants.getLogger().error("Failed to save region file for " + CachedRegion.this.x + "," + CachedRegion.this.z + " in " + CachedRegion.this.worldNamePathPart + "/" + CachedRegion.this.subworldNamePathPart + CachedRegion.this.dimensionNamePathPart, ex);
+                        } finally {
+                            CachedRegion.this.threadLock.unlock();
+                        }
+                        if (VoxelConstants.DEBUG) {
+                            VoxelConstants.getLogger().info("Finished saving region file for " + CachedRegion.this.x + "," + CachedRegion.this.z + " in " + CachedRegion.this.worldNamePathPart + "/" + CachedRegion.this.subworldNamePathPart + CachedRegion.this.dimensionNamePathPart + " ("
+                                    + ThreadManager.saveExecutorService.getQueue().size() + ")");
+                        }
+                    });
+                } catch (RejectedExecutionException ex) {
+                    this.liveChunksUpdated = true;
+                    VoxelConstants.getLogger().error("Could not queue region save for " + this.x + "," + this.z, ex);
+                }
             } else {
                 try {
-                    this.doSave();
+                    this.doSave(target);
                 } catch (Exception ex) {
+                    this.liveChunksUpdated = true;
                     VoxelConstants.getLogger().error(ex);
                 }
             }
-
-            this.liveChunksUpdated = false;
         }
 
     }
 
-    private void doSave() throws IOException {
+    private void doSave(File cachedRegionFile) throws IOException {
         BiMap<BlockState, Integer> stateToInt = this.data.getStateToInt();
         BiMap<Biome, Integer> biomeToInt = this.data.getBiomeToInt();
         byte[] byteArray = this.data.getData();
         if (byteArray.length == this.data.getExpectedDataLength(CompressibleMapData.DATA_VERSION)) {
-            File cachedRegionFileDir = VoxelConstants.getVoxelMapInstance().getDataStore().getWorldCacheDir(this.subworldNamePathPart + this.dimensionNamePathPart);
-            cachedRegionFileDir.mkdirs();
-            File cachedRegionFile = new File(cachedRegionFileDir, "/" + this.key + ".zip");
-            try (FileOutputStream fos = new FileOutputStream(cachedRegionFile); ZipOutputStream zos = new ZipOutputStream(fos)) {
+            cachedRegionFile.getParentFile().mkdirs();
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream(byteArray.length + 4096);
+            try (ZipOutputStream zos = new ZipOutputStream(bytes)) {
                 ZipEntry ze = new ZipEntry("data");
                 ze.setSize(byteArray.length);
                 zos.putNextEntry(ze);
@@ -619,6 +644,7 @@ public class CachedRegion {
                 zos.write(keyByteArray);
                 zos.closeEntry();
             }
+            ThreadManager.writeAtomically(cachedRegionFile.toPath(), bytes.toByteArray());
         } else {
             VoxelConstants.getLogger().warn("Data array wrong size: " + byteArray.length + "for " + this.x + "," + this.z + " in " + this.worldNamePathPart + "/" + this.subworldNamePathPart + this.dimensionNamePathPart);
         }
@@ -626,10 +652,16 @@ public class CachedRegion {
     }
 
     private void fillImage() {
+        int[] colors = new int[REGION_WIDTH * REGION_WIDTH];
         for (int t = 0; t < REGION_WIDTH; ++t) {
             for (int s = 0; s < REGION_WIDTH; ++s) {
-                int color24 = this.persistentMap.getPixelColor(this.data, this.world, this.blockPos, this.loopBlockPos, this.underground, 8, this.x * REGION_WIDTH, this.z * REGION_WIDTH, t, s);
-                this.image.setRGB(t, s, color24);
+                colors[s * REGION_WIDTH + t] = this.persistentMap.getPixelColor(this.data, this.world, this.blockPos, this.loopBlockPos, this.underground, 8, this.x * REGION_WIDTH, this.z * REGION_WIDTH, t, s);
+            }
+        }
+        this.image.setFog(FogMask.build(colors, REGION_WIDTH));
+        for (int t = 0; t < REGION_WIDTH; ++t) {
+            for (int s = 0; s < REGION_WIDTH; ++s) {
+                this.image.setRGB(t, s, colors[s * REGION_WIDTH + t]);
             }
         }
         this.image.generateMipmaps();
@@ -684,7 +716,7 @@ public class CachedRegion {
     }
 
     public Identifier getTextureLocation(float zoom) {
-        if (this.image != null) {
+        if (this.image != null && !this.closed) {
             if (!this.refreshingImage) {
                 synchronized (this.image) {
                     if (this.imageChanged) {
@@ -700,6 +732,10 @@ public class CachedRegion {
         }
     }
 
+    public Identifier getFogLocation() {
+        return this.image != null && !this.closed ? this.image.getFogLocation() : null;
+    }
+
     public CompressibleMapData getMapData() {
         return this.data;
     }
@@ -710,6 +746,10 @@ public class CachedRegion {
 
     public boolean isEmpty() {
         return this.empty;
+    }
+
+    public boolean isUnderground() {
+        return this.underground;
     }
 
     public int getHeightAt(int blockX, int blockZ) {
@@ -751,11 +791,13 @@ public class CachedRegion {
     }
 
     public void cleanup() {
-        this.closed = true;
-        this.queuedToCompress = true;
-        if (this.future != null) {
-            this.future.cancel(false);
+        synchronized (this) {
+            this.closed = true;
+            if (this.future != null) {
+                this.future.cancel(false);
+            }
         }
+        this.queuedToCompress = true;
 
         this.persistentMap.getSettingsAndLightingChangeNotifier().removeObserver(this);
         if (this.image != null) {
@@ -827,7 +869,7 @@ public class CachedRegion {
                     CachedRegion.this.dataUpdateQueued = false;
                 }
 
-                if (CachedRegion.this.dataUpdated || CachedRegion.this.displayOptionsChanged) {
+                while (CachedRegion.this.dataUpdated || CachedRegion.this.displayOptionsChanged) {
                     CachedRegion.this.dataUpdated = false;
                     CachedRegion.this.displayOptionsChanged = false;
                     CachedRegion.this.refreshingImage = true;

@@ -47,4 +47,24 @@ public class VoxelMapGuiGraphics {
         graphics.guiRenderState.addGuiElement(new FourColoredRectangleRenderState(
                 RenderPipelines.GUI, TextureSetup.noTexture(), new Matrix3x2f(graphics.pose()), x0, y0, x1, y1, color00, color10, color01, color11, graphics.scissorStack.peek()));
     }
+
+    public static void quad(GuiGraphicsExtractor graphics, float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3, int color) {
+        graphics.guiRenderState.addGuiElement(new QuadRenderState(new Matrix3x2f(graphics.pose()), x0, y0, x1, y1, x2, y2, x3, y3, color, graphics.scissorStack.peek()));
+    }
+
+    public static void triangle(GuiGraphicsExtractor graphics, float x0, float y0, float x1, float y1, float x2, float y2, int color) {
+        quad(graphics, x0, y0, x1, y1, x2, y2, x2, y2, color);
+    }
+
+    public static void line(GuiGraphicsExtractor graphics, float x0, float y0, float x1, float y1, float width, int color) {
+        float dx = x1 - x0;
+        float dy = y1 - y0;
+        float length = (float) Math.sqrt(dx * dx + dy * dy);
+        if (length < 1.0E-6F) {
+            return;
+        }
+        float nx = -dy / length * width / 2.0F;
+        float ny = dx / length * width / 2.0F;
+        quad(graphics, x0 + nx, y0 + ny, x0 - nx, y0 - ny, x1 - nx, y1 - ny, x1 + nx, y1 + ny, color);
+    }
 }

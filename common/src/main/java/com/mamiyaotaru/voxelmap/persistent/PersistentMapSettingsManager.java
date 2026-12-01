@@ -23,6 +23,15 @@ public class PersistentMapSettingsManager implements ISubSettingsManager {
     public boolean showWaypoints = true;
     public boolean showWaypointNames = true;
     public boolean showDistantWaypoints = true;
+    public boolean showGrid = false;
+    public boolean realisticNight = false;
+    public boolean worldmap3d = false;
+    public int exportArea = 0;
+    public int exportScale = 1;
+    public int exportUnexplored = 0;
+    public boolean exportWaypoints = true;
+    public boolean exportGrid = false;
+    public boolean exportOverlays = true;
 
     @Override
     public void loadAll(File settingsFile) {
@@ -41,7 +50,16 @@ public class PersistentMapSettingsManager implements ISubSettingsManager {
                     case "Show Worldmap Waypoints" -> showWaypoints = Boolean.parseBoolean(curLine[1]);
                     case "Show Worldmap Waypoint Names" -> showWaypointNames = Boolean.parseBoolean(curLine[1]);
                     case "Show Worldmap Distant Waypoints" -> showDistantWaypoints = Boolean.parseBoolean(curLine[1]);
+                    case "Show Worldmap Grid" -> showGrid = Boolean.parseBoolean(curLine[1]);
+                    case "Worldmap Realistic Night" -> realisticNight = Boolean.parseBoolean(curLine[1]);
+                    case "Worldmap 3D" -> worldmap3d = Boolean.parseBoolean(curLine[1]);
                     case "Output Images" -> outputImages = Boolean.parseBoolean(curLine[1]);
+                    case "Worldmap Export Area" -> exportArea = Integer.parseInt(curLine[1]);
+                    case "Worldmap Export Scale" -> exportScale = Integer.parseInt(curLine[1]);
+                    case "Worldmap Export Unexplored" -> exportUnexplored = Integer.parseInt(curLine[1]);
+                    case "Worldmap Export Waypoints" -> exportWaypoints = Boolean.parseBoolean(curLine[1]);
+                    case "Worldmap Export Grid" -> exportGrid = Boolean.parseBoolean(curLine[1]);
+                    case "Worldmap Export Overlays" -> exportOverlays = Boolean.parseBoolean(curLine[1]);
                 }
             }
 
@@ -72,6 +90,15 @@ public class PersistentMapSettingsManager implements ISubSettingsManager {
         out.println("Show Worldmap Waypoints:" + showWaypoints);
         out.println("Show Worldmap Waypoint Names:" + showWaypointNames);
         out.println("Show Worldmap Distant Waypoints:" + showDistantWaypoints);
+        out.println("Show Worldmap Grid:" + showGrid);
+        out.println("Worldmap Realistic Night:" + realisticNight);
+        out.println("Worldmap 3D:" + worldmap3d);
+        out.println("Worldmap Export Area:" + exportArea);
+        out.println("Worldmap Export Scale:" + exportScale);
+        out.println("Worldmap Export Unexplored:" + exportUnexplored);
+        out.println("Worldmap Export Waypoints:" + exportWaypoints);
+        out.println("Worldmap Export Grid:" + exportGrid);
+        out.println("Worldmap Export Overlays:" + exportOverlays);
     }
 
     @Override
@@ -81,6 +108,7 @@ public class PersistentMapSettingsManager implements ISubSettingsManager {
             case SHOW_WAYPOINTS -> showWaypoints && VoxelConstants.getVoxelMapInstance().getMapOptions().waypointsAllowed;
             case SHOW_WAYPOINT_NAMES -> showWaypointNames && VoxelConstants.getVoxelMapInstance().getMapOptions().waypointsAllowed;
             case SHOW_DISTANT_WAYPOINTS -> showDistantWaypoints && VoxelConstants.getVoxelMapInstance().getMapOptions().waypointsAllowed;
+            case SHOW_WORLDMAP_GRID -> showGrid;
 
             default -> throw new IllegalArgumentException("Invalid boolean value! Add code to handle EnumOptionMinimap: " + option.getName());
         };
@@ -93,6 +121,7 @@ public class PersistentMapSettingsManager implements ISubSettingsManager {
             case SHOW_WAYPOINTS -> showWaypoints = !showWaypoints;
             case SHOW_WAYPOINT_NAMES -> showWaypointNames = !showWaypointNames;
             case SHOW_DISTANT_WAYPOINTS -> showDistantWaypoints = !showDistantWaypoints;
+            case SHOW_WORLDMAP_GRID -> showGrid = !showGrid;
 
             default -> throw new IllegalArgumentException("Invalid boolean value! Add code to handle EnumOptionMinimap: " + option.getName());
         }

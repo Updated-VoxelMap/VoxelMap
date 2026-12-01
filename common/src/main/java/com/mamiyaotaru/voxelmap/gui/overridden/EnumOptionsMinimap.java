@@ -64,6 +64,7 @@ public enum EnumOptionsMinimap {
     SHOW_WAYPOINTS("options.worldmap.showWaypoints", Type.BOOLEAN),
     SHOW_WAYPOINT_NAMES("options.worldmap.showWaypointNames", Type.BOOLEAN),
     SHOW_DISTANT_WAYPOINTS("options.worldmap.showDistantWaypoints", Type.BOOLEAN),
+    SHOW_WORLDMAP_GRID("options.voxelmap.worldmap.grid", Type.BOOLEAN),
     MIN_ZOOM("options.worldmap.minZoom", Type.FLOAT),
     MAX_ZOOM("options.worldmap.maxZoom", Type.FLOAT),
     CACHE_SIZE("options.worldmap.cacheSize", Type.FLOAT);

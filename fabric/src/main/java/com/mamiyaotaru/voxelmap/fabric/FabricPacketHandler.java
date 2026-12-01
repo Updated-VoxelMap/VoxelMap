@@ -1,5 +1,8 @@
 package com.mamiyaotaru.voxelmap.fabric;
 
+import com.mamiyaotaru.voxelmap.overlay.OverlayManager;
+import com.mamiyaotaru.voxelmap.packets.VoxelMapIconRequestPayload;
+import com.mamiyaotaru.voxelmap.packets.VoxelMapOverlayPayload;
 import com.mamiyaotaru.voxelmap.packets.VoxelMapSettingsPayload;
 import com.mamiyaotaru.voxelmap.packets.VoxelMapWorldIdPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationNetworking;
@@ -20,6 +23,9 @@ public class FabricPacketHandler {
         PayloadTypeRegistry.clientboundConfiguration().register(VoxelMapWorldIdPayload.PACKET_ID, VoxelMapWorldIdPayload.PACKET_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(VoxelMapWorldIdPayload.PACKET_ID, VoxelMapWorldIdPayload.PACKET_CODEC);
         PayloadTypeRegistry.serverboundConfiguration().register(VoxelMapWorldIdPayload.PACKET_ID, VoxelMapWorldIdPayload.PACKET_CODEC);
+
+        PayloadTypeRegistry.clientboundPlay().register(VoxelMapOverlayPayload.PACKET_ID, VoxelMapOverlayPayload.PACKET_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(VoxelMapIconRequestPayload.PACKET_ID, VoxelMapIconRequestPayload.PACKET_CODEC);
     }
 
     public static void initClient() {
@@ -32,6 +38,8 @@ public class FabricPacketHandler {
         // Receive WorldID
         ClientPlayNetworking.registerGlobalReceiver(VoxelMapWorldIdPayload.PACKET_ID, (payload, _) -> VoxelMapWorldIdPayload.parse(payload));
         ClientConfigurationNetworking.registerGlobalReceiver(VoxelMapWorldIdPayload.PACKET_ID, (payload, _) -> VoxelMapWorldIdPayload.parse(payload));
+
+        ClientPlayNetworking.registerGlobalReceiver(VoxelMapOverlayPayload.PACKET_ID, (payload, _) -> OverlayManager.receive(payload.data()));
     }
 
     public static void initServer() {

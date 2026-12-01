@@ -1,11 +1,13 @@
 package com.mamiyaotaru.voxelmap;
 
+import com.mamiyaotaru.voxelmap.util.DimensionScale;
 import com.mamiyaotaru.voxelmap.gui.GuiAddWaypoint;
 import com.mamiyaotaru.voxelmap.gui.GuiWaypoints;
 import com.mamiyaotaru.voxelmap.gui.overridden.EnumOptionsMinimap;
 import com.mamiyaotaru.voxelmap.interfaces.AbstractMapData;
 import com.mamiyaotaru.voxelmap.interfaces.IChangeObserver;
 import com.mamiyaotaru.voxelmap.interfaces.IReloadListener;
+import com.mamiyaotaru.voxelmap.persistent.PathTrail;
 import com.mamiyaotaru.voxelmap.persistent.GuiPersistentMap;
 import com.mamiyaotaru.voxelmap.rendering.CachedProjectionMatrixBuffer;
 import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
@@ -351,6 +353,15 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
 
     public void onTickInGame(GuiGraphicsExtractor graphics) {
         this.rotationFactor = this.options.oldNorth ? 90 : 0;
+        if (this.options.map3dCapture == 3 && minecraft.level != null && minecraft.player != null && minecraft.gui.screen() == null) {
+            VoxelConstants.getVoxelMapInstance().getPersistentMap().getColumnStore().recordVisit(minecraft.player.getBlockX(), minecraft.player.getBlockZ());
+        }
+        if (this.options.pathTrail && minecraft.level != null && minecraft.player != null) {
+            PathTrail.record(minecraft.level, minecraft.player.getX(), minecraft.player.getZ());
+        }
+        if (this.options.minimapCacheShown() && VoxelConstants.getVoxelMapInstance().getPersistentMap().takeCacheMiss()) {
+            this.forceFullRender(true);
+        }
 
         if (minecraft.gui.screen() == null && this.options.keyBindMenu.consumeClick()) {
             minecraft.gui.setScreen(new GuiPersistentMap(null));
@@ -380,7 +391,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
 
                 TreeSet<DimensionContainer> dimensions = new TreeSet<>();
                 dimensions.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().level()));
-                double dimensionScale = VoxelConstants.getPlayer().level().dimensionType().coordinateScale();
+                double dimensionScale = DimensionScale.of(VoxelConstants.getPlayer().level().dimensionType());
                 Waypoint newWaypoint = new Waypoint("", (int) (GameVariableAccessShim.xCoord() * dimensionScale), (int) (GameVariableAccessShim.zCoord() * dimensionScale), GameVariableAccessShim.yCoord(), true, r, g, b, "",
                         VoxelConstants.getVoxelMapInstance().getWaypointManager().getCurrentSubworldDescriptor(false), dimensions);
                 minecraft.gui.setScreen(new GuiAddWaypoint(null, newWaypoint, false));
@@ -914,6 +925,16 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
     }
 
     private int getPixelColor(boolean needBiome, boolean needHeightAndID, boolean needTint, boolean needLight, boolean nether, boolean caves, ClientLevel world, int zoom, int multi, int startX, int startZ, int imageX, int imageY) {
+        if (!nether && !caves && this.options.minimapCacheShown() && !world.getChunkSource().hasChunk((startX + imageX) >> 4, (startZ + imageY) >> 4)) {
+            int cachedColor = VoxelConstants.getVoxelMapInstance().getPersistentMap().getCachedColor(world, startX + imageX, startZ + imageY);
+            if (cachedColor != 0) {
+                this.mapData[zoom].setHeight(imageX, imageY, Short.MIN_VALUE);
+                this.mapData[zoom].setOceanFloorHeight(imageX, imageY, Short.MIN_VALUE);
+                this.mapData[zoom].setTransparentHeight(imageX, imageY, Short.MIN_VALUE);
+                return ARGB.toABGR(cachedColor);
+            }
+        }
+
         int surfaceHeight = Short.MIN_VALUE;
         int seafloorHeight = Short.MIN_VALUE;
         int transparentHeight = Short.MIN_VALUE;
@@ -1557,6 +1578,12 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
             basePass.nextDraw();
             matrixStack.popMatrix();
 
+            matrixStack.pushMatrix();
+            matrixStack.rotate(Axis.ZP.rotationDegrees(options.rotates ? -direction : rotationFactor));
+            matrixStack.scale(scale * matrixScale * multi, scale * matrixScale * multi, 1.0F);
+            MinimapOverlays.drawRegions(basePass, matrixStack, options, GameVariableAccessShim.xCoordDouble(), GameVariableAccessShim.zCoordDouble(), (float) (48.0 * this.zoomScale), (float) this.zoomScaleAdjusted, 0.0F);
+            matrixStack.popMatrix();
+
             if (VoxelConstants.getVoxelMapInstance().getRadar() != null) {
                 VoxelConstants.getVoxelMapInstance().getRadar().onTickInGame(minimapContext);
                 VoxelConstants.getVoxelMapInstance().getRadar().renderMapMobs(basePass, matrixStack, Contact.DisplayState.BELOW_FRAME, 0, 0, scScale, matrixScale);
@@ -1588,6 +1615,9 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         pass.setRenderType(VoxelMapRenderTypes.GUI_TEXTURED_GEQUAL_DEPTH.apply(options.squareMap ? resourceSquareMapFrame : resourceRoundMapFrame));
         pass.submitQuad(matrixStack, x - 32.0F, y - 32.0F, MAP_OVERLAY_DEPTH, 64.0F, 64.0F, 0xFFFFFFFF);
         pass.nextDraw();
+
+        MinimapOverlays.drawMarkers(pass, matrixStack, options, waypointManager.getTextureAtlas(), GameVariableAccessShim.xCoordDouble(), GameVariableAccessShim.zCoordDouble(), x, y, (float) (1.0 / this.zoomScaleAdjusted), options.rotates ? -direction : rotationFactor, options.squareMap, options.squareMap ? 28.5F : 31.0F, MAP_OVERLAY_DEPTH);
+        MinimapOverlays.drawLivePlayers(pass, matrixStack, options, GameVariableAccessShim.xCoordDouble(), GameVariableAccessShim.zCoordDouble(), x, y, (float) (1.0 / this.zoomScaleAdjusted), options.rotates ? -direction : rotationFactor, options.squareMap, options.squareMap ? 28.5F : 31.0F, MAP_OVERLAY_DEPTH, true);
 
         if (options.waypointsAllowed) {
             TextureAtlas textureAtlas = VoxelConstants.getVoxelMapInstance().getWaypointManager().getTextureAtlas();
@@ -1732,6 +1762,18 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         pass.setRenderType(VoxelMapRenderTypes.GUI_TEXTURED_GEQUAL_DEPTH.apply(mapResources[zoom]));
         pass.submitQuad(matrixStack, left, top, MAP_IMAGE_DEPTH, 256.0F, 256.0F, 0xFFFFFFFF);
         pass.nextDraw();
+        float blockScale = (float) (4.0 / this.zoomScale);
+        matrixStack.pushMatrix();
+        matrixStack.translate(scWidth / 2.0F, scHeight / 2.0F, 0.0F);
+        matrixStack.scale(blockScale, blockScale, 1.0F);
+        MinimapOverlays.drawRegions(pass, matrixStack, options, this.lastImageX, this.lastImageZ, (float) (48.0 * this.zoomScale), 1.0F / blockScale, MAP_IMAGE_DEPTH);
+        matrixStack.popMatrix();
+        matrixStack.popMatrix();
+
+        matrixStack.pushMatrix();
+        matrixStack.scale(scaleProj, scaleProj, 1.0F);
+        MinimapOverlays.drawMarkers(pass, matrixStack, options, waypointManager.getTextureAtlas(), this.lastImageX, this.lastImageZ, scWidth / 2.0F, scHeight / 2.0F, blockScale, rotationFactor, true, 124.0F, MAP_OVERLAY_DEPTH);
+        MinimapOverlays.drawLivePlayers(pass, matrixStack, options, this.lastImageX, this.lastImageZ, scWidth / 2.0F, scHeight / 2.0F, blockScale, rotationFactor, true, 124.0F, MAP_OVERLAY_DEPTH, false);
         matrixStack.popMatrix();
 
         if (this.options.biomeOverlay != 0) {

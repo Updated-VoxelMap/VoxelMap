@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.gui;
 
+import net.minecraft.client.Minecraft;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.WaypointManager;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiIconButton;
@@ -94,7 +95,7 @@ class GuiListWaypoints extends AbstractSelectionList<GuiListWaypoints.WaypointIt
 
         while (iterator.hasNext()) {
             Waypoint waypoint = ((WaypointItem) iterator.next()).waypoint;
-            if (!TextUtils.scrubCodes(waypoint.name).toLowerCase().contains(filterString)) {
+            if (!TextUtils.scrubCodes(waypoint.name).toLowerCase().contains(filterString) || (!GuiWaypoints.showDeaths && WaypointManager.deathAge(waypoint) >= 0)) {
                 if (waypoint == parentGui.selectedWaypoint) {
                     parentGui.setSelectedWaypoint(null);
                 }
@@ -159,7 +160,7 @@ class GuiListWaypoints extends AbstractSelectionList<GuiListWaypoints.WaypointIt
             } else if (waypointToggle.isMouseOver(mouseX, mouseY)) {
                 parentGui.setTooltip(waypoint.enabled ? GuiListWaypoints.TOOLTIP_DISABLE : GuiListWaypoints.TOOLTIP_ENABLE);
 
-            } else if (mouseX >= getX() && mouseX <= getX() + getWidth() && mouseY >= getY() && mouseY <= getY() + getHeight()) {
+            } else if (Minecraft.getInstance().getLastInputType().isMouse() && mouseX >= getX() && mouseX <= getX() + getWidth() && mouseY >= getY() && mouseY <= getY() + getHeight()) {
                 parentGui.setTooltip(Component.literal("X: " + waypoint.getX() + ", Y: " + waypoint.getY() + ", Z: " + waypoint.getZ()));
 
             }

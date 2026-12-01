@@ -9,6 +9,7 @@ import com.mamiyaotaru.voxelmap.multiloader.Events;
 import com.mamiyaotaru.voxelmap.multiloader.MultiLoaderManager;
 import com.mamiyaotaru.voxelmap.multiloader.PackRegistrar;
 import com.mamiyaotaru.voxelmap.persistent.PersistentMap;
+import com.mamiyaotaru.voxelmap.map3d.Map3DAutotest;
 import com.mamiyaotaru.voxelmap.persistent.PersistentMapSettingsManager;
 import com.mamiyaotaru.voxelmap.persistent.ThreadManager;
 import com.mamiyaotaru.voxelmap.persistent.VoxelMapDataStore;
@@ -229,6 +230,9 @@ public class VoxelMap implements PreparableReloadListener {
 
         VoxelConstants.tick();
         persistentMap.onTick();
+        if (Map3DAutotest.ENABLED) {
+            Map3DAutotest.tick();
+        }
     }
 
     public MapSettingsManager getMapOptions() {

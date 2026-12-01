@@ -15,6 +15,7 @@ import com.mamiyaotaru.voxelmap.gui.overridden.Popup;
 import com.mamiyaotaru.voxelmap.gui.overridden.PopupGuiButton;
 import com.mamiyaotaru.voxelmap.gui.overridden.PopupGuiScreen;
 import com.mamiyaotaru.voxelmap.interfaces.AbstractMapData;
+import com.mamiyaotaru.voxelmap.map3d.Map3DAutotest;
 import com.mamiyaotaru.voxelmap.map3d.ObliqueMapView;
 import com.mamiyaotaru.voxelmap.overlay.OverlayCategory;
 import com.mamiyaotaru.voxelmap.overlay.LivePlayers;
@@ -1474,6 +1475,9 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         this.centerX = this.getWidth() / 2;
         this.centerY = (this.bottom - this.top) / 2;
         this.view3d.render(graphics, 0, this.top, this.getWidth(), this.bottom - this.top);
+        if (Map3DAutotest.ENABLED) {
+            Map3DAutotest.frame(this.view3d, this.getWidth(), this.bottom - this.top);
+        }
         this.setWorldCenter((float) this.view3d.getCenterX(), (float) this.view3d.getCenterZ());
         this.options.mapX = (int) Math.floor(this.view3d.getCenterX());
         this.options.mapZ = (int) Math.floor(this.view3d.getCenterZ());

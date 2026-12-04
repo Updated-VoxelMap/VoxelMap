@@ -3,21 +3,21 @@ package com.mamiyaotaru.voxelmap.interfaces;
 import com.mamiyaotaru.voxelmap.MapSettingsManager;
 import com.mamiyaotaru.voxelmap.RadarSettingsManager;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
+import com.mamiyaotaru.voxelmap.entityrender.compat.AlexsMobsCompat;
+import com.mamiyaotaru.voxelmap.rendering.SubmitPass;
 import com.mamiyaotaru.voxelmap.util.Contact;
 import com.mamiyaotaru.voxelmap.util.MinimapContext;
 import com.mamiyaotaru.voxelmap.util.VoxelMapMobCategory;
+import java.util.ArrayList;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import org.joml.Matrix4fStack;
 
-import java.util.ArrayList;
-
-public abstract class AbstractRadar {
+public abstract class AbstractRadar implements IReloadListener {
     protected final Minecraft minecraft = Minecraft.getInstance();
     protected final MapSettingsManager mapOptions;
     protected final RadarSettingsManager radarOptions;
@@ -33,13 +33,14 @@ public abstract class AbstractRadar {
         radarOptions = VoxelConstants.getVoxelMapInstance().getRadarOptions();
     }
 
+    @Override
     public abstract void onResourceManagerReload(ResourceManager resourceManager);
 
-    public abstract void renderMapMobs(Matrix4fStack matrixStack, MultiBufferSource.BufferSource bufferSource, Contact.DisplayState displayState, int x, int y, int scScale, float scaleProj);
+    public abstract void renderMapMobs(SubmitPass pass, Matrix4fStack matrixStack, Contact.DisplayState displayState, int x, int y, int scScale, float scaleProj);
 
     protected abstract void initContact(Contact contact);
 
-    public void onTickInGame(Matrix4fStack matrixStack, MinimapContext minimapContext) {
+    public void onTickInGame(MinimapContext minimapContext) {
         this.minimapContext = minimapContext;
 
         if (radarOptions.radarAllowed && (radarOptions.radarMobsAllowed || radarOptions.radarPlayersAllowed)) {
@@ -141,7 +142,7 @@ public abstract class AbstractRadar {
     }
 
     protected boolean isEntityShown(Entity entity) {
-        if (!(entity instanceof LivingEntity) || entity.equals(VoxelConstants.getPlayer())) {
+        if (!(entity instanceof LivingEntity) || entity.equals(VoxelConstants.getPlayer()) || AlexsMobsCompat.isMultipartSegment(entity)) {
             return false;
         }
 
@@ -156,7 +157,7 @@ public abstract class AbstractRadar {
     }
 
     protected float getEntityMaxHeight(Entity entity) {
-        if (entity.getType() == EntityType.PHANTOM) {
+        if (entity.getType() == EntityTypes.PHANTOM) {
             return 64.0F;
         }
 

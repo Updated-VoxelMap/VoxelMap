@@ -1,7 +1,6 @@
 package com.mamiyaotaru.voxelmap.gui.overridden;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.gui.GuiGraphics;
 
 public class GuiColorPickerContainer extends AbstractColorPicker {
     private final GuiColorPickerFull fullPicker;
@@ -36,23 +35,23 @@ public class GuiColorPickerContainer extends AbstractColorPicker {
     }
 
     @Override
-    public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        getColorPicker().extractRenderState(graphics, mouseX, mouseY, delta);
+    public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        getColorPicker().render(graphics, mouseX, mouseY, delta);
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean doubleClick) {
-        return getColorPicker().mouseClicked(mouseButtonEvent, doubleClick);
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        return getColorPicker().mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
-    public boolean mouseReleased(MouseButtonEvent mouseButtonEvent) {
-        return getColorPicker().mouseReleased(mouseButtonEvent);
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        return getColorPicker().mouseReleased(mouseX, mouseY, button);
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent mouseButtonEvent, double deltaX, double deltaY) {
-        return getColorPicker().mouseDragged(mouseButtonEvent, deltaX, deltaY);
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+        return getColorPicker().mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
     }
 
     @Override

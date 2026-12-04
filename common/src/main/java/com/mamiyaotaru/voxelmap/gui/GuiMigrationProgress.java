@@ -2,7 +2,7 @@ package com.mamiyaotaru.voxelmap.gui;
 
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiScreenMinimap;
 import com.mamiyaotaru.voxelmap.persistent.VoxelMapMigration;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
 public class GuiMigrationProgress extends GuiScreenMinimap {
@@ -32,14 +32,14 @@ public class GuiMigrationProgress extends GuiScreenMinimap {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         int centerX = this.getWidth() / 2;
         int barWidth = 300;
         int barHeight = 10;
         int barX = centerX - barWidth / 2;
         int barY = this.getHeight() / 2 - barHeight / 2;
 
-        graphics.centeredText(this.getFont(), this.titleText, centerX, barY - 40, 0xFFFFFFFF);
+        graphics.drawCenteredString(this.getFont(), this.titleText, centerX, barY - 40, 0xFFFFFFFF);
 
         long total = this.progress.totalBytes;
         long copied = this.progress.copiedBytes.get();
@@ -52,12 +52,12 @@ public class GuiMigrationProgress extends GuiScreenMinimap {
         String status = this.progress.copiedFiles.get() + " / " + this.progress.totalFiles + " "
                 + Component.translatable("voxelmap.migration.progress.files").getString()
                 + "  (" + humanBytes(copied) + " / " + humanBytes(total) + ")";
-        graphics.centeredText(this.getFont(), status, centerX, barY + barHeight + 8, 0xFFA0A0A0);
+        graphics.drawCenteredString(this.getFont(), status, centerX, barY + barHeight + 8, 0xFFA0A0A0);
 
         if (!this.progress.currentFile.isEmpty() && !this.progress.done) {
-            graphics.centeredText(this.getFont(), this.progress.currentFile, centerX, barY + barHeight + 20, 0xFF808080);
+            graphics.drawCenteredString(this.getFont(), this.progress.currentFile, centerX, barY + barHeight + 20, 0xFF808080);
         }
 
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        super.render(graphics, mouseX, mouseY, delta);
     }
 }

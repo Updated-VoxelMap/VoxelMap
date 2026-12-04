@@ -5,19 +5,18 @@ import com.mamiyaotaru.voxelmap.rendering.VoxelMapGuiGraphics;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.awt.Color;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.ARGB;
+import net.minecraft.client.gui.GuiGraphics;
+import com.mamiyaotaru.voxelmap.rendering.RenderPipelines;
+import net.minecraft.resources.ResourceLocation;
+import com.mamiyaotaru.voxelmap.util.ARGB;
 import net.minecraft.util.Mth;
 
 public class GuiColorPickerSimple extends AbstractColorPicker {
     private static final int SLIDER_WIDTH = 14;
-    private final Identifier roundHandle = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "images/color_picker/round_handle.png");
-    private final Identifier roundHandleTint = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "images/color_picker/round_handle_tint.png");
-    private final Identifier sliderHandle = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "images/color_picker/slider_handle.png");
-    private final Identifier sliderHandleTint = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "images/color_picker/slider_handle_tint.png");
+    private final ResourceLocation roundHandle = new ResourceLocation(VoxelConstants.MOD_ID, "images/color_picker/round_handle.png");
+    private final ResourceLocation roundHandleTint = new ResourceLocation(VoxelConstants.MOD_ID, "images/color_picker/round_handle_tint.png");
+    private final ResourceLocation sliderHandle = new ResourceLocation(VoxelConstants.MOD_ID, "images/color_picker/slider_handle.png");
+    private final ResourceLocation sliderHandleTint = new ResourceLocation(VoxelConstants.MOD_ID, "images/color_picker/slider_handle_tint.png");
     private float h;
     private float s;
     private float v;
@@ -43,15 +42,15 @@ public class GuiColorPickerSimple extends AbstractColorPicker {
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean doubleClick) {
-        if (mouseButtonEvent.button() != InputConstants.MOUSE_BUTTON_LEFT) {
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button != InputConstants.MOUSE_BUTTON_LEFT) {
             return false;
         }
 
-        pickingHueSat = isHueSatWheelHovered(mouseButtonEvent.x(), mouseButtonEvent.y());
-        pickingValue = isValueSliderHovered(mouseButtonEvent.x(), mouseButtonEvent.y());
+        pickingHueSat = isHueSatWheelHovered(mouseX, mouseY);
+        pickingValue = isValueSliderHovered(mouseX, mouseY);
         if (isPicking()) {
-            pickColorAt(mouseButtonEvent.x(), mouseButtonEvent.y());
+            pickColorAt(mouseX, mouseY);
             return true;
         }
 
@@ -59,9 +58,9 @@ public class GuiColorPickerSimple extends AbstractColorPicker {
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent mouseButtonEvent, double deltaX, double deltaY) {
-        if (mouseButtonEvent.button() == InputConstants.MOUSE_BUTTON_LEFT && isPicking()) {
-            pickColorAt(mouseButtonEvent.x(), mouseButtonEvent.y());
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && isPicking()) {
+            pickColorAt(mouseX, mouseY);
             return true;
         }
 
@@ -69,8 +68,8 @@ public class GuiColorPickerSimple extends AbstractColorPicker {
     }
 
     @Override
-    public boolean mouseReleased(MouseButtonEvent mouseButtonEvent) {
-        if (mouseButtonEvent.button() == InputConstants.MOUSE_BUTTON_LEFT && isPicking()) {
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && isPicking()) {
             pickingHueSat = false;
             pickingValue = false;
             return true;
@@ -80,7 +79,7 @@ public class GuiColorPickerSimple extends AbstractColorPicker {
     }
 
     @Override
-    public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         int fullColor = color;
         int hsColor = Color.getHSBColor(h, s, 1.0F).getRGB();
         int wheelRadius = getHueSatWheelRadius();
@@ -98,8 +97,8 @@ public class GuiColorPickerSimple extends AbstractColorPicker {
         // render h, s picker
         int wheelX = getHueSatWheelX();
         int wheelY = getHueSatWheelY();
-        Identifier colorWheelImage = VoxelConstants.getVoxelMapInstance().getColorManager().getHueSatColorWheel();
-        graphics.blit(RenderPipelines.GUI_TEXTURED, colorWheelImage, wheelX - wheelRadius, wheelY - wheelRadius, 0.0F, 0.0F, wheelRadius * 2, wheelRadius * 2, wheelRadius * 2, wheelRadius * 2, 0xFFFFFFFF);
+        ResourceLocation colorWheelImage = VoxelConstants.getVoxelMapInstance().getColorManager().getHueSatColorWheel();
+        VoxelMapGuiGraphics.blit(graphics, RenderPipelines.GUI_TEXTURED, colorWheelImage, wheelX - wheelRadius, wheelY - wheelRadius, 0.0F, 0.0F, wheelRadius * 2, wheelRadius * 2, wheelRadius * 2, wheelRadius * 2, 0xFFFFFFFF);
 
         float radians = h * 360.0F * Mth.DEG_TO_RAD;
         float dirX = Mth.cos(radians);
@@ -112,8 +111,8 @@ public class GuiColorPickerSimple extends AbstractColorPicker {
 
         // render texts
         Font font = VoxelConstants.getMinecraft().font;
-        graphics.text(font, "H/S", wheelX - wheelRadius, wheelY + wheelRadius - 9, 0xFFFFFFFF);
-        graphics.text(font, "V", sliderX - (SLIDER_WIDTH / 2) - font.width("V") - 4, sliderY + wheelRadius - 9, 0xFFFFFFFF);
+        graphics.drawString(font, "H/S", wheelX - wheelRadius, wheelY + wheelRadius - 9, 0xFFFFFFFF);
+        graphics.drawString(font, "V", sliderX - (SLIDER_WIDTH / 2) - font.width("V") - 4, sliderY + wheelRadius - 9, 0xFFFFFFFF);
 
     }
 

@@ -14,15 +14,16 @@ public final class WorldLoadMigrationHook {
 
     private WorldLoadMigrationHook() {}
 
-    public static boolean interceptWorldLoad(WorldOpenFlows flows, String levelId, Runnable onCancel) {
+    public static boolean interceptWorldLoad(WorldOpenFlows flows, String levelId, Screen lastScreen) {
         if (bypass) {
             return false;
         }
 
         Minecraft minecraft = VoxelConstants.getMinecraft();
+        Runnable onCancel = () -> minecraft.setScreen(lastScreen);
         File saveFolder;
         try {
-            saveFolder = minecraft.getLevelSource().getLevelPath(levelId).toFile();
+            saveFolder = minecraft.getLevelSource().getBaseDir().resolve(levelId).toFile();
         } catch (RuntimeException e) {
             VoxelConstants.getLogger().error("Could not resolve save folder for " + levelId + ", skipping migration check", e);
             return false;
@@ -46,7 +47,7 @@ public final class WorldLoadMigrationHook {
             return false;
         }
 
-        Screen parent = minecraft.gui.screen();
+        Screen parent = minecraft.screen;
         Component title = Component.translatable("voxelmap.migration.singleplayer.title");
         Component description = Component.translatable("voxelmap.migration.singleplayer.description", saveId);
         VoxelMapMigrationFlow.start(parent, title, description, job, false, new VoxelMapMigrationFlow.Handler() {
@@ -61,17 +62,17 @@ public final class WorldLoadMigrationHook {
 
             @Override
             public void resolved() {
-                resumeWorldLoad(flows, levelId, onCancel);
+                resumeWorldLoad(flows, levelId, lastScreen);
             }
         }, onCancel);
 
         return true;
     }
 
-    private static void resumeWorldLoad(WorldOpenFlows flows, String levelId, Runnable onCancel) {
+    private static void resumeWorldLoad(WorldOpenFlows flows, String levelId, Screen lastScreen) {
         bypass = true;
         try {
-            flows.openWorld(levelId, onCancel);
+            flows.loadLevel(lastScreen, levelId);
         } finally {
             bypass = false;
         }

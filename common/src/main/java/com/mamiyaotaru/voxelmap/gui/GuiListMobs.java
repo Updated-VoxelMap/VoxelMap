@@ -9,19 +9,17 @@ import com.mamiyaotaru.voxelmap.util.VoxelMapMobCategory;
 import java.util.ArrayList;
 import java.util.Iterator;
 import net.minecraft.client.GameNarrator;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractSelectionList;
+import net.minecraft.client.gui.GuiGraphics;
+import com.mamiyaotaru.voxelmap.gui.overridden.VoxelMapSelectionList;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import org.apache.logging.log4j.Level;
 
-class GuiListMobs extends AbstractSelectionList<GuiListMobs.MobItem> {
+class GuiListMobs extends VoxelMapSelectionList<GuiListMobs.MobItem> {
     private final ArrayList<MobItem> mobs;
     private ArrayList<Entry<?>> mobsFiltered;
     private final GuiMobs parentGui;
@@ -41,14 +39,14 @@ class GuiListMobs extends AbstractSelectionList<GuiListMobs.MobItem> {
         mobs = new ArrayList<>();
         BuiltInRegistries.ENTITY_TYPE.entrySet().forEach(entry -> {
             try {
-                if (entry.getValue().create(VoxelConstants.getMinecraft().level, EntitySpawnReason.LOAD) instanceof LivingEntity) {
+                if (entry.getValue().create(VoxelConstants.getMinecraft().level) instanceof LivingEntity) {
                     VoxelMapMobCategory category = VoxelMapMobCategory.forEntityType(entry.getValue());
                     if ((category == VoxelMapMobCategory.HOSTILE && options.showHostiles) || (category == VoxelMapMobCategory.NEUTRAL && options.showNeutrals)) {
-                        mobs.add(new MobItem(parentGui, entry.getValue(), entry.getKey().identifier()));
+                        mobs.add(new MobItem(parentGui, entry.getValue(), entry.getKey().location()));
                     }
                 }
             } catch (Exception e) {
-                VoxelConstants.getLogger().log(Level.WARN, "GuiListMobs: Could not create entity of type " + entry.getKey().identifier());
+                VoxelConstants.getLogger().log(Level.WARN, "GuiListMobs: Could not create entity of type " + entry.getKey().location());
             }
         });
 
@@ -69,7 +67,7 @@ class GuiListMobs extends AbstractSelectionList<GuiListMobs.MobItem> {
         super.setSelected(entry);
         if (getSelected() != null) {
             GameNarrator narratorManager = new GameNarrator(VoxelConstants.getMinecraft());
-            narratorManager.sayChatQueued(Component.translatable("narrator.select", getSelected().name));
+            narratorManager.sayChat(Component.translatable("narrator.select", getSelected().name));
         }
 
         parentGui.setSelectedMob(entry.id);
@@ -100,10 +98,10 @@ class GuiListMobs extends AbstractSelectionList<GuiListMobs.MobItem> {
     protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {
     }
 
-    public class MobItem extends AbstractSelectionList.Entry<MobItem> {
+    public class MobItem extends VoxelMapSelectionList.Entry<MobItem> {
         private final GuiMobs parentGui;
         private final EntityType<?> type;
-        private final Identifier id;
+        private final ResourceLocation id;
         private final Component name;
         private final String nameString;
         private final VoxelMapMobCategory category;
@@ -112,7 +110,7 @@ class GuiListMobs extends AbstractSelectionList<GuiListMobs.MobItem> {
         private Sprite mobIconSprite;
         private boolean mobIconRequestAttempted;
 
-        protected MobItem(GuiMobs mobsScreen, EntityType<?> type, Identifier id) {
+        protected MobItem(GuiMobs mobsScreen, EntityType<?> type, ResourceLocation id) {
             parentGui = mobsScreen;
 
             this.type = type;
@@ -121,12 +119,12 @@ class GuiListMobs extends AbstractSelectionList<GuiListMobs.MobItem> {
             nameString = name.getString();
             category = VoxelMapMobCategory.forEntityType(type);
 
-            mobIcon = new GuiIconButton(getX() + 2, getY(), 18, 18, (_) -> {});
-            mobToggle = new GuiIconButton(getX() + getWidth() - 20, getY(), 18, 18, (_) -> parentGui.toggleMobVisibility());
+            mobIcon = new GuiIconButton(getX() + 2, getY(), 18, 18, (ignored) -> {});
+            mobToggle = new GuiIconButton(getX() + getWidth() - 20, getY(), 18, 18, (ignored) -> parentGui.toggleMobVisibility());
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void renderContent(GuiGraphics graphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
             boolean isHostile = category == VoxelMapMobCategory.HOSTILE;
             boolean isNeutral = !isHostile;
             boolean isEnabled = parentGui.options.isMobEnabled(type);
@@ -134,7 +132,7 @@ class GuiListMobs extends AbstractSelectionList<GuiListMobs.MobItem> {
             int red = isHostile ? 255 : 0;
             int green = isNeutral ? 255 : 0;
             int color = 0xFF000000 + (red << 16) + (green << 8);
-            graphics.centeredText(parentGui.getFont(), name, parentGui.getWidth() / 2, getY() + 5, color);
+            graphics.drawCenteredString(parentGui.getFont(), name, parentGui.getWidth() / 2, getY() + 5, color);
 
             if (mobIconSprite == null && !mobIconRequestAttempted) {
                 Radar radar = VoxelConstants.getVoxelMapInstance().getFullRadar();
@@ -149,12 +147,12 @@ class GuiListMobs extends AbstractSelectionList<GuiListMobs.MobItem> {
                 int iconHeight = Math.min(18, mobIconSprite.getIconHeight() / 3);
                 mobIcon.setPosition(getX() + 2, getY());
                 mobIcon.setIcon(mobIconSprite, iconWidth, iconHeight, 0xFFFFFFFF);
-                mobIcon.extractRenderState(graphics, mouseX, mouseY, tickDelta);
+                mobIcon.render(graphics, mouseX, mouseY, tickDelta);
             }
 
             mobToggle.setPosition(getX() + getWidth() - 20, getY());
             mobToggle.setIcon(isEnabled ? VoxelConstants.getCheckMarkerTexture() : VoxelConstants.getCrossMarkerTexture(), 0xFFFFFFFF);
-            mobToggle.extractRenderState(graphics, mouseX, mouseY, tickDelta);
+            mobToggle.render(graphics, mouseX, mouseY, tickDelta);
 
             if (mobIconSprite != null && mobIcon.isMouseOver(mouseX, mouseY)) {
                 parentGui.setTooltip(isEnabled ? GuiListMobs.ENABLED : GuiListMobs.DISABLED);
@@ -164,16 +162,15 @@ class GuiListMobs extends AbstractSelectionList<GuiListMobs.MobItem> {
         }
 
         @Override
-        public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean doubleClick) {
-            double mouseY = mouseButtonEvent.y();
+        public boolean mouseClicked(double mouseX, double mouseY, int button) {
             if (mouseY < getY() || mouseY > getBottom()) {
                 return false;
             }
 
             setSelected(this);
 
-            mobIcon.mouseClicked(mouseButtonEvent, doubleClick);
-            mobToggle.mouseClicked(mouseButtonEvent, doubleClick);
+            mobIcon.mouseClicked(mouseX, mouseY, button);
+            mobToggle.mouseClicked(mouseX, mouseY, button);
 
             return true;
         }

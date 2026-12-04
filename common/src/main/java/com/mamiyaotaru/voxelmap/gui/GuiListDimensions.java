@@ -6,13 +6,12 @@ import com.mamiyaotaru.voxelmap.util.DimensionContainer;
 import com.mamiyaotaru.voxelmap.util.DimensionManager;
 import java.util.ArrayList;
 import net.minecraft.client.GameNarrator;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractSelectionList;
+import net.minecraft.client.gui.GuiGraphics;
+import com.mamiyaotaru.voxelmap.gui.overridden.VoxelMapSelectionList;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-class GuiListDimensions extends AbstractSelectionList<GuiListDimensions.DimensionItem> {
+class GuiListDimensions extends VoxelMapSelectionList<GuiListDimensions.DimensionItem> {
     private final GuiAddWaypoint parentGui;
     private final ArrayList<DimensionItem> dimensions;
     protected long lastClicked;
@@ -53,7 +52,7 @@ class GuiListDimensions extends AbstractSelectionList<GuiListDimensions.Dimensio
         super.setSelected(entry);
         if (getSelected() != null) {
             GameNarrator narratorManager = new GameNarrator(VoxelConstants.getMinecraft());
-            narratorManager.sayChatQueued(Component.translatable("narrator.select", getSelected().dim.name));
+            narratorManager.sayChat(Component.translatable("narrator.select", getSelected().dim.name));
         }
 
         parentGui.setSelectedDimension(entry.dim);
@@ -64,14 +63,14 @@ class GuiListDimensions extends AbstractSelectionList<GuiListDimensions.Dimensio
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean doubleClick) {
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
         doubleClicked = System.currentTimeMillis() - lastClicked < 250L;
         lastClicked = System.currentTimeMillis();
 
-        return super.mouseClicked(mouseButtonEvent, doubleClick);
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    public class DimensionItem extends AbstractSelectionList.Entry<DimensionItem> {
+    public class DimensionItem extends VoxelMapSelectionList.Entry<DimensionItem> {
         private final GuiAddWaypoint parentGui;
         private final DimensionContainer dim;
         private final GuiIconButton dimToggle;
@@ -79,16 +78,16 @@ class GuiListDimensions extends AbstractSelectionList<GuiListDimensions.Dimensio
         protected DimensionItem(GuiAddWaypoint waypointScreen, DimensionContainer dim) {
             parentGui = waypointScreen;
             this.dim = dim;
-            dimToggle = new GuiIconButton(getX() + getWidth() - 20, getY(), 18, 18, (_) -> parentGui.toggleDimensionSelected());
+            dimToggle = new GuiIconButton(getX() + getWidth() - 20, getY(), 18, 18, (ignored) -> parentGui.toggleDimensionSelected());
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
-            graphics.centeredText(parentGui.getFont(), dim.getDisplayName(), (parentGui.getWidth() + getWidth()) / 2, getY() + 3, 0xFFFFFFFF);
+        public void renderContent(GuiGraphics graphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+            graphics.drawCenteredString(parentGui.getFont(), dim.getDisplayName(), (parentGui.getWidth() + getWidth()) / 2, getY() + 3, 0xFFFFFFFF);
 
             dimToggle.setPosition(getX() + getWidth() - 20, getY());
             dimToggle.setIcon(parentGui.dimensions.contains(dim) ? VoxelConstants.getCheckMarkerTexture() : VoxelConstants.getCrossMarkerTexture(), 0xFFFFFFFF);
-            dimToggle.extractRenderState(graphics, mouseX, mouseY, tickDelta);
+            dimToggle.render(graphics, mouseX, mouseY, tickDelta);
 
             if (dimToggle.isMouseOver(mouseX, mouseY)) {
                 parentGui.setTooltip(parentGui.dimensions.contains(dim) ? APPLIES : NOT_APPLIES);
@@ -96,15 +95,14 @@ class GuiListDimensions extends AbstractSelectionList<GuiListDimensions.Dimensio
         }
 
         @Override
-        public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean doubleClick) {
-            double mouseY = mouseButtonEvent.y();
+        public boolean mouseClicked(double mouseX, double mouseY, int button) {
             if (mouseY < getY() || mouseY > getBottom()) {
                 return false;
             }
 
             setSelected(this);
 
-            dimToggle.mouseClicked(mouseButtonEvent, doubleClick);
+            dimToggle.mouseClicked(mouseX, mouseY, button);
 
             return true;
         }

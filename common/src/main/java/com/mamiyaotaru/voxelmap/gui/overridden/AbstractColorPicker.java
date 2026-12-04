@@ -14,6 +14,15 @@ public abstract class AbstractColorPicker extends AbstractWidget {
         this.onColorChange = onColorChange;
     }
 
+    public void setHeight(int height) {
+        this.height = height;
+    }
+
+    public void setSize(int width, int height) {
+        setWidth(width);
+        setHeight(height);
+    }
+
     public void setColor(int i) {
         updateColor(i);
     }

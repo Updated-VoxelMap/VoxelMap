@@ -1,5 +1,7 @@
 package com.mamiyaotaru.voxelmap.entityrender;
 
+import com.mamiyaotaru.voxelmap.entityrender.compat.AlexsMobsCompat;
+import com.mamiyaotaru.voxelmap.entityrender.compat.GeckolibCompat;
 import com.mamiyaotaru.voxelmap.rendering.EmptySubmitNodeCollector;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
@@ -72,6 +74,11 @@ public class EntityMeshBuilder {
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     public void buildEntityMeshes(PoseStack matrix, VertexConsumer buffer, Entity entity, EntityRenderer renderer) {
+
+        if (GeckolibCompat.buildEntityMeshes(matrix, buffer, entity, renderer) || AlexsMobsCompat.buildEntityMeshes(matrix, buffer, renderer)) {
+            return;
+        }
+
         EntityRenderState renderState = renderer.createRenderState(entity, 0.5F);
         renderer.submit(renderState, matrix, emptySubmitNodeCollector, minecraft.gameRenderer.gameRenderState().levelRenderState.cameraRenderState);
 
@@ -95,7 +102,7 @@ public class EntityMeshBuilder {
                     skullModel.renderToBuffer(matrix, buffer, LIGHT, OVERLAY, 0xFFFFFFFF);
                 }
             } else {
-                matrix.mulPose(Axis.ZP.rotationDegrees(180.0F));
+                matrix.rotateDegrees(Axis.ZP, 180.0F);
                 matrix.scale(0.625F, 0.625F, 0.625F);
                 BlockStateModel blockModel = minecraft.getModelManager().getBlockStateModelSet().get(blockItem.getBlock().defaultBlockState());
                 renderBlockToBuffer(matrix, buffer, blockModel, LIGHT, OVERLAY, 0xFFFFFFFF);

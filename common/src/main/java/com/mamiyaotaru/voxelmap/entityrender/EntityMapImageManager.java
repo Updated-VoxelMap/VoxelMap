@@ -9,8 +9,8 @@ import com.mamiyaotaru.voxelmap.entityrender.variants.EntityVariantDataFactory;
 import com.mamiyaotaru.voxelmap.entityrender.variants.HorseVariantDataFactory;
 import com.mamiyaotaru.voxelmap.entityrender.variants.TropicalFishVariantDataFactory;
 import com.mamiyaotaru.voxelmap.entityrender.variants.VillagerVariantDataFactory;
+import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
 import com.mamiyaotaru.voxelmap.rendering.VoxelMapPipelines;
-import com.mamiyaotaru.voxelmap.rendering.VoxelMapSamplers;
 import com.mamiyaotaru.voxelmap.textures.Sprite;
 import com.mamiyaotaru.voxelmap.textures.TextureAtlas;
 import com.mamiyaotaru.voxelmap.util.ImageUtils;
@@ -75,7 +75,7 @@ public class EntityMapImageManager {
         textureAtlas.stitch();
 
         boolean useFiltering = Boolean.parseBoolean(VoxelConstants.getVoxelMapInstance().getImageProperties().getProperty("radarIconFiltering", "true"));
-        textureAtlas.sampler = useFiltering ? VoxelMapSamplers.LINEAR_CLAMP : VoxelMapSamplers.NEAREST_CLAMP;
+        textureAtlas.setSampler(RenderUtils.getSampler(useFiltering, false));
 
         entityVariantDataFactories.clear();
         customMobProperties.clear();
@@ -175,10 +175,15 @@ public class EntityMapImageManager {
 
         Sprite sprite = textureAtlas.registerEmptyIcon(dataHolder);
 
-        meshRenderer.setupMatrix(1.0F / getUniqueMobScale(entity), getCustomMobProperties(entity.getType()));
-        meshRenderer.beginBatch(VoxelMapPipelines.ENTITY_ICON, dataHolder);
-        meshBuilder.buildEntityMeshes(meshRenderer.matrix(), meshRenderer.vertexBuffer(), entity, baseRenderer);
-        meshRenderer.endBatch((image) -> postProcessRenderedMobImage(entity, sprite, image, addBorder));
+        boolean lastShaderRendering = RenderUtils.setShaderRendering(false);
+        try {
+            meshRenderer.setupMatrix(1.0F / getUniqueMobScale(entity), getCustomMobProperties(entity.getType()));
+            meshRenderer.beginBatch(VoxelMapPipelines.ENTITY_ICON, dataHolder);
+            meshBuilder.buildEntityMeshes(meshRenderer.matrix(), meshRenderer.vertexBuffer(), entity, baseRenderer);
+            meshRenderer.endBatch((image) -> postProcessRenderedMobImage(entity, sprite, image, addBorder));
+        } finally {
+            RenderUtils.setShaderRendering(lastShaderRendering);
+        }
 
         return sprite;
     }

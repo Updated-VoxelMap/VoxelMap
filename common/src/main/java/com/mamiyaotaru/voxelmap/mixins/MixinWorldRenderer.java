@@ -1,40 +1,27 @@
 package com.mamiyaotaru.voxelmap.mixins;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
 import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
-import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.Camera;
-import net.minecraft.client.DeltaTracker;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.MultiBufferSource.BufferSource;
-import org.joml.Matrix4f;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import org.joml.Matrix4fStack;
 import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LevelRenderer.class)
 public abstract class MixinWorldRenderer {
-
-    @Unique private final PoseStack voxelmap$poseStack = new PoseStack();
-
-    @Inject(method = "renderLevel", at = @At("RETURN"))
-    private void renderLevel(GraphicsResourceAllocator graphicsResourceAllocator, DeltaTracker deltaTracker, boolean bl, Camera camera, Matrix4f matrix4f, Matrix4f matrix4f2, Matrix4f matrix4f3, GpuBufferSlice gpuBufferSlice, Vector4f vector4f, boolean bl2, CallbackInfo ci) {
-        voxelmap$poseStack.pushPose();
-        voxelmap$poseStack.last().pose().mul(matrix4f);
-        BufferSource bufferSource = VoxelConstants.getMinecraft().renderBuffers().bufferSource();
-        VoxelConstants.onRenderWaypoints(deltaTracker.getGameTimeDeltaPartialTick(false), voxelmap$poseStack, bufferSource, camera);
-
-        voxelmap$poseStack.popPose();
-    }
-
-    @Inject(method = "setSectionDirty(IIIZ)V", at = @At("RETURN"))
-    public void postScheduleChunkRender(int x, int y, int z, boolean important, CallbackInfo ci) {
-        if (VoxelConstants.getVoxelMapInstance().getWorldUpdateListener() != null) {
-            VoxelConstants.getVoxelMapInstance().getWorldUpdateListener().notifyObservers(x, z);
-        }
+    @Inject(method = "render", at = @At("RETURN"))
+    private void onRenderLevel(GraphicsResourceAllocator resourceAllocator, boolean renderOutline, CameraRenderState cameraState, GpuBufferSlice terrainFog, Vector4f fogColor, boolean shouldRenderSky, boolean consistentDepthRequired, CallbackInfo ci) {
+        Matrix4fStack matrixStack = RenderUtils.getMatrixStack();
+        matrixStack.pushMatrix();
+        matrixStack.set(cameraState.viewRotationMatrix);
+        VoxelConstants.onRenderWaypoints(matrixStack, Minecraft.getInstance().gameRenderer.mainCamera(), Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false));
+        matrixStack.popMatrix();
     }
 }

@@ -2,10 +2,9 @@ package com.mamiyaotaru.voxelmap.util;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.textures.Sprite;
+import java.util.UUID;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
-
-import java.util.UUID;
 
 public class Contact {
     public enum DisplayState {
@@ -31,8 +30,6 @@ public class Contact {
 
     public Sprite icon;
     public Sprite armorIcon;
-    public int baseColor = -1;
-    public int armorColor = -1;
 
     public Contact(LivingEntity entity, VoxelMapMobCategory category) {
         this.entity = entity;

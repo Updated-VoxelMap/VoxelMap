@@ -2,7 +2,12 @@ package com.mamiyaotaru.voxelmap.gui;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mojang.authlib.GameProfile;
-import net.minecraft.client.gui.GuiGraphics;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSelectionList;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -17,12 +22,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.entity.player.PlayerSkin;
-
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Optional;
 
 public class GuiListPlayers extends AbstractSelectionList<GuiListPlayers.Row> {
     private final ArrayList<PlayerInfo> players;
@@ -115,7 +114,7 @@ public class GuiListPlayers extends AbstractSelectionList<GuiListPlayers.Row> {
         if (id == -1) {
             parentGui.allClicked = true;
             ConfirmScreen confirmScreen = new ConfirmScreen(parentGui, CONFIRM_TITLE, CONFIRM_EXPLANATION, CONFIRM_AFFIRM, CONFIRM_DENY);
-            minecraft.setScreen(confirmScreen);
+            minecraft.gui.setScreen(confirmScreen);
         } else {
             PlayerInfo ScoreboardEntry = playersFiltered.get(id);
             String name = getPlayerName(ScoreboardEntry).getString();
@@ -137,27 +136,27 @@ public class GuiListPlayers extends AbstractSelectionList<GuiListPlayers.Row> {
         }
 
         @Override
-        public void renderContent(GuiGraphics drawContext, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
             buttonAndIds.forEach((button, id) -> {
                 if (button != null) {
                     button.setY(getY());
-                    button.render(drawContext, mouseX, mouseY, tickDelta);
+                    button.extractRenderState(graphics, mouseX, mouseY, tickDelta);
                     if (id != -1) {
-                        drawIconForButton(drawContext, button, id);
+                        drawIconForButton(graphics, button, id);
                     }
                 }
             });
         }
 
-        private void drawIconForButton(GuiGraphics drawContext, Button button, int id) {
+        private void drawIconForButton(GuiGraphicsExtractor graphics, Button button, int id) {
             GameProfile gameProfile = playersFiltered.get(id).getProfile();
             Player player = VoxelConstants.getPlayer().level().getPlayerByUUID(gameProfile.id());
             Optional<PlayerSkin> optionalSkin = VoxelConstants.getMinecraft().getSkinManager().get(gameProfile).getNow(Optional.empty());
             if (optionalSkin.isPresent()) {
                 Identifier skinIdentifier = optionalSkin.get().body().texturePath();
-                drawContext.blit(RenderPipelines.GUI_TEXTURED, skinIdentifier, button.getX() + 6, button.getY() + 6, 8.0F, 8.0F, 8, 8, 8, 8, 64, 64);
+                graphics.blit(RenderPipelines.GUI_TEXTURED, skinIdentifier, button.getX() + 6, button.getY() + 6, 8.0F, 8.0F, 8, 8, 8, 8, 64, 64);
                 if (player != null && player.isModelPartShown(PlayerModelPart.HAT)) {
-                    drawContext.blit(RenderPipelines.GUI_TEXTURED, skinIdentifier, button.getX() + 6, button.getY() + 6, 40.0F, 8.0F, 8, 8, 8, 8, 64, 64);
+                    graphics.blit(RenderPipelines.GUI_TEXTURED, skinIdentifier, button.getX() + 6, button.getY() + 6, 40.0F, 8.0F, 8, 8, 8, 8, 64, 64);
                 }
             }
         }

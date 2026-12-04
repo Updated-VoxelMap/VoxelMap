@@ -1,14 +1,14 @@
 package com.mamiyaotaru.voxelmap.gui.overridden;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 public class GuiButtonText extends Button.Plain {
     private boolean editing;
@@ -21,12 +21,12 @@ public class GuiButtonText extends Button.Plain {
 
 
     @Override
-    public void renderContents(GuiGraphics drawContext, int mouseX, int mouseY, float delta) {
+    public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         if (editing) {
-            textField.render(drawContext, mouseX, mouseY, delta);
+            textField.extractRenderState(graphics, mouseX, mouseY, delta);
             return;
         }
-        super.renderContents(drawContext, mouseX, mouseY, delta);
+        super.extractContents(graphics, mouseX, mouseY, delta);
     }
 
     @Override
@@ -56,7 +56,7 @@ public class GuiButtonText extends Button.Plain {
         if (!(editing)) {
             return super.keyPressed(keyEvent);
         }
-        if (keyCode != GLFW.GLFW_KEY_ENTER && keyCode != GLFW.GLFW_KEY_KP_ENTER && keyCode != GLFW.GLFW_KEY_TAB) {
+        if (keyCode != InputConstants.KEY_RETURN && keyCode != InputConstants.KEY_NUMPADENTER && keyCode != InputConstants.KEY_TAB) {
             return textField.keyPressed(keyEvent);
         }
 

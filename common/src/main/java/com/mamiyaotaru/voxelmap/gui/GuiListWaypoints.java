@@ -1,26 +1,25 @@
 package com.mamiyaotaru.voxelmap.gui;
 
+import net.minecraft.client.Minecraft;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.WaypointManager;
-import com.mamiyaotaru.voxelmap.gui.overridden.GuiIconElement;
+import com.mamiyaotaru.voxelmap.gui.overridden.GuiIconButton;
 import com.mamiyaotaru.voxelmap.textures.Sprite;
 import com.mamiyaotaru.voxelmap.textures.TextureAtlas;
 import com.mamiyaotaru.voxelmap.util.TextUtils;
 import com.mamiyaotaru.voxelmap.util.Waypoint;
-import net.minecraft.client.GameNarrator;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.AbstractSelectionList;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
-
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Iterator;
+import net.minecraft.client.GameNarrator;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractSelectionList;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 class GuiListWaypoints extends AbstractSelectionList<GuiListWaypoints.WaypointItem> {
     private final ArrayList<WaypointItem> waypoints;
@@ -96,7 +95,7 @@ class GuiListWaypoints extends AbstractSelectionList<GuiListWaypoints.WaypointIt
 
         while (iterator.hasNext()) {
             Waypoint waypoint = ((WaypointItem) iterator.next()).waypoint;
-            if (!TextUtils.scrubCodes(waypoint.name).toLowerCase().contains(filterString)) {
+            if (!TextUtils.scrubCodes(waypoint.name).toLowerCase().contains(filterString) || (!GuiWaypoints.showDeaths && WaypointManager.deathAge(waypoint) >= 0)) {
                 if (waypoint == parentGui.selectedWaypoint) {
                     parentGui.setSelectedWaypoint(null);
                 }
@@ -123,37 +122,37 @@ class GuiListWaypoints extends AbstractSelectionList<GuiListWaypoints.WaypointIt
     public class WaypointItem extends AbstractSelectionList.Entry<WaypointItem> implements Comparable<WaypointItem> {
         private final GuiWaypoints parentGui;
         private final Waypoint waypoint;
-        private final GuiIconElement waypointIcon;
-        private final GuiIconElement waypointToggle;
+        private final GuiIconButton waypointIcon;
+        private final GuiIconButton waypointToggle;
 
         protected WaypointItem(GuiWaypoints waypointScreen, Waypoint waypoint) {
             parentGui = waypointScreen;
             this.waypoint = waypoint;
-            waypointIcon = new GuiIconElement(getX() + 2, getY(), 18, 18, true, (element) -> parentGui.setHighlightedWaypoint());
-            waypointToggle = new GuiIconElement(getX() + getWidth() - 20, getY(), 18, 18, true, (element) -> parentGui.toggleWaypointVisibility());
+            waypointIcon = new GuiIconButton(getX() + 2, getY(), 18, 18, (_) -> parentGui.setHighlightedWaypoint());
+            waypointToggle = new GuiIconButton(getX() + getWidth() - 20, getY(), 18, 18, (_) -> parentGui.toggleWaypointVisibility());
         }
 
         @Override
-        public void renderContent(GuiGraphics drawContext, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
             int color = waypoint.getUnifiedColor();
-            drawContext.drawCenteredString(parentGui.getFont(), waypoint.name, parentGui.getWidth() / 2, getY() + 5, color);
+            graphics.centeredText(parentGui.getFont(), waypoint.name, parentGui.getWidth() / 2, getY() + 5, color);
 
             Sprite icon = textureAtlas.getAtlasSprite("selectable/" + waypoint.imageSuffix);
             if (icon == textureAtlas.getMissingImage()) {
                 icon = textureAtlas.getAtlasSprite(WaypointManager.fallbackIconLocation);
             }
             waypointIcon.setPosition(getX() + 2, getY());
-            waypointIcon.setIconForRender(RenderPipelines.GUI_TEXTURED, icon, color);
-            waypointIcon.render(drawContext, mouseX, mouseY, tickDelta);
+            waypointIcon.setIcon(icon, color);
+            waypointIcon.extractRenderState(graphics, mouseX, mouseY, tickDelta);
             if (waypoint == parentGui.highlightedWaypoint) {
-                waypointIcon.setIconForRender(RenderPipelines.GUI_TEXTURED, textureAtlas.getAtlasSprite("marker/target"), 0xFFFF0000);
-                waypointIcon.render(drawContext, mouseX, mouseY, tickDelta);
+                waypointIcon.setIcon(textureAtlas.getAtlasSprite("marker/target"), 0xFFFF0000);
+                waypointIcon.extractRenderState(graphics, mouseX, mouseY, tickDelta);
             }
 
             Identifier toggleIcon = waypoint.enabled ? VoxelConstants.getCheckMarkerTexture() : VoxelConstants.getCrossMarkerTexture();
             waypointToggle.setPosition(getX() + getWidth() - 20, getY());
-            waypointToggle.setIconForRender(RenderPipelines.GUI_TEXTURED, toggleIcon, 0xFFFFFFFF);
-            waypointToggle.render(drawContext, mouseX, mouseY, tickDelta);
+            waypointToggle.setIcon(toggleIcon, 0xFFFFFFFF);
+            waypointToggle.extractRenderState(graphics, mouseX, mouseY, tickDelta);
 
             if (waypointIcon.isMouseOver(mouseX, mouseY)) {
                 parentGui.setTooltip(waypoint == parentGui.highlightedWaypoint ? TOOLTIP_UNHIGHLIGHT : TOOLTIP_HIGHLIGHT);
@@ -161,7 +160,7 @@ class GuiListWaypoints extends AbstractSelectionList<GuiListWaypoints.WaypointIt
             } else if (waypointToggle.isMouseOver(mouseX, mouseY)) {
                 parentGui.setTooltip(waypoint.enabled ? GuiListWaypoints.TOOLTIP_DISABLE : GuiListWaypoints.TOOLTIP_ENABLE);
 
-            } else if (mouseX >= getX() && mouseX <= getX() + getWidth() && mouseY >= getY() && mouseY <= getY() + getHeight()) {
+            } else if (Minecraft.getInstance().getLastInputType().isMouse() && mouseX >= getX() && mouseX <= getX() + getWidth() && mouseY >= getY() && mouseY <= getY() + getHeight()) {
                 parentGui.setTooltip(Component.literal("X: " + waypoint.getX() + ", Y: " + waypoint.getY() + ", Z: " + waypoint.getZ()));
 
             }
@@ -169,7 +168,6 @@ class GuiListWaypoints extends AbstractSelectionList<GuiListWaypoints.WaypointIt
 
         @Override
         public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean doubleClick) {
-            double mouseX = mouseButtonEvent.x();
             double mouseY = mouseButtonEvent.y();
             if (mouseY < getY() || mouseY > getBottom()) {
                 return false;

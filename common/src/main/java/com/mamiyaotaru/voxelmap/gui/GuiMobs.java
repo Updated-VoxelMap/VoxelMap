@@ -2,7 +2,7 @@ package com.mamiyaotaru.voxelmap.gui;
 
 import com.mamiyaotaru.voxelmap.RadarSettingsManager;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiScreenMinimap;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -31,6 +31,8 @@ public class GuiMobs extends GuiScreenMinimap {
 
     @Override
     public void init() {
+        String filterValue = filter == null ? "" : filter.getValue();
+
         screenTitle = Component.translatable("options.minimap.mobs.title");
 
         mobsList = new GuiListMobs(this);
@@ -38,6 +40,7 @@ public class GuiMobs extends GuiScreenMinimap {
         filter = new EditBox(getFont(), getWidth() / 2 - 153 + filterStringWidth + 5, getHeight() - 54, 305 - filterStringWidth - 5, 20, Component.empty());
         filter.setMaxLength(35);
         filter.setResponder(this::filterUpdated);
+        filter.setValue(filterValue);
 
         addRenderableWidget(mobsList);
         addRenderableWidget(filter);
@@ -76,20 +79,20 @@ public class GuiMobs extends GuiScreenMinimap {
     }
 
     @Override
-    public void render(GuiGraphics drawContext, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         tooltip = null;
 
-        super.render(drawContext, mouseX, mouseY, delta);
+        super.extractRenderState(graphics, mouseX, mouseY, delta);
 
-        drawContext.drawCenteredString(getFont(), screenTitle, getWidth() / 2, 20, 0xFFFFFFFF);
-        drawContext.drawString(getFont(), I18n.get("minimap.waypoints.filter") + ":", getWidth() / 2 - 153, getHeight() - 49, 0xFFA0A0A0);
+        graphics.centeredText(getFont(), screenTitle, getWidth() / 2, 20, 0xFFFFFFFF);
+        graphics.text(getFont(), I18n.get("minimap.waypoints.filter") + ":", getWidth() / 2 - 153, getHeight() - 49, 0xFFA0A0A0);
 
         boolean isSomethingSelected = selectedMobId != null;
         buttonEnable.active = isSomethingSelected && !isMobEnabled(selectedMobId);
         buttonDisable.active = isSomethingSelected && isMobEnabled(selectedMobId);
 
         if (tooltip != null) {
-            renderTooltip(drawContext, tooltip, mouseX, mouseY);
+            renderTooltip(graphics, tooltip, mouseX, mouseY);
         }
     }
 

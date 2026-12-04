@@ -4,16 +4,7 @@ import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.NativeImage.Format;
 import com.mojang.blaze3d.platform.TextureUtil;
-import com.mojang.blaze3d.textures.GpuTexture;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.client.renderer.texture.ReloadableTexture;
-import net.minecraft.client.renderer.texture.TextureContents;
-import net.minecraft.resources.Identifier;
-import org.lwjgl.system.MemoryUtil;
-
-import javax.imageio.ImageIO;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -26,6 +17,14 @@ import java.awt.image.BufferedImage;
 import java.io.InputStream;
 import java.nio.file.Paths;
 import java.util.Arrays;
+import javax.imageio.ImageIO;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ReloadableTexture;
+import net.minecraft.client.renderer.texture.TextureContents;
+import net.minecraft.resources.Identifier;
+import org.lwjgl.system.MemoryUtil;
 
 public class ImageUtils {
     public static void saveImage(String name, GpuTexture texture) {
@@ -283,6 +282,13 @@ public class ImageUtils {
     public static BufferedImage flipHorizontal(BufferedImage image) {
         AffineTransform tx = AffineTransform.getScaleInstance(-1.0, 1.0);
         tx.translate(-image.getWidth(null), 0.0);
+        AffineTransformOp op = new AffineTransformOp(tx, 1);
+        return op.filter(image, null);
+    }
+
+    public static BufferedImage flipVertical(BufferedImage image) {
+        AffineTransform tx = AffineTransform.getScaleInstance(1.0, -1.0);
+        tx.translate(0.0, -image.getHeight(null));
         AffineTransformOp op = new AffineTransformOp(tx, 1);
         return op.filter(image, null);
     }

@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.forge;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.VoxelMap;
 import com.mamiyaotaru.voxelmap.gui.GuiServerAliases;
@@ -15,41 +16,41 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.GuiButton;
+import net.minecraft.entity.EntityLivingBase;
+import cpw.mods.fml.common.FMLCommonHandler;
 import net.minecraft.client.gui.GuiIngame;
 import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.client.renderer.GlStateManager;
+import com.mamiyaotaru.voxelmap.legacy.GlStateManager;
 import net.minecraft.client.gui.GuiScreenAddServer;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.network.PacketBuffer;
 import net.minecraft.network.play.client.C17PacketCustomPayload;
-import net.minecraft.scoreboard.Score;
 import net.minecraft.scoreboard.ScoreObjective;
-import net.minecraft.scoreboard.ScorePlayerTeam;
 import net.minecraft.scoreboard.Scoreboard;
 import net.minecraft.world.World;
 import net.minecraftforge.client.GuiIngameForge;
 import net.minecraftforge.client.event.ClientChatReceivedEvent;
-import net.minecraftforge.client.event.EntityViewRenderEvent;
 import net.minecraftforge.client.event.GuiOpenEvent;
 import net.minecraftforge.client.event.GuiScreenEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.WorldEvent;
-import net.minecraftforge.fml.common.eventhandler.EventPriority;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
-import net.minecraftforge.fml.common.gameevent.TickEvent;
-import net.minecraftforge.fml.common.network.FMLNetworkEvent;
+import cpw.mods.fml.common.eventhandler.EventPriority;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
+import cpw.mods.fml.common.network.FMLNetworkEvent;
 
 public class ForgeEvents implements Events {
     private static final int ALIAS_BUTTON_ID = 0x564D41;
     private static final Field RUNNING = ForgeReflection.field(Minecraft.class, "field_71425_J", "running");
     private static final Field SERVER_DATA = ForgeReflection.field(GuiScreenAddServer.class, "field_146311_h", "serverData");
 
-    private static final Method RENDER_SCOREBOARD = ForgeReflection.method(GuiIngame.class, new String[] {"func_180475_a", "renderScoreboard"}, ScoreObjective.class, ScaledResolution.class);
+    private static final Method RENDER_SCOREBOARD = ForgeReflection.method(GuiIngame.class, new String[] {"func_96136_a"}, ScoreObjective.class, int.class, int.class, FontRenderer.class);
 
     private VoxelMap map;
     private boolean overlayRendered;
@@ -58,6 +59,11 @@ public class ForgeEvents implements Events {
     private WeakReference<World> listenedWorld = new WeakReference<>(null);
     private volatile boolean registerPending;
     private boolean stopped;
+    private boolean cameraOverridden;
+    private float savedYaw;
+    private float savedPrevYaw;
+    private float savedPitch;
+    private float savedPrevPitch;
 
     ForgeEvents() {
     }
@@ -66,6 +72,7 @@ public class ForgeEvents implements Events {
     public void initEvents(VoxelMap map) {
         this.map = map;
         MinecraftForge.EVENT_BUS.register(this);
+        FMLCommonHandler.instance().bus().register(this);
     }
 
     void postInit() {
@@ -81,6 +88,7 @@ public class ForgeEvents implements Events {
     @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) {
+            Legacy.runScheduledTasks();
             return;
         }
 
@@ -99,7 +107,12 @@ public class ForgeEvents implements Events {
 
     @SubscribeEvent
     public void onRenderTick(TickEvent.RenderTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || stopped) {
+        if (event.phase == TickEvent.Phase.START) {
+            beginCamera();
+            return;
+        }
+        endCamera();
+        if (stopped) {
             return;
         }
 
@@ -142,13 +155,40 @@ public class ForgeEvents implements Events {
             GlStateManager.pushMatrix();
             GlStateManager.translate(0.0F, (float) scoreboardOffset, 0.0F);
             try {
-                RENDER_SCOREBOARD.invoke(Minecraft.getMinecraft().ingameGUI, objective, event.resolution);
+                RENDER_SCOREBOARD.invoke(Minecraft.getMinecraft().ingameGUI, objective, event.resolution.getScaledHeight(), event.resolution.getScaledWidth(), Minecraft.getMinecraft().fontRenderer);
             } catch (ReflectiveOperationException | RuntimeException e) {
                 VoxelConstants.getLogger().warn("Could not draw the moved scoreboard", e);
             } finally {
                 GlStateManager.popMatrix();
             }
         }
+    }
+
+    private void beginCamera() {
+        EntityLivingBase camera = Minecraft.getMinecraft().renderViewEntity;
+        if (camera == null || !com.mamiyaotaru.voxelmap.Map.onCameraSetup(camera.rotationYaw)) {
+            return;
+        }
+        cameraOverridden = true;
+        savedYaw = camera.rotationYaw;
+        savedPrevYaw = camera.prevRotationYaw;
+        savedPitch = camera.rotationPitch;
+        savedPrevPitch = camera.prevRotationPitch;
+        camera.rotationYaw = camera.prevRotationYaw = com.mamiyaotaru.voxelmap.Map.getCameraYaw();
+        camera.rotationPitch = camera.prevRotationPitch = 0.0F;
+    }
+
+    private void endCamera() {
+        EntityLivingBase camera = Minecraft.getMinecraft().renderViewEntity;
+        if (!cameraOverridden || camera == null) {
+            cameraOverridden = false;
+            return;
+        }
+        cameraOverridden = false;
+        camera.rotationYaw = savedYaw;
+        camera.prevRotationYaw = savedPrevYaw;
+        camera.rotationPitch = savedPitch;
+        camera.prevRotationPitch = savedPrevPitch;
     }
 
     private void prepareScoreboardMove(ScaledResolution resolution) {
@@ -158,28 +198,13 @@ public class ForgeEvents implements Events {
         }
 
         Scoreboard scoreboard = minecraft.theWorld.getScoreboard();
-        ScoreObjective objective = null;
-        ScorePlayerTeam team = scoreboard.getPlayersTeam(minecraft.thePlayer.getName());
-        if (team != null) {
-            int slot = team.getChatFormat().getColorIndex();
-            if (slot >= 0) {
-                objective = scoreboard.getObjectiveInDisplaySlot(3 + slot);
-            }
-        }
-        if (objective == null) {
-            objective = scoreboard.getObjectiveInDisplaySlot(1);
-        }
-        if (objective == null) {
+        ScoreObjective objective = scoreboard.func_96539_a(1);
+        if (objective == null || scoreboard.func_96534_i(objective).size() > 15) {
             return;
         }
 
-        int entries = 0;
-        for (Score score : scoreboard.getSortedScores(objective)) {
-            if (score.getPlayerName() != null && !score.getPlayerName().startsWith("#")) {
-                entries++;
-            }
-        }
-        int entriesHeight = Math.min(entries, 15) * minecraft.fontRendererObj.FONT_HEIGHT;
+        int entries = scoreboard.func_96534_i(objective).size();
+        int entriesHeight = Math.min(entries, 15) * minecraft.fontRenderer.FONT_HEIGHT;
         int bottom = resolution.getScaledHeight() / 2 + entriesHeight / 3;
         int offset = VoxelConstants.moveScoreboard(bottom, entriesHeight) - bottom;
         if (offset != 0) {
@@ -187,11 +212,6 @@ public class ForgeEvents implements Events {
             scoreboardOffset = offset;
             GuiIngameForge.renderObjective = false;
         }
-    }
-
-    @SubscribeEvent
-    public void onCameraSetup(EntityViewRenderEvent.CameraSetup event) {
-        com.mamiyaotaru.voxelmap.Map.onCameraSetup(event);
     }
 
     @SubscribeEvent
@@ -216,7 +236,7 @@ public class ForgeEvents implements Events {
 
     @SubscribeEvent(priority = EventPriority.LOW)
     public void onChatReceived(ClientChatReceivedEvent event) {
-        if (event.type != 2 && event.message != null) {
+        if (event.message != null) {
             event.message = VoxelConstants.getModifiedChatMessage(event.message);
         }
     }
@@ -256,7 +276,7 @@ public class ForgeEvents implements Events {
     @SubscribeEvent
     public void onConnect(FMLNetworkEvent.ClientConnectedToServerEvent event) {
         registerPending = !event.isLocal && !"MODDED".equals(event.connectionType);
-        Minecraft.getMinecraft().addScheduledTask(() -> {
+        Legacy.addScheduledTask(() -> {
             map.ensureInitialized();
             map.onConfigurationInit();
             map.onJoinServer();
@@ -266,6 +286,6 @@ public class ForgeEvents implements Events {
     @SubscribeEvent
     public void onDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
         registerPending = false;
-        Minecraft.getMinecraft().addScheduledTask(map::onDisconnect);
+        Legacy.addScheduledTask(map::onDisconnect);
     }
 }

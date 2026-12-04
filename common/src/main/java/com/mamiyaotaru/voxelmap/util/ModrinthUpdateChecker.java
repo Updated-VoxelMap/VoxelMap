@@ -24,6 +24,7 @@
 
 package com.mamiyaotaru.voxelmap.util;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import com.github.bsideup.jabel.Desugar;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -49,7 +50,6 @@ import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.event.ClickEvent;
 import net.minecraft.event.HoverEvent;
-import net.minecraftforge.common.ForgeVersion;
 import org.apache.logging.log4j.Level;
 import org.jetbrains.annotations.Nullable;
 
@@ -298,7 +298,7 @@ public class ModrinthUpdateChecker {
 
         if (modVersion == null) return;
 
-        String mcVersion = ForgeVersion.mcVersion;
+        String mcVersion = cpw.mods.fml.common.Loader.MC_VERSION;
 
         new ModrinthUpdateChecker("voxelmap-updated", MultiLoaderManager.getModApiBridge().getModLoader(), mcVersion).checkUpdates(modVersion, result -> {
             if (!shouldNotifyAboutUpdate(modVersion, result)) {
@@ -314,7 +314,7 @@ public class ModrinthUpdateChecker {
 
             IChatComponent link = new ChatComponentTranslation("voxelmap.update.link").setChatStyle(linkStyle);
             IChatComponent msg = prefix.createCopy().appendSibling(link).appendSibling(suffix);
-            VoxelConstants.getMinecraft().addScheduledTask(() -> VoxelConstants.getMinecraft().ingameGUI.getChatGUI().printChatMessage(msg));
+            Legacy.addScheduledTask(() -> VoxelConstants.getMinecraft().ingameGUI.getChatGUI().printChatMessage(msg));
         });
     }
 }

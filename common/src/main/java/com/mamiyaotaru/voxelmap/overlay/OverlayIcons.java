@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.overlay;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import com.google.common.collect.ImmutableList;
 import com.google.common.io.BaseEncoding;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
@@ -69,7 +70,7 @@ public final class OverlayIcons {
                         file.setLastModified(System.currentTimeMillis());
                         decodeAndUpload(hash, bytes, false);
                     } catch (IOException e) {
-                        Minecraft.getMinecraft().addScheduledTask(() -> {
+                        Legacy.addScheduledTask(() -> {
                             pending.remove(hash);
                             requestIcons(ImmutableList.of(hash));
                         });
@@ -90,7 +91,7 @@ public final class OverlayIcons {
             buf.writeByte(1);
             buf.writeVarIntToBuffer(part.size());
             for (String hash : part) {
-                buf.writeString(hash);
+                Legacy.writeString(buf, hash);
             }
             byte[] data = new byte[buf.readableBytes()];
             buf.readBytes(data);
@@ -130,14 +131,14 @@ public final class OverlayIcons {
     private static void decodeAndUpload(String hash, byte[] bytes, boolean store) {
         if (!hash.equals(sha256(bytes)) || bytes.length > MAX_ICON_BYTES) {
             VoxelConstants.getLogger().warn("Rejected server icon " + hash + ": hash mismatch or too large");
-            Minecraft.getMinecraft().addScheduledTask(() -> {
+            Legacy.addScheduledTask(() -> {
                 pending.remove(hash);
             });
             return;
         }
         if (!pngSizeOk(bytes)) {
             VoxelConstants.getLogger().warn("Rejected server icon " + hash + ": not a PNG of at most 64x64");
-            Minecraft.getMinecraft().addScheduledTask(() -> {
+            Legacy.addScheduledTask(() -> {
                 pending.remove(hash);
             });
             return;
@@ -147,7 +148,7 @@ public final class OverlayIcons {
             image = NativeImage.read(new java.io.ByteArrayInputStream(bytes));
         } catch (IOException | RuntimeException e) {
             VoxelConstants.getLogger().warn("Rejected server icon " + hash + ": not a PNG");
-            Minecraft.getMinecraft().addScheduledTask(() -> {
+            Legacy.addScheduledTask(() -> {
                 pending.remove(hash);
             });
             return;
@@ -155,7 +156,7 @@ public final class OverlayIcons {
         if (image.getWidth() > MAX_ICON_SIZE || image.getHeight() > MAX_ICON_SIZE) {
             image.close();
             VoxelConstants.getLogger().warn("Rejected server icon " + hash + ": larger than 64x64");
-            Minecraft.getMinecraft().addScheduledTask(() -> {
+            Legacy.addScheduledTask(() -> {
                 pending.remove(hash);
             });
             return;
@@ -163,7 +164,7 @@ public final class OverlayIcons {
         if (store) {
             store(hash, bytes);
         }
-        Minecraft.getMinecraft().addScheduledTask(() -> {
+        Legacy.addScheduledTask(() -> {
             pending.remove(hash);
             ResourceLocation id = new ResourceLocation(VoxelConstants.MOD_ID, "overlay_icons/" + hash);
             ConfiguredDynamicTexture texture = new ConfiguredDynamicTexture(() -> "VoxelMap server icon", image);

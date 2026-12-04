@@ -209,7 +209,7 @@ public class VoxelMap implements IResourceManagerReloadListener {
         if (world != newWorld) {
             world = newWorld;
             waypointManager.newWorld(world);
-            String serverSubworldName = world == null ? null : serverSubworldNames.get(world.provider.getDimensionId());
+            String serverSubworldName = world == null ? null : serverSubworldNames.get(world.provider.dimensionId);
             if (serverSubworldName != null) {
                 waypointManager.setSubworldName(serverSubworldName, true);
             }
@@ -302,7 +302,7 @@ public class VoxelMap implements IResourceManagerReloadListener {
     public synchronized void newSubWorldName(String name, boolean fromServer) {
         runOnWorldSet(() -> {
             if (fromServer) {
-                serverSubworldNames.put(world.provider.getDimensionId(), name);
+                serverSubworldNames.put(world.provider.dimensionId, name);
             }
             waypointManager.setSubworldName(name, fromServer);
             map.newWorldName();

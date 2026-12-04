@@ -12,7 +12,6 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashSet;
 import java.util.Set;
-import net.minecraft.client.renderer.texture.TextureUtil;
 import net.minecraft.client.resources.IResourcePack;
 import net.minecraft.client.resources.data.IMetadataSection;
 import net.minecraft.client.resources.data.IMetadataSerializer;
@@ -68,24 +67,25 @@ public class PathResourcePack implements IResourcePack {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
-    public <T extends IMetadataSection> T getPackMetadata(IMetadataSerializer metadataSerializer, String metadataSectionName) throws IOException {
+    public IMetadataSection getPackMetadata(IMetadataSerializer metadataSerializer, String metadataSectionName) throws IOException {
         JsonObject json;
         try (Reader reader = new InputStreamReader(open("pack.mcmeta"), StandardCharsets.UTF_8)) {
             json = new JsonParser().parse(reader).getAsJsonObject();
         } catch (RuntimeException e) {
             throw new IOException(e);
         }
-        T section = metadataSerializer.parseMetadataSection(metadataSectionName, json);
+        IMetadataSection section = metadataSerializer.parseMetadataSection(metadataSectionName, json);
         if (section instanceof PackMetadataSection pack) {
-            return (T) new PackMetadataSection(pack.getPackDescription(), 1);
+            return new PackMetadataSection(pack.func_152805_a(), 1);
         }
         return section;
     }
 
     @Override
     public BufferedImage getPackImage() throws IOException {
-        return TextureUtil.readBufferedImage(open("pack.png"));
+        try (java.io.InputStream in = open("pack.png")) {
+            return javax.imageio.ImageIO.read(in);
+        }
     }
 
     @Override

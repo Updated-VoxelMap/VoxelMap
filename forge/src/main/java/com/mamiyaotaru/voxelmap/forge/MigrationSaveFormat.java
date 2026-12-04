@@ -12,7 +12,7 @@ import net.minecraft.world.storage.ISaveFormat;
 import net.minecraft.world.storage.ISaveHandler;
 import net.minecraft.world.storage.WorldInfo;
 import net.minecraft.world.storage.SaveFormatComparator;
-import net.minecraftforge.fml.client.FMLClientHandler;
+import cpw.mods.fml.client.FMLClientHandler;
 
 public class MigrationSaveFormat implements ISaveFormat {
     private final ISaveFormat delegate;
@@ -63,8 +63,8 @@ public class MigrationSaveFormat implements ISaveFormat {
     }
 
     @Override
-    public String getName() {
-        return delegate.getName();
+    public String func_154333_a() {
+        return delegate.func_154333_a();
     }
 
     @Override
@@ -88,8 +88,8 @@ public class MigrationSaveFormat implements ISaveFormat {
     }
 
     @Override
-    public boolean isNewLevelIdAcceptable(String saveName) {
-        return delegate.isNewLevelIdAcceptable(saveName);
+    public boolean func_154335_d(String saveName) {
+        return delegate.func_154335_d(saveName);
     }
 
     @Override
@@ -103,8 +103,8 @@ public class MigrationSaveFormat implements ISaveFormat {
     }
 
     @Override
-    public boolean isConvertible(String saveName) {
-        return delegate.isConvertible(saveName);
+    public boolean func_154334_a(String saveName) {
+        return delegate.func_154334_a(saveName);
     }
 
     @Override

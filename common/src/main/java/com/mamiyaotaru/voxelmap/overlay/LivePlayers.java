@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.overlay;
 
+import com.mamiyaotaru.voxelmap.legacy.NetworkPlayerInfo;
 import com.github.bsideup.jabel.Desugar;
 import java.util.ArrayList;
 import net.minecraft.util.MathHelper;
@@ -9,8 +10,6 @@ import java.util.Map;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.network.NetHandlerPlayClient;
-import net.minecraft.client.network.NetworkPlayerInfo;
-import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.util.ResourceLocation;
 
 public final class LivePlayers {
@@ -57,9 +56,8 @@ public final class LivePlayers {
     }
 
     public static ResourceLocation skinTexture(UUID id) {
-        NetHandlerPlayClient connection = Minecraft.getMinecraft().getNetHandler();
-        NetworkPlayerInfo info = connection == null ? null : connection.getPlayerInfo(id);
-        return info != null ? info.getLocationSkin() : DefaultPlayerSkin.getDefaultSkin(id);
+        Entry entry = players.get(id);
+        return NetworkPlayerInfo.skin(id, entry == null ? null : entry.name());
     }
 
     public static List<Entry> current(long now) {

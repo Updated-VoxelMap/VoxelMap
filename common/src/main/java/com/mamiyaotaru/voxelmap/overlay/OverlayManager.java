@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.overlay;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import net.minecraft.util.MathHelper;
 import io.netty.buffer.Unpooled;
@@ -45,7 +46,7 @@ public final class OverlayManager {
             VoxelConstants.getLogger().warn("Ignoring malformed VoxelMap overlay payload: " + e.getMessage());
             return;
         }
-        Minecraft.getMinecraft().addScheduledTask(() -> {
+        Legacy.addScheduledTask(() -> {
             for (Consumer<Void> op : ops) {
                 try {
                     op.accept(null);
@@ -71,7 +72,7 @@ public final class OverlayManager {
             switch (code) {
                 case 0 -> ops.add(ignored -> clear());
                 case 1 -> {
-                    OverlayCategory category = new OverlayCategory(id(buf), buf.readStringFromBuffer(MAX_STRING), buf.readInt(), buf.readBoolean(), buf.readVarIntFromBuffer());
+                    OverlayCategory category = new OverlayCategory(id(buf), Legacy.readString(buf, MAX_STRING), buf.readInt(), buf.readBoolean(), buf.readVarIntFromBuffer());
                     ops.add(ignored -> categories.put(category.id(), category));
                 }
                 case 2 -> {
@@ -87,7 +88,7 @@ public final class OverlayManager {
                     ops.add(ignored -> regions.remove(id));
                 }
                 case 5 -> {
-                    OverlayMarker marker = new OverlayMarker(id(buf), categoryId(buf), buf.readStringFromBuffer(MAX_STRING), buf.readStringFromBuffer(MAX_STRING), buf.readInt(), buf.readInt(), buf.readInt(), buf.readStringFromBuffer(64), buf.readInt());
+                    OverlayMarker marker = new OverlayMarker(id(buf), categoryId(buf), Legacy.readString(buf, MAX_STRING), Legacy.readString(buf, MAX_STRING), buf.readInt(), buf.readInt(), buf.readInt(), Legacy.readString(buf, 64), buf.readInt());
                     ops.add(ignored -> markers.put(marker.id(), marker));
                 }
                 case 6 -> {
@@ -101,12 +102,12 @@ public final class OverlayManager {
                     }
                     List<String> hashes = new ArrayList<>(n);
                     for (int k = 0; k < n; k++) {
-                        hashes.add(buf.readStringFromBuffer(64));
+                        hashes.add(Legacy.readString(buf, 64));
                     }
                     ops.add(ignored -> OverlayIcons.manifest(hashes));
                 }
                 case 8 -> {
-                    String hash = buf.readStringFromBuffer(64);
+                    String hash = Legacy.readString(buf, 64);
                     int total = buf.readVarIntFromBuffer();
                     int offset = buf.readVarIntFromBuffer();
                     int chunkLength = buf.readVarIntFromBuffer();
@@ -118,8 +119,8 @@ public final class OverlayManager {
                     ops.add(ignored -> OverlayIcons.data(hash, total, offset, chunk));
                 }
                 case 9 -> {
-                    UUID id = UUID.fromString(buf.readStringFromBuffer(36));
-                    String name = buf.readStringFromBuffer(MAX_ID);
+                    UUID id = UUID.fromString(Legacy.readString(buf, 36));
+                    String name = Legacy.readString(buf, MAX_ID);
                     int x = buf.readInt();
                     int y = buf.readInt();
                     int z = buf.readInt();
@@ -127,7 +128,7 @@ public final class OverlayManager {
                     ops.add(ignored -> LivePlayers.put(id, name, x, y, z, ttl, System.currentTimeMillis()));
                 }
                 case 10 -> {
-                    UUID id = UUID.fromString(buf.readStringFromBuffer(36));
+                    UUID id = UUID.fromString(Legacy.readString(buf, 36));
                     ops.add(ignored -> LivePlayers.remove(id));
                 }
                 default -> throw new IllegalArgumentException("unknown op " + code);
@@ -139,8 +140,8 @@ public final class OverlayManager {
     private static OverlayRegion readRegion(PacketBuffer buf) {
         String id = id(buf);
         String categoryId = categoryId(buf);
-        String label = buf.readStringFromBuffer(MAX_STRING);
-        String tooltip = buf.readStringFromBuffer(MAX_STRING);
+        String label = Legacy.readString(buf, MAX_STRING);
+        String tooltip = Legacy.readString(buf, MAX_STRING);
         int fill = buf.readInt();
         int stroke = buf.readInt();
         int shape = buf.readByte();
@@ -178,7 +179,7 @@ public final class OverlayManager {
     }
 
     private static String id(PacketBuffer buf) {
-        String id = buf.readStringFromBuffer(MAX_ID);
+        String id = Legacy.readString(buf, MAX_ID);
         if (id.isEmpty()) {
             throw new IllegalArgumentException("empty id");
         }
@@ -186,7 +187,7 @@ public final class OverlayManager {
     }
 
     private static String categoryId(PacketBuffer buf) {
-        return buf.readStringFromBuffer(MAX_ID);
+        return Legacy.readString(buf, MAX_ID);
     }
 
     public static void clear() {

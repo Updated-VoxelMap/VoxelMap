@@ -27,13 +27,13 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
-import net.minecraftforge.fml.common.FMLCommonHandler;
-import net.minecraftforge.fml.common.Loader;
-import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
-import net.minecraftforge.fml.common.gameevent.PlayerEvent;
-import net.minecraftforge.fml.common.gameevent.TickEvent;
-import net.minecraftforge.fml.common.network.FMLNetworkEvent;
+import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.Loader;
+import cpw.mods.fml.common.event.FMLServerStartingEvent;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.PlayerEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
+import cpw.mods.fml.common.network.FMLNetworkEvent;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -157,7 +157,7 @@ public final class VoxelMapForgeServerMod implements OverlayStore.Listener {
         try {
             hashes = OverlayIconRequestDecoder.decode(data);
         } catch (IllegalArgumentException e) {
-            LOGGER.debug("Ignoring malformed VoxelMap icon request from " + player.getName());
+            LOGGER.debug("Ignoring malformed VoxelMap icon request from " + player.getCommandSenderName());
             return;
         }
         List<OverlayIcon> icons = overlayStore.getIcons(hashes);
@@ -246,17 +246,17 @@ public final class VoxelMapForgeServerMod implements OverlayStore.Listener {
         loadInitialConfig();
 
         if (player.worldObj == null) {
-            LOGGER.warn("Skipping VoxelMap settings send for " + player.getName() + " (" + event + "): player has no level");
+            LOGGER.warn("Skipping VoxelMap settings send for " + player.getCommandSenderName() + " (" + event + "): player has no level");
             return false;
         }
 
         String worldId = worldId(player.worldObj);
         String settingsJson = getConfigManager().createSettingsJson(worldId);
-        if (!ForgePacketHandler.sendToPlayer(ForgePacketHandler.settingsChannel(), player, ForgePacketHandler.CHANNELS[0], VoxelmapSettingsPayloadEncoder.encode(settingsJson))) {
-            LOGGER.debug("Skipping VoxelMap settings send for " + player.getName() + " (" + event + "): client cannot receive settings packet");
+        if (!ForgePacketHandler.sendToPlayer(ForgePacketHandler.legacySettingsChannel(), player, ForgePacketHandler.LEGACY_SETTINGS, VoxelmapSettingsPayloadEncoder.encode(settingsJson))) {
+            LOGGER.debug("Skipping VoxelMap settings send for " + player.getCommandSenderName() + " (" + event + "): client cannot receive settings packet");
             return false;
         }
-        LOGGER.debug("Sent VoxelMap settings to " + player.getName() + " (" + event + ") for world " + worldId);
+        LOGGER.debug("Sent VoxelMap settings to " + player.getCommandSenderName() + " (" + event + ") for world " + worldId);
         return true;
     }
 
@@ -268,7 +268,7 @@ public final class VoxelMapForgeServerMod implements OverlayStore.Listener {
 
         @Override
         public String name(EntityPlayerMP player) {
-            return player.getName();
+            return player.getCommandSenderName();
         }
 
         @Override
@@ -283,7 +283,7 @@ public final class VoxelMapForgeServerMod implements OverlayStore.Listener {
 
         @Override
         public int y(EntityPlayerMP player) {
-            return (int) Math.floor(player.getEntityBoundingBox().minY);
+            return (int) Math.floor(player.boundingBox.minY);
         }
 
         @Override
@@ -293,7 +293,7 @@ public final class VoxelMapForgeServerMod implements OverlayStore.Listener {
 
         @Override
         public boolean spectator(EntityPlayerMP player) {
-            return player.isSpectator();
+            return false;
         }
 
         @Override

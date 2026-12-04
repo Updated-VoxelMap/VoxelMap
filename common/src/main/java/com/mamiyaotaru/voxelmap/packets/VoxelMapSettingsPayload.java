@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.packets;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import com.github.bsideup.jabel.Desugar;
 import com.google.gson.Gson;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
@@ -16,12 +17,12 @@ public record VoxelMapSettingsPayload(String settingsJson) implements CustomPack
 
     public static VoxelMapSettingsPayload decode(PacketBuffer buf) {
         buf.readByte();
-        return new VoxelMapSettingsPayload(buf.readStringFromBuffer(32767));
+        return new VoxelMapSettingsPayload(Legacy.readString(buf, 32767));
     }
 
     public void encode(PacketBuffer buf) {
         buf.writeByte(0);
-        buf.writeString(settingsJson);
+        Legacy.writeString(buf, settingsJson);
     }
 
     @Override
@@ -39,7 +40,7 @@ public record VoxelMapSettingsPayload(String settingsJson) implements CustomPack
                 case "serverIdentity" -> {
                     if (value == null || value instanceof String) {
                         String serverIdentity = (String) value;
-                        Minecraft.getMinecraft().addScheduledTask(() -> {
+                        Legacy.addScheduledTask(() -> {
                             if (serverIdentity != null && !serverIdentity.trim().isEmpty()) {
                                 VoxelConstants.getLogger().info("Received server identity from settings: " + serverIdentity);
                             }
@@ -52,7 +53,7 @@ public record VoxelMapSettingsPayload(String settingsJson) implements CustomPack
                 }
                 case "worldName" -> {
                     if (value instanceof String worldName) {
-                        Minecraft.getMinecraft().addScheduledTask(() -> {
+                        Legacy.addScheduledTask(() -> {
                             VoxelConstants.getLogger().info("Received world name from settings: " + worldName);
                             VoxelConstants.getVoxelMapInstance().newSubWorldName(worldName, true);
                         });
@@ -72,7 +73,7 @@ public record VoxelMapSettingsPayload(String settingsJson) implements CustomPack
                 case "markersAllowed" -> VoxelConstants.getVoxelMapInstance().getMapOptions().markersAllowed = (Boolean) value;
                 case "livePlayers" -> {
                     if (!Boolean.TRUE.equals(value)) {
-                        Minecraft.getMinecraft().addScheduledTask(LivePlayers::clear);
+                        Legacy.addScheduledTask(LivePlayers::clear);
                     }
                 }
                 case "minimapCacheAllowed" -> VoxelConstants.getVoxelMapInstance().getMapOptions().minimapCacheAllowed = (Boolean) value;
@@ -90,7 +91,7 @@ public record VoxelMapSettingsPayload(String settingsJson) implements CustomPack
                 case "worldDisplayName" -> {
                     if (value == null || value instanceof String) {
                         String displayName = (String) value;
-                        Minecraft.getMinecraft().addScheduledTask(() -> {
+                        Legacy.addScheduledTask(() -> {
                             VoxelConstants.getVoxelMapInstance().getMapOptions().serverWorldDisplayName = displayName;
                         });
                     } else {

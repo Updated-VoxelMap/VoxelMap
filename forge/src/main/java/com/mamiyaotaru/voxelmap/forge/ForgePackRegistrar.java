@@ -78,7 +78,7 @@ public class ForgePackRegistrar implements PackRegistrar {
                 selected.add(entry);
             }
         }
-        repository.setRepositories(selected);
+        repository.func_148527_a(selected);
     }
 
     @SuppressWarnings("unchecked")
@@ -102,8 +102,8 @@ public class ForgePackRegistrar implements PackRegistrar {
 
         addToRepository(Minecraft.getMinecraft().getResourcePackRepository());
         for (ResourcePackRepository.Entry entry : ENTRIES) {
-            if (!contains(packScreen.getAvailableResourcePacks(), entry) && !contains(packScreen.getSelectedResourcePacks(), entry)) {
-                packScreen.getAvailableResourcePacks().add(new ResourcePackListEntryFound(packScreen, entry));
+            if (!contains(packScreen.func_146964_g(), entry) && !contains(packScreen.func_146963_h(), entry)) {
+                packScreen.func_146964_g().add(new ResourcePackListEntryFound(packScreen, entry));
             }
         }
     }

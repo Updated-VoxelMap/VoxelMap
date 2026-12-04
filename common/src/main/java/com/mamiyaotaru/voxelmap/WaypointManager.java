@@ -19,9 +19,6 @@ import com.mamiyaotaru.voxelmap.util.TextUtils;
 import com.mamiyaotaru.voxelmap.util.Waypoint;
 import com.mamiyaotaru.voxelmap.util.WaypointContainer;
 import com.mamiyaotaru.voxelmap.multiloader.MultiLoaderManager;
-import com.mojang.realmsclient.client.RealmsClient;
-import com.mojang.realmsclient.dto.RealmsServer;
-import com.mojang.realmsclient.dto.RealmsServerList;
 import java.awt.Graphics;
 import java.awt.Image;
 import java.awt.image.BufferedImage;
@@ -307,25 +304,14 @@ public class WaypointManager implements IReloadListener {
         String serverName = "";
 
         try {
-            ServerData serverData = VoxelConstants.getMinecraft().getCurrentServerData();
+            ServerData serverData = VoxelConstants.getMinecraft().func_147104_D();
             NetHandlerPlayClient netHandler = VoxelConstants.getMinecraft().getNetHandler();
 
             if (serverData != null) {
-                boolean isOnLAN = serverData.isOnLAN();
-                boolean isRealm = VoxelConstants.isRealmServer();
+                boolean isOnLAN = serverData.func_152585_d();
                 if (isOnLAN) {
                     VoxelConstants.getLogger().warn("LAN server detected!");
                     serverName = serverData.serverName;
-                } else if (isRealm) {
-                    VoxelConstants.getLogger().info("Server is a Realm.");
-                    RealmsClient realmsClient = RealmsClient.createRealmsClient();
-                    RealmsServerList realmsServerList = realmsClient.listWorlds();
-                    for (RealmsServer realmsServer : realmsServerList.servers) {
-                        if (realmsServer.name.equals(serverData.serverName)) {
-                            serverName = "Realm_" + realmsServer.id + "." + realmsServer.ownerUUID;
-                            break;
-                        }
-                    }
                 } else {
                     serverName = serverData.serverIP;
                 }
@@ -338,7 +324,7 @@ public class WaypointManager implements IReloadListener {
 
             } else if (netHandler != null) {
                 NetworkManager networkManager = netHandler.getNetworkManager();
-                InetSocketAddress socketAddress = (InetSocketAddress) networkManager.getRemoteAddress();
+                InetSocketAddress socketAddress = (InetSocketAddress) networkManager.getSocketAddress();
                 serverName = socketAddress.getHostString() + ":" + socketAddress.getPort();
 
             }

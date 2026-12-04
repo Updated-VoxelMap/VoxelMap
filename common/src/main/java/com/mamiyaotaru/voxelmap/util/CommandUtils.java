@@ -16,13 +16,13 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.minecraft.block.Block;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.client.entity.EntityPlayerSP;
+import com.mamiyaotaru.voxelmap.legacy.IBlockState;
+import net.minecraft.client.entity.EntityClientPlayerMP;
 import net.minecraft.client.network.NetHandlerPlayClient;
-import net.minecraft.client.network.NetworkPlayerInfo;
+import net.minecraft.client.gui.GuiPlayerInfo;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.BlockPos;
+import com.mamiyaotaru.voxelmap.legacy.BlockPos;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.util.ChatStyle;
 import net.minecraft.util.ChatComponentText;
@@ -328,13 +328,13 @@ public final class CommandUtils {
     }
 
     private static boolean isLocalPlayer(String name) {
-        EntityPlayerSP player = VoxelConstants.getPlayer();
+        EntityClientPlayerMP player = VoxelConstants.getPlayer();
         if (player == null || name.isEmpty()) {
             return false;
         }
 
         String profileName = player.getGameProfile().getName();
-        if (name.equals(profileName) || name.equals(player.getName()) || name.equals(player.getDisplayName().getUnformattedText())) {
+        if (name.equals(profileName) || name.equals(player.getCommandSenderName()) || name.equals(player.getDisplayName())) {
             return true;
         }
 
@@ -348,8 +348,8 @@ public final class CommandUtils {
         }
 
         String longestMatch = null;
-        for (NetworkPlayerInfo playerInfo : connection.getPlayerInfoMap()) {
-            String name = playerInfo.getGameProfile().getName();
+        for (Object info : connection.playerInfoList) {
+            String name = ((GuiPlayerInfo) info).name;
             if (!name.isEmpty() && text.contains(name) && (longestMatch == null || name.length() > longestMatch.length())) {
                 longestMatch = name;
             }
@@ -653,7 +653,7 @@ public final class CommandUtils {
 
         for (Waypoint wp : VoxelConstants.getVoxelMapInstance().getWaypointManager().getWaypoints()) {
             if (wp.name.equalsIgnoreCase(details) && wp.inDimension && wp.inWorld) {
-                int y = wp.getY() > 0 ? wp.getY() : (!VoxelConstants.getPlayer().worldObj.provider.doesWaterVaporize() ? (VoxelConstants.getPlayer().worldObj.getHeight() - 1) : 64);
+                int y = wp.getY() > 0 ? wp.getY() : (!VoxelConstants.getPlayer().worldObj.provider.isHellWorld ? (VoxelConstants.getPlayer().worldObj.getHeight() - 1) : 64);
                 VoxelConstants.playerRunTeleportCommand(wp.getX(), y, wp.getZ());
                 return;
             }
@@ -661,9 +661,9 @@ public final class CommandUtils {
     }
 
     public static int getSafeHeight(int x, int y, int z, World worldObj) {
-        boolean inNetherDimension = worldObj.provider.doesWaterVaporize();
+        boolean inNetherDimension = worldObj.provider.isHellWorld;
         BlockPos blockPos = new BlockPos(x, y, z);
-        worldObj.getChunkFromBlockCoords(blockPos);
+        worldObj.getChunkFromBlockCoords(blockPos.getX(), blockPos.getZ());
         worldObj.getChunkProvider().provideChunk(blockPos.getX() >> 4, blockPos.getZ() >> 4);
         if (inNetherDimension) {
             int safeY = -1;
@@ -682,7 +682,7 @@ public final class CommandUtils {
 
             y = safeY;
         } else if (y <= 0) {
-            y = worldObj.getTopSolidOrLiquidBlock(new BlockPos(x, 0, z)).getY() + 1;
+            y = worldObj.getTopSolidOrLiquidBlock(x, z) + 1;
         }
 
         return y;
@@ -690,15 +690,13 @@ public final class CommandUtils {
 
     private static boolean isBlockStandable(World worldObj, int par1, int par2, int par3) {
         BlockPos blockPos = new BlockPos(par1, par2, par3);
-        IBlockState blockState = worldObj.getBlockState(blockPos);
-        Block block = blockState.getBlock();
-        return block != null && block.getCollisionBoundingBox(worldObj, blockPos, blockState) != null;
+        Block block = worldObj.getBlock(par1, par2, par3);
+        return block != null && block.getCollisionBoundingBoxFromPool(worldObj, par1, par2, par3) != null;
     }
 
     private static boolean isBlockOpen(World worldObj, int par1, int par2, int par3) {
         BlockPos blockPos = new BlockPos(par1, par2, par3);
-        IBlockState blockState = worldObj.getBlockState(blockPos);
-        Block block = blockState.getBlock();
-        return block == null || !(block.getMaterial().blocksMovement() && block.isFullCube());
+        Block block = worldObj.getBlock(par1, par2, par3);
+        return block == null || !(block.getMaterial().blocksMovement() && block.renderAsNormalBlock());
     }
 }

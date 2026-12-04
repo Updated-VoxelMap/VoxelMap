@@ -8,12 +8,10 @@ import com.mamiyaotaru.voxelmap.util.CommandUtils;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
-import net.minecraft.client.entity.EntityPlayerSP;
+import net.minecraft.client.entity.EntityClientPlayerMP;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.WorldClient;
-import net.minecraft.client.network.NetHandlerPlayClient;
 import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.IChatComponent;
@@ -41,9 +39,7 @@ public final class VoxelConstants {
     public static boolean isSinglePlayer() { return getMinecraft().isIntegratedServerRunning(); }
 
     public static boolean isRealmServer() {
-        NetHandlerPlayClient playNetworkHandler = getMinecraft().getNetHandler();
-        ServerData serverInfo = playNetworkHandler != null ? getMinecraft().getCurrentServerData() : null;
-        return serverInfo != null && getMinecraft().isConnectedToRealms();
+        return false;
     }
 
     public static String getModVersion() {
@@ -67,8 +63,8 @@ public final class VoxelConstants {
     public static WorldClient getClientWorld() { return (WorldClient) getPlayer().worldObj; }
 
     @NotNull
-    public static EntityPlayerSP getPlayer() {
-        EntityPlayerSP player = getMinecraft().thePlayer;
+    public static EntityClientPlayerMP getPlayer() {
+        EntityClientPlayerMP player = getMinecraft().thePlayer;
 
         if (player == null) {
             String error = "Attempted to fetch player entity while not in-game!";
@@ -161,7 +157,7 @@ public final class VoxelConstants {
     public static void playerRunTeleportCommand(double x, double y, double z) {
         MapSettingsManager mapSettingsManager = VoxelConstants.getVoxelMapInstance().getMapOptions();
         String cmd = mapSettingsManager.serverTeleportCommand == null ? mapSettingsManager.teleportCommand : mapSettingsManager.serverTeleportCommand;
-        cmd = cmd.replace("%p", VoxelConstants.getPlayer().getName()).replace("%x", String.valueOf(x + 0.5)).replace("%y", String.valueOf(y)).replace("%z", String.valueOf(z + 0.5));
+        cmd = cmd.replace("%p", VoxelConstants.getPlayer().getCommandSenderName()).replace("%x", String.valueOf(x + 0.5)).replace("%y", String.valueOf(y)).replace("%z", String.valueOf(z + 0.5));
         VoxelConstants.getPlayer().sendChatMessage("/" + cmd);
     }
 
@@ -171,10 +167,10 @@ public final class VoxelConstants {
         if (mapSettingsManager.hide || !mapSettingsManager.minimapAllowed || mapSettingsManager.mapCorner != 1 || !mapSettingsManager.moveScoreboardBelowMap || !Double.isFinite(unscaledHeight)) {
             return bottomX;
         }
-        double scaleFactor = new ScaledResolution(Minecraft.getMinecraft()).getScaleFactor(); // 1x 2x 3x, ...
+        double scaleFactor = new ScaledResolution(Minecraft.getMinecraft(), Minecraft.getMinecraft().displayWidth, Minecraft.getMinecraft().displayHeight).getScaleFactor(); // 1x 2x 3x, ...
         double mapHeightScaled = unscaledHeight * 1.37 / scaleFactor; // * 1.37 because unscaledHeight is just the map without the text around it
 
-        int fontHeight = Minecraft.getMinecraft().fontRendererObj.FONT_HEIGHT; // height of the title line
+        int fontHeight = Minecraft.getMinecraft().fontRenderer.FONT_HEIGHT; // height of the title line
         float statusIconOffset = Map.getStatusIconOffset();
         int statusIconOffsetInt = Float.isFinite(statusIconOffset) ? (int) statusIconOffset : 0;
         int minBottom = (int) (mapHeightScaled + entriesHeight + fontHeight + statusIconOffsetInt);

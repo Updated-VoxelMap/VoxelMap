@@ -27,7 +27,7 @@ import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.util.ChatComponentText;
-import net.minecraftforge.fml.client.registry.ClientRegistry;
+import cpw.mods.fml.client.registry.ClientRegistry;
 import org.lwjgl.input.Keyboard;
 
 public class MapSettingsManager implements ISettingsManager {

@@ -12,7 +12,7 @@ import net.minecraft.client.resources.language.I18n;
 public class WorldMatcher {
     private final PersistentMap map;
     private final ClientLevel world;
-    private boolean cancelled;
+    private volatile boolean cancelled;
 
     public WorldMatcher(PersistentMap map, ClientLevel world) {
         this.map = map;
@@ -26,10 +26,9 @@ public class WorldMatcher {
             final ArrayList<ComparisonCachedRegion> candidateRegions = new ArrayList<>();
             ComparisonCachedRegion region;
             final String worldName = VoxelConstants.getVoxelMapInstance().getWaypointManager().getCurrentWorldName();
-            final String worldNamePathPart = TextUtils.scrubNameFile(this.worldName);
             final String dimensionName = VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(WorldMatcher.this.world).getStorageName();
             final String dimensionNamePathPart = TextUtils.scrubNameFile(this.dimensionName);
-            final File cachedRegionFileDir = new File(VoxelConstants.getMinecraft().gameDirectory, "/voxelmap/cache/" + this.worldNamePathPart + "/");
+            final File cachedRegionFileDir = VoxelConstants.getVoxelMapInstance().getDataStore().getWorldCacheDir();
 
             @Override
             public void run() {
@@ -99,8 +98,8 @@ public class WorldMatcher {
 
                 MessageUtils.printDebug("remaining regions: " + this.candidateRegions.size());
                 if (!WorldMatcher.this.cancelled && this.candidateRegions.size() == 1 && !VoxelConstants.getVoxelMapInstance().getWaypointManager().receivedAutoSubworldName()) {
-                    VoxelConstants.getVoxelMapInstance().newSubWorldName(this.candidateRegions.get(0).getSubworldName(), false);
-                    MessageUtils.chatInfo(I18n.get("worldmap.multiworld.foundWorld1") + ":" + " §a" + this.candidateRegions.get(0).getSubworldName() + ".§r" + " " + I18n.get("worldmap.multiworld.foundWorld2"));
+                    VoxelConstants.getVoxelMapInstance().newSubWorldName(this.candidateRegions.getFirst().getSubworldName(), false);
+                    MessageUtils.chatInfo(I18n.get("worldmap.multiworld.foundWorld1") + ":" + " §a" + this.candidateRegions.getFirst().getSubworldName() + ".§r" + " " + I18n.get("worldmap.multiworld.foundWorld2"));
                 } else if (!WorldMatcher.this.cancelled && !VoxelConstants.getVoxelMapInstance().getWaypointManager().receivedAutoSubworldName()) {
                     MessageUtils.printDebug("remaining regions: " + this.candidateRegions.size());
                     MessageUtils.chatInfo("§4VoxelMap§r" + ":" + " " + I18n.get("worldmap.multiworld.unknownSubworld"));
@@ -111,7 +110,7 @@ public class WorldMatcher {
             private void loadRegions(String[] subworldNamesArray) {
                 for (String subworldName : subworldNamesArray) {
                     if (!WorldMatcher.this.cancelled) {
-                        File subworldDir = new File(this.cachedRegionFileDir, subworldName + "/" + this.dimensionNamePathPart);
+                        File subworldDir = VoxelConstants.getVoxelMapInstance().getDataStore().getWorldCacheDir(subworldName + "/" + this.dimensionNamePathPart);
                         if (subworldDir.isDirectory()) {
                             ComparisonCachedRegion candidateRegion = new ComparisonCachedRegion(WorldMatcher.this.map, this.x + "," + this.z, WorldMatcher.this.world, this.worldName, subworldName, this.x, this.z);
                             candidateRegion.loadStored();

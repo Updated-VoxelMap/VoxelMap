@@ -5,13 +5,15 @@ import com.mamiyaotaru.voxelmap.util.ColorUtils;
 import com.mamiyaotaru.voxelmap.util.CompressionUtils;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.Transparency;
-import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.AddressMode;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuSampler;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.TextureFormat;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.device.GpuDevice;
+import com.mojang.renderpearl.api.textures.AddressMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import java.util.UUID;
+import java.util.zip.DataFormatException;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.MipmapGenerator;
@@ -19,9 +21,6 @@ import net.minecraft.client.renderer.texture.MipmapStrategy;
 import net.minecraft.resources.Identifier;
 import org.apache.logging.log4j.Level;
 import org.lwjgl.system.MemoryUtil;
-
-import java.util.UUID;
-import java.util.zip.DataFormatException;
 
 public class CompressibleMapRegionTexture extends AbstractTexture {
     private final static int MIP_LEVELS = 7;
@@ -37,10 +36,15 @@ public class CompressibleMapRegionTexture extends AbstractTexture {
 
     private byte[] bytes;
 
+    private final Identifier fogLocation = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "mapfog/" + UUID.randomUUID());
+    private NativeImage pendingFog;
+    private boolean fogChanged;
+    private Identifier fogTexture;
+
     public CompressibleMapRegionTexture() {
         this.compressNotDelete = VoxelConstants.getVoxelMapInstance().getPersistentMapOptions().outputImages;
 
-        this.pixels = new NativeImage(CachedRegion.REGION_WIDTH, CachedRegion.REGION_WIDTH, false);
+        this.pixels = new NativeImage(CachedRegion.REGION_WIDTH, CachedRegion.REGION_WIDTH, true);
         this.samplerSmall = RenderSystem.getSamplerCache().getSampler(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE, FilterMode.LINEAR, FilterMode.LINEAR, true);
         this.samplerLarge = RenderSystem.getSamplerCache().getSampler(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE, FilterMode.LINEAR, FilterMode.NEAREST, true);
         this.sampler = samplerLarge;
@@ -70,6 +74,8 @@ public class CompressibleMapRegionTexture extends AbstractTexture {
         if (texture != null) {
             Minecraft.getInstance().getTextureManager().release(location);
         }
+        Minecraft.getInstance().getTextureManager().release(fogLocation);
+        this.fogTexture = null;
         close();
     }
 
@@ -85,20 +91,23 @@ public class CompressibleMapRegionTexture extends AbstractTexture {
 
         if (texture == null) {
             GpuDevice gpuDevice = RenderSystem.getDevice();
-            this.texture = gpuDevice.createTexture("compressibleMapRegionTexture", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, TextureFormat.RGBA8, this.pixels.getWidth(), this.pixels.getHeight(), 1, MIP_LEVELS + 1);
+            this.texture = gpuDevice.createTexture("compressibleMapRegionTexture", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, GpuFormat.RGBA8_UNORM, this.pixels.getWidth(), this.pixels.getHeight(), 1, MIP_LEVELS + 1);
             this.textureView = gpuDevice.createTextureView(this.texture, 0, MIP_LEVELS + 1);
 
             Minecraft.getInstance().getTextureManager().register(location, this);
         }
 
-        int w = texture.getWidth(0);
-        int h = texture.getHeight(0);
         if (pixelsMipmapped == null) {
-            RenderSystem.getDevice().createCommandEncoder().writeToTexture(this.texture, this.pixels, 0, 0, 0, 0);
-        } else {
-            for (int i = 0; i < pixelsMipmapped.length; i++) {
-                RenderSystem.getDevice().createCommandEncoder().writeToTexture(this.texture, this.pixelsMipmapped[i], i, 0, 0, 0);
-            }
+            this.generateMipmaps();
+        }
+        for (int i = 0; i < pixelsMipmapped.length; i++) {
+            RenderSystem.getDevice().createCommandEncoder().writeToTexture(this.texture, this.pixelsMipmapped[i], i, 0, 0, 0);
+        }
+
+        if (this.fogChanged) {
+            this.fogChanged = false;
+            this.fogTexture = FogMask.register(this.fogLocation, this.pendingFog);
+            this.pendingFog = null;
         }
 
         this.compress();
@@ -109,8 +118,20 @@ public class CompressibleMapRegionTexture extends AbstractTexture {
             this.decompress();
         }
         if (pixels != null) {
-            pixels.setPixel(x, y, ColorUtils.premultiplyWithAlpha(color));
+            pixels.setPixel(x, y, color >>> 24 == 0 ? 0 : ColorUtils.premultiplyWithAlpha(color));
         }
+    }
+
+    public synchronized void setFog(NativeImage mask) {
+        if (this.pendingFog != null) {
+            this.pendingFog.close();
+        }
+        this.pendingFog = mask;
+        this.fogChanged = true;
+    }
+
+    public Identifier getFogLocation() {
+        return texture != null ? this.fogTexture : null;
     }
 
     private synchronized void compress() {
@@ -136,7 +157,7 @@ public class CompressibleMapRegionTexture extends AbstractTexture {
 
     private synchronized void decompress() {
         if (pixels == null) {
-            this.pixels = new NativeImage(CachedRegion.REGION_WIDTH, CachedRegion.REGION_WIDTH, false);
+            this.pixels = new NativeImage(CachedRegion.REGION_WIDTH, CachedRegion.REGION_WIDTH, true);
             if (this.compressNotDelete && this.bytes != null) {
                 try {
                     byte[] is = CompressionUtils.decompress(this.bytes);
@@ -166,6 +187,10 @@ public class CompressibleMapRegionTexture extends AbstractTexture {
         if (this.pixels != null) {
             this.pixels.close();
             this.pixels = null;
+        }
+        if (this.pendingFog != null) {
+            this.pendingFog.close();
+            this.pendingFog = null;
         }
         super.close();
     }

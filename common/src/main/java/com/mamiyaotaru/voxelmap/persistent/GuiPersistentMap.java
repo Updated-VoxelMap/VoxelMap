@@ -1,5 +1,13 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
+import com.mamiyaotaru.voxelmap.rendering.JomlMath;
+import com.mamiyaotaru.voxelmap.rendering.Axis;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import javax.imageio.ImageIO;
+import org.lwjgl.glfw.GLFW;
+
 import com.mamiyaotaru.voxelmap.util.DimensionScale;
 import com.mamiyaotaru.voxelmap.MapSettingsManager;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
@@ -38,7 +46,7 @@ import com.mamiyaotaru.voxelmap.util.MessageUtils;
 import com.mamiyaotaru.voxelmap.util.TextUtils;
 import com.mamiyaotaru.voxelmap.util.Waypoint;
 import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.platform.cursor.CursorTypes;
+import com.mamiyaotaru.voxelmap.gui.overridden.CursorTypes;
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import java.awt.image.BufferedImage;
 import java.util.Locale;
@@ -46,9 +54,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.Date;
-import java.nio.file.Files;
-import javax.imageio.ImageIO;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -56,30 +61,30 @@ import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractSliderButton;
+import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
+import com.mamiyaotaru.voxelmap.gui.overridden.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.SpriteIconButton;
-import net.minecraft.client.gui.components.Tooltip;
+import com.mamiyaotaru.voxelmap.gui.overridden.Button;
+import com.mamiyaotaru.voxelmap.gui.overridden.EditBox;
+import com.mamiyaotaru.voxelmap.gui.overridden.SpriteIconButton;
+import com.mamiyaotaru.voxelmap.gui.overridden.Tooltip;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.CharacterEvent;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.renderer.RenderPipelines;
+import com.mamiyaotaru.voxelmap.rendering.RenderPipelines;
 import net.minecraft.client.resources.language.I18n;
+import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraft.network.chat.TextComponent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.ARGB;
+import net.minecraft.resources.ResourceLocation;
+import com.mamiyaotaru.voxelmap.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.border.WorldBorder;
 import org.joml.Vector2d;
 import org.joml.Vector2f;
+import org.joml.Vector4f;
 import org.joml.Vector3d;
 
 public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
@@ -180,8 +185,8 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
     private final CaveSlice caveSlice = new CaveSlice();
     private PopupGuiButton buttonWaypoints;
     private final Minecraft minecraft = Minecraft.getInstance();
-    private final Identifier voxelmapSkinLocation = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "persistentmap/playerskin");
-    private final Identifier crosshairResource = Identifier.parse("textures/gui/sprites/hud/crosshair.png");
+    private final ResourceLocation voxelmapSkinLocation = new ResourceLocation(VoxelConstants.MOD_ID, "persistentmap/playerskin");
+    private final ResourceLocation crosshairResource = new ResourceLocation("textures/gui/sprites/hud/crosshair.png");
     private boolean currentDragging;
     private boolean keySprintPressed;
     private boolean keyUpPressed;
@@ -218,7 +223,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
     }
 
     private void getSkin() {
-        BufferedImage skinImage = ImageUtils.createBufferedImageFromIdentifier(VoxelConstants.getPlayer().getSkin().body().texturePath());
+        BufferedImage skinImage = ImageUtils.createBufferedImageFromIdentifier(VoxelConstants.getPlayer().getSkinTextureLocation());
 
         if (skinImage == null) {
             if (VoxelConstants.DEBUG) {
@@ -250,7 +255,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
 
         this.oldNorth = mapOptions.oldNorth;
         this.centerAt(this.options.mapX, this.options.mapZ);
-        if (minecraft.gui.screen() == this) {
+        if (minecraft.screen == this) {
             this.closed = false;
         }
 
@@ -259,18 +264,18 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         this.sideMargin = CHROME_MARGIN + 4;
         this.buttonCount = 3;
         this.buttonSeparation = 2;
-        Component waypointsLabel = Component.translatable("options.minimap.waypoints");
-        Component optionsLabel = Component.translatable("menu.options");
-        Component closeLabel = Component.translatable("worldmap.close");
+        Component waypointsLabel = new TranslatableComponent("options.minimap.waypoints");
+        Component optionsLabel = new TranslatableComponent("menu.options");
+        Component closeLabel = new TranslatableComponent("worldmap.close");
         this.buttonWidth = Math.max(40, Math.max(this.getFont().width(waypointsLabel), Math.max(this.getFont().width(optionsLabel), this.getFont().width(closeLabel))) + 10);
         this.buttonsWidth = this.buttonWidth * this.buttonCount + this.buttonSeparation * (this.buttonCount - 1);
         this.buttonsX = this.getWidth() - CHROME_MARGIN - this.buttonsWidth;
         this.buttonsY = this.getHeight() - CHROME_MARGIN - 20;
         int buttonX = this.buttonsX;
-        this.buttonWaypoints = new PopupGuiButton(buttonX, this.buttonsY, this.buttonWidth, 20, waypointsLabel, button -> minecraft.gui.setScreen(new GuiWaypoints(this)), this);
+        this.buttonWaypoints = new PopupGuiButton(buttonX, this.buttonsY, this.buttonWidth, 20, waypointsLabel, button -> minecraft.setScreen(new GuiWaypoints(this)), this);
         this.addRenderableWidget(this.buttonWaypoints);
         buttonX += this.buttonWidth + this.buttonSeparation;
-        this.addRenderableWidget(new PopupGuiButton(buttonX, this.buttonsY, this.buttonWidth, 20, optionsLabel, button -> minecraft.gui.setScreen(new GuiMinimapOptions(this, "general")), this));
+        this.addRenderableWidget(new PopupGuiButton(buttonX, this.buttonsY, this.buttonWidth, 20, optionsLabel, button -> minecraft.setScreen(new GuiMinimapOptions(this, "general")), this));
         buttonX += this.buttonWidth + this.buttonSeparation;
         this.addRenderableWidget(new PopupGuiButton(buttonX, this.buttonsY, this.buttonWidth, 20, closeLabel, button -> this.onClose(), this));
 
@@ -298,10 +303,10 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         this.markingPanel = null;
         this.buttonMultiworld = null;
         if (!minecraft.hasSingleplayerServer() && !VoxelConstants.getVoxelMapInstance().getWaypointManager().receivedAutoSubworldName()) {
-            this.buttonMultiworld = this.toolButton(VoxelConstants.isRealmServer() ? "menu.online" : "options.worldmap.multiworld", "minecraft:icon/language", 15, button -> minecraft.gui.setScreen(new GuiSubworldsSelect(this)));
+            this.buttonMultiworld = this.toolButton(VoxelConstants.isRealmServer() ? "menu.online" : "options.worldmap.multiworld", "minecraft:icon/language", 15, button -> minecraft.setScreen(new GuiSubworldsSelect(this)));
         }
         this.categoryCount = -1;
-        this.coordinates = new EditBox(this.getFont(), CHROME_MARGIN, CHROME_MARGIN, COORDINATES_WIDTH, LABEL_HEIGHT, Component.empty());
+        this.coordinates = new EditBox(this.getFont(), CHROME_MARGIN, CHROME_MARGIN, COORDINATES_WIDTH, LABEL_HEIGHT, new TextComponent(""));
         this.coordinates.setValue(coordinateValue);
         if (this.editingCoordinates) {
             this.coordinates.setFocused(true);
@@ -355,8 +360,9 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
     }
 
     private SpriteIconButton toolButton(String key, String sprite, int size, Button.OnPress onPress) {
-        Identifier id = sprite.contains(":") ? Identifier.parse(sprite) : Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, sprite);
-        SpriteIconButton button = SpriteIconButton.builder(Component.translatable(key), onPress, true).sprite(id, size, size).size(20, 20).withTootip().build();
+        ResourceLocation id = sprite.contains(":") ? new ResourceLocation(sprite) : new ResourceLocation(VoxelConstants.MOD_ID, sprite);
+        SpriteIconButton button = SpriteIconButton.builder(new TranslatableComponent(key), onPress, true).sprite(id, size, size).size(20, 20).build();
+        button.setTooltip(Tooltip.create(new TranslatableComponent(key)));
         this.toolbar.add(button);
         return this.addRenderableWidget(button);
     }
@@ -473,7 +479,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
 
     private int topLeftLabelWidth() {
         if (!mapOptions.worldmapAllowed) {
-            return this.getFont().width(Component.translatable("worldmap.disabled")) + 8;
+            return this.getFont().width(new TranslatableComponent("worldmap.disabled")) + 8;
         }
         if (!this.options.showCoordinates) {
             return 0;
@@ -529,17 +535,17 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
             }
         }
         if (this.caveViewActive() && this.buttonCave.visible) {
-            int minY = minecraft.level.getMinY();
-            int maxY = minecraft.level.getMaxY();
+            int minY = minecraft.level.getMinBuildHeight();
+            int maxY = (minecraft.level.getMaxBuildHeight() - 1);
             int y = Math.max(this.buttonCave.getY(), this.layersPanelBottom + 7);
-            this.caveSlider = new AbstractSliderButton(31, y, 120, 20, Component.empty(), (caveY - minY) / (double) (maxY - minY)) {
+            this.caveSlider = new AbstractSliderButton(31, y, 120, 20, new TextComponent(""), (caveY - minY) / (double) (maxY - minY)) {
                 {
                     this.updateMessage();
                 }
 
                 @Override
                 protected void updateMessage() {
-                    this.setMessage(Component.literal("Y: " + caveY));
+                    this.setMessage(new TextComponent("Y: " + caveY));
                 }
 
                 @Override
@@ -547,16 +553,16 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
                     caveY = minY + (int) Math.round(this.value * (maxY - minY));
                 }
             };
-            this.caveSlider.setTooltip(Tooltip.create(Component.translatable("worldmap.cave.sliderHint")));
+            this.caveSlider.setTooltip(Tooltip.create(new TranslatableComponent("worldmap.cave.sliderHint")));
             this.categoryButtons.add(this.caveSlider);
             this.addRenderableWidget(this.caveSlider);
         }
     }
 
     private static Component categoryLabel(OverlayCategory category) {
-        Component name = category.id().isEmpty() ? Component.translatable("worldmap.overlays.uncategorized") : Component.literal(category.name());
+        Component name = category.id().isEmpty() ? new TranslatableComponent("worldmap.overlays.uncategorized") : new TextComponent(category.name());
         boolean visible = OverlayManager.isVisible(category.id());
-        return Component.empty().append(Component.literal(visible ? "\u2714 " : "\u2718 ").withStyle(visible ? ChatFormatting.GREEN : ChatFormatting.GRAY)).append(name);
+        return new TextComponent("").append(new TextComponent(visible ? "\u2714 " : "\u2718 ").withStyle(visible ? ChatFormatting.GREEN : ChatFormatting.GRAY)).append(name);
     }
 
     private WorldMapOverlays.View overlayView() {
@@ -652,7 +658,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double amount) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
         if (this.exportPanel != null) {
             return true;
         }
@@ -682,38 +688,38 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
     }
 
     @Override
-    public boolean mouseReleased(MouseButtonEvent mouseButtonEvent) {
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
         currentDragging = false;
         if (this.markingPanel != null) {
-            if (this.markDrawing && mouseButtonEvent.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+            if (this.markDrawing && button == InputConstants.MOUSE_BUTTON_LEFT) {
                 this.addMarkPoint(true);
                 this.finishMark();
             }
             return true;
         }
         if (this.exportPanel != null) {
-            this.exportPanel.mouseReleased(mouseButtonEvent);
+            this.exportPanel.mouseReleased(mouseX, mouseY, button);
             return true;
         }
 
         selectedWaypoint = getHoveredWaypoint();
-        if (mouseButtonEvent.button() == InputConstants.MOUSE_BUTTON_RIGHT && !this.overUi(mouseButtonEvent.x(), mouseButtonEvent.y()) && (selectedWaypoint != null || (mouseY > this.top && mouseY < this.bottom))) {
+        if (button == InputConstants.MOUSE_BUTTON_RIGHT && !this.overUi(mouseX, mouseY) && (selectedWaypoint != null || (mouseY > this.top && mouseY < this.bottom))) {
             this.timeOfLastKBInput = 0L;
             int mouseDirectX = (int) getRawMouseX();
             int mouseDirectY = (int) getRawMouseY();
             if (mapOptions.worldmapAllowed) {
-                this.createPopup((int) mouseButtonEvent.x(), (int) mouseButtonEvent.y(), mouseDirectX, mouseDirectY);
+                this.createPopup((int) mouseX, (int) mouseY, mouseDirectX, mouseDirectY);
             }
         }
 
-        return super.mouseReleased(mouseButtonEvent);
+        return super.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean doubleClick) {
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (this.markingPanel != null) {
-            if (mouseButtonEvent.button() == InputConstants.MOUSE_BUTTON_LEFT) {
-                this.markRect = !mouseButtonEvent.hasShiftDown();
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) {
+                this.markRect = !Screen.hasShiftDown();
                 this.markPoints.clear();
                 this.markDrawing = true;
                 this.addMarkPoint(true);
@@ -724,13 +730,13 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         }
         if (this.exportPanel != null) {
             WorldMapExportPanel panel = this.exportPanel;
-            if (!panel.mouseClicked(mouseButtonEvent, doubleClick)) {
+            if (!panel.mouseClicked(mouseX, mouseY, button)) {
                 panel.setFocused(null);
             }
             return true;
         }
         if (this.popupOpen()) {
-            this.coordinates.setFocused(this.coordinates.mouseClicked(mouseButtonEvent, doubleClick) && this.topLeftLabelWidth() > 0 && mapOptions.worldmapAllowed);
+            this.coordinates.setFocused(this.coordinates.mouseClicked(mouseX, mouseY, button) && this.topLeftLabelWidth() > 0 && mapOptions.worldmapAllowed);
             this.editingCoordinates = this.coordinates.isFocused();
             if (this.editingCoordinates && !this.lastEditingCoordinates) {
                 int x;
@@ -749,33 +755,33 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
 
             this.lastEditingCoordinates = this.editingCoordinates;
         }
-        if (mouseButtonEvent.button() == InputConstants.MOUSE_BUTTON_LEFT && !this.overUi(mouseButtonEvent.x(), mouseButtonEvent.y())) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && !this.overUi(mouseX, mouseY)) {
             currentDragging = true;
         }
-        return super.mouseClicked(mouseButtonEvent, doubleClick) || mouseButtonEvent.button() == InputConstants.MOUSE_BUTTON_RIGHT;
+        return super.mouseClicked(mouseX, mouseY, button) || button == InputConstants.MOUSE_BUTTON_RIGHT;
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent mouseButtonEvent, double dx, double dy) {
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
         if (this.markingPanel != null) {
-            if (this.markDrawing && mouseButtonEvent.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+            if (this.markDrawing && button == InputConstants.MOUSE_BUTTON_LEFT) {
                 this.addMarkPoint(false);
             }
             return true;
         }
         if (this.exportPanel != null) {
-            return this.exportPanel.mouseDragged(mouseButtonEvent, dx, dy);
+            return this.exportPanel.mouseDragged(mouseX, mouseY, button, dx, dy);
         }
-        if (this.view3d != null && this.currentDragging && mouseButtonEvent.button() == InputConstants.MOUSE_BUTTON_LEFT && this.popupOpen()) {
+        if (this.view3d != null && this.currentDragging && button == InputConstants.MOUSE_BUTTON_LEFT && this.popupOpen()) {
             this.view3d.pan(dx, dy);
             return true;
         }
-        return super.mouseDragged(mouseButtonEvent, dx, dy);
+        return super.mouseDragged(mouseX, mouseY, button, dx, dy);
     }
 
     @Override
-    public boolean keyPressed(KeyEvent keyEvent) {
-        if (this.markingPanel != null && keyEvent.key() == InputConstants.KEY_ESCAPE) {
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (this.markingPanel != null && keyCode == InputConstants.KEY_ESCAPE) {
             currentDragging = false;
             this.markDrawing = false;
             this.markPoints.clear();
@@ -785,39 +791,39 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
             return true;
         }
         if (this.exportPanel != null) {
-            if (keyEvent.key() == InputConstants.KEY_ESCAPE) {
+            if (keyCode == InputConstants.KEY_ESCAPE) {
                 MapSettingsManager.instance.saveAll();
                 this.exportPanel = null;
             } else {
-                this.exportPanel.keyPressed(keyEvent);
+                this.exportPanel.keyPressed(keyCode, scanCode, modifiers);
             }
             return true;
         }
-        if (this.editingCoordinates && keyEvent.key() == InputConstants.KEY_ESCAPE) {
+        if (this.editingCoordinates && keyCode == InputConstants.KEY_ESCAPE) {
             this.coordinates.setFocused(false);
             this.editingCoordinates = false;
             this.lastEditingCoordinates = false;
             return true;
         }
-        if (this.caveViewActive() && !this.editingCoordinates && (keyEvent.key() == InputConstants.KEY_PAGEUP || keyEvent.key() == InputConstants.KEY_PAGEDOWN)) {
-            int step = keyEvent.hasShiftDown() ? 8 : 1;
-            caveY = Math.clamp(caveY + (keyEvent.key() == InputConstants.KEY_PAGEUP ? step : -step), minecraft.level.getMinY(), minecraft.level.getMaxY());
+        if (this.caveViewActive() && !this.editingCoordinates && (keyCode == InputConstants.KEY_PAGEUP || keyCode == InputConstants.KEY_PAGEDOWN)) {
+            int step = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0 ? 8 : 1;
+            caveY = Mth.clamp(caveY + (keyCode == InputConstants.KEY_PAGEUP ? step : -step), minecraft.level.getMinBuildHeight(), (minecraft.level.getMaxBuildHeight() - 1));
             this.rebuildCategoryButtons();
             return true;
         }
-        if (this.view3d != null && !this.editingCoordinates && (keyEvent.key() == InputConstants.KEY_Q || keyEvent.key() == InputConstants.KEY_E)) {
-            this.rotate3d(keyEvent.key() == InputConstants.KEY_Q ? 1 : -1);
+        if (this.view3d != null && !this.editingCoordinates && (keyCode == InputConstants.KEY_Q || keyCode == InputConstants.KEY_E)) {
+            this.rotate3d(keyCode == InputConstants.KEY_Q ? 1 : -1);
             return true;
         }
-        if (this.view3d != null && !this.editingCoordinates && (minecraft.options.keyJump.matches(keyEvent) || minecraft.options.keyShift.matches(keyEvent))) {
-            this.view3d.zoomAt(this.centerX, this.top + this.centerY, minecraft.options.keyJump.matches(keyEvent) ? -1 : 1);
+        if (this.view3d != null && !this.editingCoordinates && (minecraft.options.keyJump.matches(keyCode, scanCode) || minecraft.options.keyShift.matches(keyCode, scanCode))) {
+            this.view3d.zoomAt(this.centerX, this.top + this.centerY, minecraft.options.keyJump.matches(keyCode, scanCode) ? -1 : 1);
             this.switchToKeyboardInput();
-        } else if (!this.editingCoordinates && (minecraft.options.keyJump.matches(keyEvent) || minecraft.options.keyShift.matches(keyEvent))) {
-            if (minecraft.options.keyJump.matches(keyEvent)) {
+        } else if (!this.editingCoordinates && (minecraft.options.keyJump.matches(keyCode, scanCode) || minecraft.options.keyShift.matches(keyCode, scanCode))) {
+            if (minecraft.options.keyJump.matches(keyCode, scanCode)) {
                 this.zoomGoal /= 1.26F;
             }
 
-            if (minecraft.options.keyShift.matches(keyEvent)) {
+            if (minecraft.options.keyShift.matches(keyCode, scanCode)) {
                 this.zoomGoal *= 1.26F;
             }
 
@@ -831,60 +837,62 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
 
         this.clearPopups();
         if (this.editingCoordinates) {
-            this.coordinates.keyPressed(keyEvent);
+            this.coordinates.keyPressed(keyCode, scanCode, modifiers);
             boolean isGood = this.isAcceptable(this.coordinates.getValue()) || !this.searchTargets(this.coordinates.getValue()).isEmpty();
             this.coordinates.setTextColor(isGood ? 0xFFFFFFFF : 0xFFFF0000);
-            if ((keyEvent.key() == InputConstants.KEY_RETURN || keyEvent.key() == InputConstants.KEY_NUMPADENTER) && this.coordinates.isFocused() && isGood) {
+            if ((keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER) && this.coordinates.isFocused() && isGood) {
                 this.submitCoordinates();
             }
 
-            if (keyEvent.key() == InputConstants.KEY_TAB && this.coordinates.isFocused()) {
+            if (keyCode == InputConstants.KEY_TAB && this.coordinates.isFocused()) {
                 this.editingCoordinates = false;
                 this.lastEditingCoordinates = false;
                 this.switchToKeyboardInput();
             }
         }
 
-        if (VoxelConstants.getVoxelMapInstance().getMapOptions().keyBindMenu.matches(keyEvent)) {
-            keyEvent = new KeyEvent(InputConstants.KEY_ESCAPE, -1, -1);
+        if (VoxelConstants.getVoxelMapInstance().getMapOptions().keyBindMenu.matches(keyCode, scanCode)) {
+            keyCode = InputConstants.KEY_ESCAPE;
+            scanCode = -1;
+            modifiers = -1;
         }
 
-        keySprintPressed = minecraft.options.keySprint.matches(keyEvent) || keySprintPressed;
-        keyUpPressed = minecraft.options.keyUp.matches(keyEvent) || keyUpPressed;
-        keyDownPressed = minecraft.options.keyDown.matches(keyEvent) || keyDownPressed;
-        keyLeftPressed = minecraft.options.keyLeft.matches(keyEvent) || keyLeftPressed;
-        keyRightPressed = minecraft.options.keyRight.matches(keyEvent) || keyRightPressed;
+        keySprintPressed = minecraft.options.keySprint.matches(keyCode, scanCode) || keySprintPressed;
+        keyUpPressed = minecraft.options.keyUp.matches(keyCode, scanCode) || keyUpPressed;
+        keyDownPressed = minecraft.options.keyDown.matches(keyCode, scanCode) || keyDownPressed;
+        keyLeftPressed = minecraft.options.keyLeft.matches(keyCode, scanCode) || keyLeftPressed;
+        keyRightPressed = minecraft.options.keyRight.matches(keyCode, scanCode) || keyRightPressed;
 
-        return super.keyPressed(keyEvent);
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
-    public boolean keyReleased(KeyEvent keyEvent) {
-        keySprintPressed = !minecraft.options.keySprint.matches(keyEvent) && keySprintPressed;
-        keyUpPressed = !minecraft.options.keyUp.matches(keyEvent) && keyUpPressed;
-        keyDownPressed = !minecraft.options.keyDown.matches(keyEvent) && keyDownPressed;
-        keyLeftPressed = !minecraft.options.keyLeft.matches(keyEvent) && keyLeftPressed;
-        keyRightPressed = !minecraft.options.keyRight.matches(keyEvent) && keyRightPressed;
+    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+        keySprintPressed = !minecraft.options.keySprint.matches(keyCode, scanCode) && keySprintPressed;
+        keyUpPressed = !minecraft.options.keyUp.matches(keyCode, scanCode) && keyUpPressed;
+        keyDownPressed = !minecraft.options.keyDown.matches(keyCode, scanCode) && keyDownPressed;
+        keyLeftPressed = !minecraft.options.keyLeft.matches(keyCode, scanCode) && keyLeftPressed;
+        keyRightPressed = !minecraft.options.keyRight.matches(keyCode, scanCode) && keyRightPressed;
 
-        return super.keyReleased(keyEvent);
+        return super.keyReleased(keyCode, scanCode, modifiers);
     }
 
     @Override
-    public boolean charTyped(CharacterEvent characterEvent) {
+    public boolean charTyped(char codePoint, int modifiers) {
         if (this.exportPanel != null) {
-            return this.exportPanel.charTyped(characterEvent);
+            return this.exportPanel.charTyped(codePoint, modifiers);
         }
         this.clearPopups();
         if (this.editingCoordinates) {
-            this.coordinates.charTyped(characterEvent);
+            this.coordinates.charTyped(codePoint, modifiers);
             boolean isGood = this.isAcceptable(this.coordinates.getValue()) || !this.searchTargets(this.coordinates.getValue()).isEmpty();
             this.coordinates.setTextColor(isGood ? 0xFFFFFFFF : 0xFFFF0000);
-            if (characterEvent.codepoint() == '\r' && this.coordinates.isFocused() && isGood) {
+            if (codePoint == '\r' && this.coordinates.isFocused() && isGood) {
                 this.submitCoordinates();
             }
         }
 
-        return super.charTyped(characterEvent);
+        return super.charTyped(codePoint, modifiers);
     }
 
     private int[] visibleBounds() {
@@ -949,7 +957,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         return this.markPoints.toFloatArray();
     }
 
-    private void drawShape(GuiGraphicsExtractor graphics, float[] shape) {
+    private void drawShape(GuiGraphics graphics, float[] shape) {
         if (shape.length < 4) {
             return;
         }
@@ -1145,7 +1153,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         this.buttonWaypoints.active = mapOptions.waypointsAllowed;
         this.layoutToolbar();
         if (this.is3d() && (this.exportPanel != null || this.markingPanel != null)) {
@@ -1174,7 +1182,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
             this.extract3d(graphics, mouseX, mouseY, hoverX, hoverY, delta);
             return;
         }
-        graphics.pose().pushMatrix();
+        graphics.pose().pushPose();
         if (this.caveViewActive()) {
             float floor = this.options.fullResMinZoom();
             this.zoomGoal = Math.max(this.zoomGoal, floor);
@@ -1321,27 +1329,27 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
 
         this.backGroundImageInfo = this.waypointManager.getBackgroundImageInfo();
         if (this.backGroundImageInfo != null) {
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, backGroundImageInfo.getImageLocation(), backGroundImageInfo.left, backGroundImageInfo.top + this.top, 0, 0, backGroundImageInfo.width, backGroundImageInfo.height, backGroundImageInfo.width, backGroundImageInfo.height);
+            graphics.blit(backGroundImageInfo.getImageLocation(), backGroundImageInfo.left, backGroundImageInfo.top + this.top, 0, 0, backGroundImageInfo.width, backGroundImageInfo.height, backGroundImageInfo.width, backGroundImageInfo.height);
         }
 
-        graphics.pose().translate(this.centerX - this.mapCenterX * this.mapToGui, (this.top + this.centerY) - this.mapCenterZ * this.mapToGui);
+        graphics.pose().translate(this.centerX - this.mapCenterX * this.mapToGui, (this.top + this.centerY) - this.mapCenterZ * this.mapToGui, 0.0F);
         if (this.oldNorth) {
-            graphics.pose().rotate(90.0F * Mth.DEG_TO_RAD);
+            graphics.pose().mulPose(Axis.ZP.rotation(90.0F * Mth.DEG_TO_RAD));
         }
 
         float cursorCoordZ = 0.0f;
         float cursorCoordX = 0.0f;
-        graphics.pose().scale(this.mapToGui, this.mapToGui);
+        graphics.pose().scale(this.mapToGui, this.mapToGui, 1.0F);
         if (mapOptions.worldmapAllowed && lod && !this.persistentMap.subworldPending()) {
             WorldMapLod worldMapLod = this.lod();
             worldMapLod.draw(graphics, left * 256.0F, top * 256.0F, (right + 1) * 256.0F, (bottom + 1) * 256.0F, scaledZoom, this.lodTint(worldMapLod));
             for (CachedRegion region : this.persistentMap.unsavedRegions(left, right, top, bottom)) {
-                Identifier resource = region.getTextureLocation(this.zoom);
+                ResourceLocation resource = region.getTextureLocation(this.zoom);
                 if (resource != null) {
-                    graphics.blit(RenderPipelines.GUI_TEXTURED, resource, region.getX() * 256, region.getZ() * 256, 0, 0, 256, 256, 256, 256);
-                    Identifier fog = region.getFogLocation();
+                    VoxelMapGuiGraphics.blit(graphics, RenderPipelines.GUI_TEXTURED, resource, region.getX() * 256, region.getZ() * 256, 0, 0, 256, 256, 256, 256);
+                    ResourceLocation fog = region.getFogLocation();
                     if (fog != null) {
-                        graphics.blit(RenderPipelines.GUI_TEXTURED, fog, region.getX() * 256, region.getZ() * 256, 0, 0, 256, 256, 256, 256);
+                        VoxelMapGuiGraphics.blit(graphics, RenderPipelines.GUI_TEXTURED, fog, region.getX() * 256, region.getZ() * 256, 0, 0, 256, 256, 256, 256);
                     }
                 }
             }
@@ -1351,13 +1359,13 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
             boolean[] drawn = new boolean[this.regions.length];
             for (int i = 0; i < this.regions.length; i++) {
                 CachedRegion region = this.regions[i];
-                Identifier resource = slicing ? this.caveSlice.texture(this.persistentMap.getColumnStore(), region.getX(), region.getZ(), caveY) : region.getTextureLocation(this.zoom);
+                ResourceLocation resource = slicing ? this.caveSlice.texture(this.persistentMap.getColumnStore(), region.getX(), region.getZ(), caveY) : region.getTextureLocation(this.zoom);
                 if (resource != null) {
-                    graphics.blit(RenderPipelines.GUI_TEXTURED, resource, region.getX() * 256, region.getZ() * 256, 0, 0, 256, 256, 256, 256);
+                    VoxelMapGuiGraphics.blit(graphics, RenderPipelines.GUI_TEXTURED, resource, region.getX() * 256, region.getZ() * 256, 0, 0, 256, 256, 256, 256);
                     drawn[i] = true;
-                    Identifier fog = slicing ? this.caveSlice.fog(region.getX(), region.getZ()) : region.getFogLocation();
+                    ResourceLocation fog = slicing ? this.caveSlice.fog(region.getX(), region.getZ()) : region.getFogLocation();
                     if (fog != null) {
-                        graphics.blit(RenderPipelines.GUI_TEXTURED, fog, region.getX() * 256, region.getZ() * 256, 0, 0, 256, 256, 256, 256);
+                        VoxelMapGuiGraphics.blit(graphics, RenderPipelines.GUI_TEXTURED, fog, region.getX() * 256, region.getZ() * 256, 0, 0, 256, 256, 256, 256);
                     }
                 }
             }
@@ -1416,11 +1424,11 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
             }
 
             if (this.oldNorth) {
-                graphics.pose().rotate(-90.0F * Mth.DEG_TO_RAD);
+                graphics.pose().mulPose(Axis.ZP.rotation(-90.0F * Mth.DEG_TO_RAD));
             }
 
-            graphics.pose().scale(this.guiToMap, this.guiToMap);
-            graphics.pose().translate(-(this.centerX - this.mapCenterX * this.mapToGui), -((this.top + this.centerY) - this.mapCenterZ * this.mapToGui));
+            graphics.pose().scale(this.guiToMap, this.guiToMap, 1.0F);
+            graphics.pose().translate(-(this.centerX - this.mapCenterX * this.mapToGui), -((this.top + this.centerY) - this.mapCenterZ * this.mapToGui), 0.0F);
             if (mapOptions.biomeOverlay != 0 && !lod) {
                 float biomeScaleX = this.mapPixelsX / 760.0F;
                 float biomeScaleY = this.mapPixelsY / 360.0F;
@@ -1498,7 +1506,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
                 }
             }
         }
-        graphics.pose().popMatrix();
+        graphics.pose().popPose();
 
         this.drawLabelsAndMeasure(graphics, mouseX, mouseY, cursorCoordX, cursorCoordZ);
         if (Map3DAutotest.ENABLED) {
@@ -1507,7 +1515,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         this.extractOverlays(graphics, mouseX, mouseY, hoverX, hoverY, cursorCoordX, cursorCoordZ, delta);
     }
 
-    private void drawLabelsAndMeasure(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float cursorCoordX, float cursorCoordZ) {
+    private void drawLabelsAndMeasure(GuiGraphics graphics, int mouseX, int mouseY, float cursorCoordX, float cursorCoordZ) {
         this.labelCursorX = (int) Math.floor(cursorCoordX);
         this.labelCursorZ = (int) Math.floor(cursorCoordZ);
         if (mapOptions.worldmapAllowed) {
@@ -1517,12 +1525,12 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
                 double dz = cursorCoordZ - measureStart[1];
                 String distance = I18n.get("worldmap.measure.distance", (int) Math.round(Math.sqrt(dx * dx + dz * dz)), (int) Math.round(Math.abs(dx)), (int) Math.round(Math.abs(dz)));
                 int distanceWidth = this.getFont().width(distance);
-                graphics.text(this.getFont(), distance, Math.min(mouseX + 10, this.getWidth() - distanceWidth - 4), Math.max(this.top + 2, mouseY - 12), 0xFFFFFFFF, true);
+                graphics.drawString(this.getFont(), distance, Math.min(mouseX + 10, this.getWidth() - distanceWidth - 4), Math.max(this.top + 2, mouseY - 12), 0xFFFFFFFF, true);
             }
         }
     }
 
-    private void extract3d(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int hoverX, int hoverY, float delta) {
+    private void extract3d(GuiGraphics graphics, int mouseX, int mouseY, int hoverX, int hoverY, float delta) {
         long timeSinceLastTick = System.currentTimeMillis() - this.timeAtLastTick;
         this.timeAtLastTick = System.currentTimeMillis();
         if (!this.editingCoordinates) {
@@ -1561,15 +1569,15 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         graphics.disableScissor();
         this.drawLabelsAndMeasure(graphics, mouseX, mouseY, (float) cursor.x, (float) cursor.z);
         if (this.view3d.isBuilding()) {
-            graphics.centeredText(this.getFont(), Component.translatable("worldmap.3d.building"), this.centerX, this.bottom - 40, 0xFFFFFF80);
+            graphics.drawCenteredString(this.getFont(), new TranslatableComponent("worldmap.3d.building"), this.centerX, this.bottom - 40, 0xFFFFFF80);
         } else if (this.view3d.quads() == 0) {
-            graphics.centeredText(this.getFont(), Component.translatable("worldmap.3d.empty"), this.centerX, this.bottom - 40, 0xFFFF8080);
+            graphics.drawCenteredString(this.getFont(), new TranslatableComponent("worldmap.3d.empty"), this.centerX, this.bottom - 40, 0xFFFF8080);
         }
         graphics.enableScissor(0, this.top, this.getWidth(), this.bottom);
         this.extractOverlays(graphics, mouseX, mouseY, hoverX, hoverY, (float) cursor.x, (float) cursor.z, delta);
     }
 
-    private void extractOverlays(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int hoverX, int hoverY, float cursorCoordX, float cursorCoordZ, float delta) {
+    private void extractOverlays(GuiGraphics graphics, int mouseX, int mouseY, int hoverX, int hoverY, float cursorCoordX, float cursorCoordZ, float delta) {
         if (options.showDistantWaypoints) {
             graphics.disableScissor();
         }
@@ -1615,7 +1623,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
                 if (options.showCoordinates) {
                     text += "\nX: " + (int) Math.floor(hoveredPlayer.x(now)) + ", Y: " + (int) Math.floor(hoveredPlayer.y(now)) + ", Z: " + (int) Math.floor(hoveredPlayer.z(now));
                 }
-                renderTooltip(graphics, Component.literal(text), mouseX, mouseY);
+                renderTooltip(graphics, new TextComponent(text), mouseX, mouseY);
             } else if (hoveredMarker != null) {
                 String text = hoveredMarker.label();
                 if (!hoveredMarker.tooltip().isEmpty()) {
@@ -1624,13 +1632,13 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
                 if (options.showCoordinates) {
                     text = (text.isEmpty() ? "" : text + "\n") + "X: " + hoveredMarker.x() + ", Y: " + hoveredMarker.y() + ", Z: " + hoveredMarker.z();
                 }
-                renderTooltip(graphics, Component.literal(text), mouseX, mouseY);
+                renderTooltip(graphics, new TextComponent(text), mouseX, mouseY);
             } else if (this.hoveredRegion != null) {
                 String text = this.hoveredRegion.label();
                 if (!this.hoveredRegion.tooltip().isEmpty()) {
                     text = text.isEmpty() ? this.hoveredRegion.tooltip() : text + "\n" + this.hoveredRegion.tooltip();
                 }
-                renderTooltip(graphics, Component.literal(text), mouseX, mouseY);
+                renderTooltip(graphics, new TextComponent(text), mouseX, mouseY);
             }
         }
 
@@ -1661,7 +1669,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         if (System.currentTimeMillis() - this.timeOfLastKBInput < 2000L) {
             int scWidth = minecraft.getWindow().getGuiScaledWidth();
             int scHeight = minecraft.getWindow().getGuiScaledHeight();
-            graphics.blit(RenderPipelines.CROSSHAIR, crosshairResource, scWidth / 2 - 8, scHeight / 2 - 8, 0, 0, 15, 15, 15, 15);
+            VoxelMapGuiGraphics.blit(graphics, RenderPipelines.CROSSHAIR, crosshairResource, scWidth / 2 - 8, scHeight / 2 - 8, 0, 0, 15, 15, 15, 15);
         } else {
             this.switchToMouseInput();
         }
@@ -1677,10 +1685,10 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
             int z = (int) Math.floor(cursorCoordZ);
             if (options.showCoordinates) {
                 if (!this.editingCoordinates) {
-                    graphics.text(this.getFont(), this.coordinateXText(), this.sideMargin, textY, 0xFFFFFFFF);
-                    graphics.text(this.getFont(), this.coordinateZText(), this.sideMargin + this.coordinateZOffset(), textY, 0xFFFFFFFF);
+                    graphics.drawString(this.getFont(), this.coordinateXText(), this.sideMargin, textY, 0xFFFFFFFF);
+                    graphics.drawString(this.getFont(), this.coordinateZText(), this.sideMargin + this.coordinateZOffset(), textY, 0xFFFFFFFF);
                 } else {
-                    this.coordinates.extractRenderState(graphics, mouseX, mouseY, delta);
+                    this.coordinates.render(graphics, mouseX, mouseY, delta);
                 }
             }
 
@@ -1690,14 +1698,14 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
             }
 
             MenuStyle.label(graphics, this.worldNameX(), CHROME_MARGIN, this.worldNameDisplayLength + 8, LABEL_HEIGHT);
-            graphics.text(this.getFont(), this.worldNameDisplay, this.worldNameX() + 4, textY, 0xFFFFFFFF);
+            graphics.drawString(this.getFont(), this.worldNameDisplay, this.worldNameX() + 4, textY, 0xFFFFFFFF);
             if (this.view3d != null) {
                 int compassX = this.getWidth() - CHROME_MARGIN - COMPASS_SIZE;
                 MenuStyle.label(graphics, compassX, this.compassY(), COMPASS_SIZE, COMPASS_SIZE);
                 this.view3d.drawCompass(graphics, compassX + COMPASS_SIZE / 2, this.compassY() + COMPASS_SIZE / 2);
             }
         } else {
-            graphics.text(this.getFont(), Component.translatable("worldmap.disabled"), this.sideMargin, textY, 0xFFFFFFFF);
+            graphics.drawString(this.getFont(), new TranslatableComponent("worldmap.disabled"), this.sideMargin, textY, 0xFFFFFFFF);
         }
         this.markToggle(graphics, this.buttonOverlays, overlaySidebarOpen, 0xFFFFC832);
         this.markToggle(graphics, this.buttonCave, caveView, 0xFFFFC832);
@@ -1707,19 +1715,19 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         this.markToggle(graphics, this.buttonMultiworld, (this.subworldName == null || this.subworldName.isEmpty()) && this.waypointManager.isMultiworld() && System.currentTimeMillis() / 1000L % 2L == 0L, 0xFFFF5555);
         WorldMapExportPanel panel = this.exportPanel;
         boolean modal = panel != null || this.markingPanel != null;
-        super.extractRenderState(graphics, modal ? -1 : mouseX, modal ? -1 : mouseY, delta);
+        super.render(graphics, modal ? -1 : mouseX, modal ? -1 : mouseY, delta);
         if (panel != null) {
             panel.extract(graphics, this.getWidth(), this.getHeight(), mouseX, mouseY, delta);
         } else if (this.markingPanel != null) {
-            Component hint = Component.translatable("worldmap.export.markHint");
+            Component hint = new TranslatableComponent("worldmap.export.markHint");
             int hintWidth = this.getFont().width(hint) + 12;
             int hintY = CHROME_MARGIN + LABEL_HEIGHT + 4;
             MenuStyle.label(graphics, (this.getWidth() - hintWidth) / 2, hintY, hintWidth, LABEL_HEIGHT);
-            graphics.centeredText(this.getFont(), hint, this.getWidth() / 2, hintY + 4, 0xFFFFFFFF);
+            graphics.drawCenteredString(this.getFont(), hint, this.getWidth() / 2, hintY + 4, 0xFFFFFFFF);
         }
     }
 
-    private void drawFogFringes(GuiGraphicsExtractor graphics, boolean[] drawn, int rows) {
+    private void drawFogFringes(GuiGraphics graphics, boolean[] drawn, int rows) {
         int columns = this.regions.length / rows;
         float edge = CachedRegion.FOG_EDGE;
         int fog = CachedRegion.FOG_COLOR;
@@ -1749,14 +1757,14 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         }
     }
 
-    private void markToggle(GuiGraphicsExtractor graphics, SpriteIconButton button, boolean on, int color) {
+    private void markToggle(GuiGraphics graphics, SpriteIconButton button, boolean on, int color) {
         if (button != null && button.visible && on) {
-            graphics.outline(button.getX() - 1, button.getY() - 1, button.getWidth() + 2, button.getHeight() + 2, color);
+            graphics.renderOutline(button.getX() - 1, button.getY() - 1, button.getWidth() + 2, button.getHeight() + 2, color);
         }
     }
 
     private boolean isPairedDimension(Waypoint waypoint) {
-        String current = minecraft.level.dimension().identifier().getPath();
+        String current = minecraft.level.dimension().location().getPath();
         if (!current.equals("overworld") && !current.equals("the_nether")) {
             return false;
         }
@@ -1769,7 +1777,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         return false;
     }
 
-    private boolean drawPlayer(GuiGraphicsExtractor graphics, Identifier skin, float playerX, float playerZ, int mouseX, int mouseY) {
+    private boolean drawPlayer(GuiGraphics graphics, ResourceLocation skin, float playerX, float playerZ, int mouseX, int mouseY) {
         float headWidth = ICON_WIDTH * 0.75F;
         float headHeight = ICON_HEIGHT * 0.75F;
 
@@ -1789,41 +1797,42 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
             hypot *= (float) Math.min(borderX / Math.abs(dispX), borderY / Math.abs(dispY));
         }
 
-        graphics.pose().pushMatrix();
+        graphics.pose().pushPose();
 
         if (far) {
-            graphics.pose().translate(x, y);
-            graphics.pose().rotate(-locate);
-            graphics.pose().translate(0.0F, -hypot);
-            graphics.pose().rotate(locate);
-            graphics.pose().translate(-x, -y);
+            graphics.pose().translate(x, y, 0.0F);
+            graphics.pose().mulPose(Axis.ZP.rotation(-locate));
+            graphics.pose().translate(0.0F, -hypot, 0.0F);
+            graphics.pose().mulPose(Axis.ZP.rotation(locate));
+            graphics.pose().translate(-x, -y, 0.0F);
         } else {
-            graphics.pose().rotate(-locate);
-            graphics.pose().translate(0.0F, -hypot);
-            graphics.pose().rotate(locate);
+            graphics.pose().mulPose(Axis.ZP.rotation(-locate));
+            graphics.pose().translate(0.0F, -hypot, 0.0F);
+            graphics.pose().mulPose(Axis.ZP.rotation(locate));
         }
 
-        Vector2f guiVector = graphics.pose().transformPosition(new Vector2f(x, y));
+        Vector4f guiPosition = JomlMath.fromMojang(graphics.pose().last().pose()).transform(new Vector4f(x, y, 0.0F, 1.0F));
+        Vector2f guiVector = new Vector2f(guiPosition.x(), guiPosition.y());
         float screenX = guiVector.x();
         float screenY = guiVector.y();
 
         boolean isHovered = mouseX >= screenX - ICON_WIDTH / 2.0F && mouseX <= screenX + ICON_WIDTH / 2.0F
                 && mouseY >= screenY - ICON_HEIGHT / 2.0F && mouseY <= screenY + ICON_HEIGHT / 2.0F;
         if (isHovered) {
-            graphics.requestCursor(CursorTypes.CROSSHAIR);
+            CursorTypes.request(CursorTypes.CROSSHAIR);
             if (options.showCoordinates) {
-                renderTooltip(graphics, Component.literal("X: " + GameVariableAccessShim.xCoord() + ", Y: " + GameVariableAccessShim.yCoord() + ", Z: " + GameVariableAccessShim.zCoord()), this.mouseX, this.mouseY);
+                renderTooltip(graphics, new TextComponent("X: " + GameVariableAccessShim.xCoord() + ", Y: " + GameVariableAccessShim.yCoord() + ", Z: " + GameVariableAccessShim.zCoord()), this.mouseX, this.mouseY);
             }
         }
 
         VoxelMapGuiGraphics.blitFloat(graphics, RenderPipelines.GUI_TEXTURED, skin, x - headWidth / 2.0F, y - headHeight / 2.0F, headWidth, headHeight, 0, 1, 0, 1, 0xFFFFFFFF);
 
-        graphics.pose().popMatrix();
+        graphics.pose().popPose();
 
         return isHovered;
     }
 
-    private boolean drawWaypoint(GuiGraphicsExtractor graphics, Waypoint waypoint, TextureAtlas textureAtlas, Sprite icon, boolean isHighlighted, int color, int mouseX, int mouseY) {
+    private boolean drawWaypoint(GuiGraphics graphics, Waypoint waypoint, TextureAtlas textureAtlas, Sprite icon, boolean isHighlighted, int color, int mouseX, int mouseY) {
         float ptX = waypoint.getX() + 0.5F;
         float ptZ = waypoint.getZ() + 0.5F;
 
@@ -1867,35 +1876,36 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
             }
         }
 
-        graphics.pose().pushMatrix();
+        graphics.pose().pushPose();
 
         if (far) {
-            graphics.pose().translate(x, y);
-            graphics.pose().rotate(-locate);
+            graphics.pose().translate(x, y, 0.0F);
+            graphics.pose().mulPose(Axis.ZP.rotation(-locate));
             if (uprightIcon) {
-                graphics.pose().translate(0.0F, -hypot);
-                graphics.pose().rotate(locate);
-                graphics.pose().translate(-x, -y);
+                graphics.pose().translate(0.0F, -hypot, 0.0F);
+                graphics.pose().mulPose(Axis.ZP.rotation(locate));
+                graphics.pose().translate(-x, -y, 0.0F);
             } else {
-                graphics.pose().translate(-x, -y);
-                graphics.pose().translate(0.0F, -hypot);
+                graphics.pose().translate(-x, -y, 0.0F);
+                graphics.pose().translate(0.0F, -hypot, 0.0F);
             }
         } else {
-            graphics.pose().rotate(-locate);
-            graphics.pose().translate(0.0F, -hypot);
-            graphics.pose().rotate(locate);
+            graphics.pose().mulPose(Axis.ZP.rotation(-locate));
+            graphics.pose().translate(0.0F, -hypot, 0.0F);
+            graphics.pose().mulPose(Axis.ZP.rotation(locate));
         }
 
-        Vector2f guiVector = graphics.pose().transformPosition(new Vector2f(x, y));
+        Vector4f guiPosition = JomlMath.fromMojang(graphics.pose().last().pose()).transform(new Vector4f(x, y, 0.0F, 1.0F));
+        Vector2f guiVector = new Vector2f(guiPosition.x(), guiPosition.y());
         float screenX = guiVector.x();
         float screenY = guiVector.y();
 
         boolean isHovered = mouseX >= screenX - ICON_WIDTH / 2.0F && mouseX <= screenX + ICON_WIDTH / 2.0F
                 && mouseY >= screenY - ICON_HEIGHT / 2.0F && mouseY <= screenY + ICON_HEIGHT / 2.0F;
         if (isHovered) {
-            graphics.requestCursor(CursorTypes.CROSSHAIR);
+            CursorTypes.request(CursorTypes.CROSSHAIR);
             if (options.showCoordinates) {
-                renderTooltip(graphics, Component.literal("X: " + waypoint.getX() + ", Y: " + waypoint.getY() + ", Z: " + waypoint.getZ()), this.mouseX, this.mouseY);
+                renderTooltip(graphics, new TextComponent("X: " + waypoint.getX() + ", Y: " + waypoint.getY() + ", Z: " + waypoint.getZ()), this.mouseX, this.mouseY);
             }
         }
 
@@ -1906,14 +1916,14 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
 
         boolean textOverFrame = screenY + ICON_HEIGHT > this.bottom;
         if (options.showWaypointNames && !far && !textOverFrame) {
-            graphics.pose().pushMatrix();
+            graphics.pose().pushPose();
             float fontScale = 1.0F;
-            graphics.pose().scale(fontScale, fontScale);
+            graphics.pose().scale(fontScale, fontScale, 1.0F);
             writeCentered(graphics, name, x / fontScale, (y + ICON_HEIGHT / 2.0F) / fontScale, textColor, true);
-            graphics.pose().popMatrix();
+            graphics.pose().popPose();
         }
 
-        graphics.pose().popMatrix();
+        graphics.pose().popPose();
 
         return isHovered;
     }
@@ -1926,7 +1936,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         return new Vector2d(this.mapCenterX - (this.oldNorth ? -z : x), this.mapCenterZ - (this.oldNorth ? x : z)).mul(this.mapToGui);
     }
 
-    public void renderBackground(GuiGraphicsExtractor graphics) {
+    public void renderBackground(GuiGraphics graphics) {
         graphics.fill(0, this.top, this.getWidth(), this.bottom, CachedRegion.FOG_COLOR);
     }
 
@@ -1999,7 +2009,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         this.editClicked = false;
         this.addClicked = false;
         this.deleteClicked = false;
-        double dimensionScale = DimensionScale.of(VoxelConstants.getPlayer().level().dimensionType());
+        double dimensionScale = DimensionScale.of(VoxelConstants.getPlayer().level.dimensionType());
         switch (action) {
             case 6 -> measureStart = measureStart == null ? new float[] { cursorCoordX, cursorCoordZ } : null;
             case 0 -> {
@@ -2021,18 +2031,18 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
                     b = this.generator.nextFloat();
                 }
                 TreeSet<DimensionContainer> dimensions = new TreeSet<>();
-                dimensions.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().level()));
-                y = y > VoxelConstants.getPlayer().level().getMinY() ? y : 64;
+                dimensions.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().level));
+                y = y > VoxelConstants.getPlayer().level.getMinBuildHeight() ? y : 64;
                 this.newWaypoint = new Waypoint("", (int) (x * dimensionScale), (int) (z * dimensionScale), y, true, r, g, b, "", VoxelConstants.getVoxelMapInstance().getWaypointManager().getCurrentSubworldDescriptor(false), dimensions);
-                minecraft.gui.setScreen(new GuiAddWaypoint(this, this.newWaypoint, false));
+                minecraft.setScreen(new GuiAddWaypoint(this, this.newWaypoint, false));
             }
             case 1 -> {
                 if (selectedWaypoint != null) {
                     this.waypointManager.setHighlightedWaypoint(selectedWaypoint, true);
                 } else {
-                    y = y > VoxelConstants.getPlayer().level().getMinY() ? y : 64;
+                    y = y > VoxelConstants.getPlayer().level.getMinBuildHeight() ? y : 64;
                     TreeSet<DimensionContainer> dimensions2 = new TreeSet<>();
-                    dimensions2.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().level()));
+                    dimensions2.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().level));
                     Waypoint fakePoint = new Waypoint("", (int) (x * dimensionScale), (int) (z * dimensionScale), y, true, 1.0F, 0.0F, 0.0F, "", VoxelConstants.getVoxelMapInstance().getWaypointManager().getCurrentSubworldDescriptor(false), dimensions2);
                     this.waypointManager.setHighlightedWaypoint(fakePoint, true);
                 }
@@ -2041,37 +2051,37 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
                 if (selectedWaypoint != null) {
                     CommandUtils.sendWaypoint(selectedWaypoint);
                 } else {
-                    y = y > VoxelConstants.getPlayer().level().getMinY() ? y : 64;
+                    y = y > VoxelConstants.getPlayer().level.getMinBuildHeight() ? y : 64;
                     CommandUtils.sendCoordinate(x, y, z);
                 }
             }
             case 3 -> {
                 if (selectedWaypoint == null) {
-                    if (y < VoxelConstants.getPlayer().level().getMinY()) {
-                        y = (!(VoxelConstants.getPlayer().level().dimensionType().hasCeiling()) ? VoxelConstants.getPlayer().level().getMaxY() : 64);
+                    if (y < VoxelConstants.getPlayer().level.getMinBuildHeight()) {
+                        y = (!(VoxelConstants.getPlayer().level.dimensionType().hasCeiling()) ? (VoxelConstants.getPlayer().level.getMaxBuildHeight() - 1) : 64);
                     }
                     VoxelConstants.playerRunTeleportCommand(x, y, z);
                     break;
                 }
 
-                y = selectedWaypoint.getY() > VoxelConstants.getPlayer().level().getMinY() ? selectedWaypoint.getY() : (!(VoxelConstants.getPlayer().level().dimensionType().hasCeiling()) ? VoxelConstants.getPlayer().level().getMaxY() : 64);
+                y = selectedWaypoint.getY() > VoxelConstants.getPlayer().level.getMinBuildHeight() ? selectedWaypoint.getY() : (!(VoxelConstants.getPlayer().level.dimensionType().hasCeiling()) ? (VoxelConstants.getPlayer().level.getMaxBuildHeight() - 1) : 64);
                 VoxelConstants.playerRunTeleportCommand(selectedWaypoint.getX(), y, selectedWaypoint.getZ());
             }
             case 4 -> {
                 if (selectedWaypoint != null) {
                     this.editClicked = true;
-                    minecraft.gui.setScreen(new GuiAddWaypoint(this, selectedWaypoint, true));
+                    minecraft.setScreen(new GuiAddWaypoint(this, selectedWaypoint, true));
                 }
             }
             case 5 -> {
                 if (selectedWaypoint != null) {
                     this.deleteClicked = true;
-                    Component title = Component.translatable("minimap.waypoints.deleteConfirm");
-                    Component explanation = Component.translatable("selectServer.deleteWarning", selectedWaypoint.name);
-                    Component affirm = Component.translatable("selectServer.deleteButton");
-                    Component deny = Component.translatable("gui.cancel");
+                    Component title = new TranslatableComponent("minimap.waypoints.deleteConfirm");
+                    Component explanation = new TranslatableComponent("selectServer.deleteWarning", selectedWaypoint.name);
+                    Component affirm = new TranslatableComponent("selectServer.deleteButton");
+                    Component deny = new TranslatableComponent("gui.cancel");
                     ConfirmScreen confirmScreen = new ConfirmScreen(this, title, explanation, affirm, deny);
-                    minecraft.gui.setScreen(confirmScreen);
+                    minecraft.setScreen(confirmScreen);
                 }
             }
             default -> VoxelConstants.getLogger().warn("unimplemented command");
@@ -2108,7 +2118,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
             }
         }
 
-        minecraft.gui.setScreen(this);
+        minecraft.setScreen(this);
     }
 
     private int textWidth(String string) {
@@ -2119,19 +2129,19 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         return minecraft.font.width(text);
     }
 
-    private void write(GuiGraphicsExtractor graphics, String text, float x, float y, int color, boolean shadow) {
+    private void write(GuiGraphics graphics, String text, float x, float y, int color, boolean shadow) {
         write(graphics, Component.nullToEmpty(text), x, y, color, shadow);
     }
 
-    private void write(GuiGraphicsExtractor graphics, Component text, float x, float y, int color, boolean shadow) {
-        graphics.text(minecraft.font, text, (int) x, (int) y, color, shadow);
+    private void write(GuiGraphics graphics, Component text, float x, float y, int color, boolean shadow) {
+        graphics.drawString(minecraft.font, text, (int) x, (int) y, color, shadow);
     }
 
-    private void writeCentered(GuiGraphicsExtractor graphics, String text, float x, float y, int color, boolean shadow) {
+    private void writeCentered(GuiGraphics graphics, String text, float x, float y, int color, boolean shadow) {
         writeCentered(graphics, Component.nullToEmpty(text), x, y, color, shadow);
     }
 
-    private void writeCentered(GuiGraphicsExtractor graphics, Component text, float x, float y, int color, boolean shadow) {
-        graphics.text(minecraft.font, text, (int) x - (textWidth(text) / 2), (int) y, color, shadow);
+    private void writeCentered(GuiGraphics graphics, Component text, float x, float y, int color, boolean shadow) {
+        graphics.drawString(minecraft.font, text, (int) x - (textWidth(text) / 2), (int) y, color, shadow);
     }
 }

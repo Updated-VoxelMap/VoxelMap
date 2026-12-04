@@ -11,6 +11,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class MixinMinecraft {
     @Inject(method = "destroy", at = @At("HEAD"))
     private void voxelmap$onDestroy(CallbackInfo ci) {
-        VoxelConstants.getVoxelMapInstance().onClientStopping();
+        try {
+            VoxelConstants.getVoxelMapInstance().onClientStopping();
+        } catch (RuntimeException e) {
+            VoxelConstants.getLogger().error("Saving VoxelMap on shutdown failed", e);
+        }
     }
 }

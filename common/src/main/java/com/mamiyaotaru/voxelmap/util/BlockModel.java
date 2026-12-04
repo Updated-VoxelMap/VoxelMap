@@ -9,8 +9,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.IntStream;
-import net.minecraft.client.model.geom.builders.UVPair;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 
 public class BlockModel {
     final ArrayList<BlockFace> faces;
@@ -151,11 +150,13 @@ public class BlockModel {
 
         public BlockFace(BakedQuad quad) {
             this.vertices = new BlockVertex[4];
+            int[] data = quad.getVertices();
+            int stride = data.length / 4;
 
-            this.vertices[0] = new BlockVertex(quad.position0().x(), quad.position0().y(), quad.position0().z(), UVPair.unpackU(quad.packedUV0()), UVPair.unpackV(quad.packedUV0()));
-            this.vertices[1] = new BlockVertex(quad.position1().x(), quad.position1().y(), quad.position1().z(), UVPair.unpackU(quad.packedUV1()), UVPair.unpackV(quad.packedUV1()));
-            this.vertices[2] = new BlockVertex(quad.position2().x(), quad.position2().y(), quad.position2().z(), UVPair.unpackU(quad.packedUV2()), UVPair.unpackV(quad.packedUV2()));
-            this.vertices[3] = new BlockVertex(quad.position3().x(), quad.position3().y(), quad.position3().z(), UVPair.unpackU(quad.packedUV3()), UVPair.unpackV(quad.packedUV3()));
+            this.vertices[0] = new BlockVertex(Float.intBitsToFloat(data[0 * stride]), Float.intBitsToFloat(data[0 * stride + 1]), Float.intBitsToFloat(data[0 * stride + 2]), Float.intBitsToFloat(data[0 * stride + 4]), Float.intBitsToFloat(data[0 * stride + 5]));
+            this.vertices[1] = new BlockVertex(Float.intBitsToFloat(data[1 * stride]), Float.intBitsToFloat(data[1 * stride + 1]), Float.intBitsToFloat(data[1 * stride + 2]), Float.intBitsToFloat(data[1 * stride + 4]), Float.intBitsToFloat(data[1 * stride + 5]));
+            this.vertices[2] = new BlockVertex(Float.intBitsToFloat(data[2 * stride]), Float.intBitsToFloat(data[2 * stride + 1]), Float.intBitsToFloat(data[2 * stride + 2]), Float.intBitsToFloat(data[2 * stride + 4]), Float.intBitsToFloat(data[2 * stride + 5]));
+            this.vertices[3] = new BlockVertex(Float.intBitsToFloat(data[3 * stride]), Float.intBitsToFloat(data[3 * stride + 1]), Float.intBitsToFloat(data[3 * stride + 2]), Float.intBitsToFloat(data[3 * stride + 4]), Float.intBitsToFloat(data[3 * stride + 5]));
 
             this.isHorizontal = this.checkIfHorizontal();
             this.isVertical = this.checkIfVertical();

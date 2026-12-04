@@ -1,7 +1,6 @@
 package com.mamiyaotaru.voxelmap.util;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 
 /**
@@ -39,7 +38,7 @@ public class CPULightmap {
     }
 
     public void setup() {
-        ambientLightFactor = MINECRAFT.level.dimensionType().ambientLight();
+        ambientLightFactor = MINECRAFT.level.dimensionType().ambientLight;
 
         float g = 1.0F - (MINECRAFT.level.getSkyDarken() / 15.0F);
         float h = g * 0.95F + 0.05F;
@@ -54,7 +53,7 @@ public class CPULightmap {
         skyLightColorG = g * 0.65F + 0.35F;
         skyLightColorB = 1.0F;
 
-        float p = MINECRAFT.options.gamma().get().floatValue();
+        float p = (float) MINECRAFT.options.gamma;
         brightnessFactor = Math.max(0.0F, p);
     }
 

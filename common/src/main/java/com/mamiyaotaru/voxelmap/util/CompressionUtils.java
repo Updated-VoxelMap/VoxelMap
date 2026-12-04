@@ -27,7 +27,7 @@ public final class CompressionUtils {
         } catch (IOException e) {
             throw new RuntimeException("IOException should not happen for ByteArrayOutputStream", e);
         } finally {
-            deflater.close();
+            deflater.end();
         }
     }
 
@@ -46,7 +46,7 @@ public final class CompressionUtils {
         } catch (IOException e) {
             throw new RuntimeException("IOException should not happen for ByteArrayOutputStream", e);
         } finally {
-            inflater.close();
+            inflater.end();
         }
     }
 }

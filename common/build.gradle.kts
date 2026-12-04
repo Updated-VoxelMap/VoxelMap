@@ -39,6 +39,8 @@ dependencies {
     testImplementation(platform("org.junit:junit-bom:5.10.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testRuntimeOnly("org.lwjgl:lwjgl:3.2.2:natives-linux")
+    testRuntimeOnly("org.lwjgl:lwjgl-glfw:3.2.2:natives-linux")
 //    compileOnly("io.github.llamalad7:mixinextras-common:0.5.0")
 //    annotationProcessor("io.github.llamalad7:mixinextras-common:0.5.0")
 }

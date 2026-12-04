@@ -5,10 +5,8 @@ import com.mamiyaotaru.voxelmap.multiloader.Events;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.AddPackFindersEvent;
-import net.minecraftforge.event.GameShuttingDownEvent;
-import net.minecraftforge.eventbus.api.bus.BusGroup;
-import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
 public class ForgeEvents implements Events {
@@ -22,10 +20,10 @@ public class ForgeEvents implements Events {
     public void initEvents(VoxelMap map) {
         this.map = map;
 
-        BusGroup modBusGroup = VoxelMapForgeMod.getModBusGroup();
-        FMLClientSetupEvent.getBus(modBusGroup).addListener(this::preInitClient);
-        AddPackFindersEvent.BUS.addListener(ForgePackRegistrar::registerPacks);
-        RegisterClientReloadListenersEvent.BUS.addListener(this::registerReloadListener);
+        IEventBus modBusGroup = VoxelMapForgeMod.getModBusGroup();
+        modBusGroup.addListener(this::preInitClient);
+        modBusGroup.addListener(ForgePackRegistrar::registerPacks);
+        modBusGroup.addListener(this::registerReloadListener);
         MinecraftForge.EVENT_BUS.register(new ForgeEventListener(map));
     }
 
@@ -40,18 +38,13 @@ public class ForgeEvents implements Events {
 
     private record ForgeEventListener(VoxelMap map) {
         @SubscribeEvent
-        public void onJoin(ClientPlayerNetworkEvent.LoggingIn event) {
+        public void onJoin(ClientPlayerNetworkEvent.LoggedInEvent event) {
             map.onJoinServer();
         }
 
         @SubscribeEvent
-        public void onQuit(ClientPlayerNetworkEvent.LoggingOut event) {
+        public void onQuit(ClientPlayerNetworkEvent.LoggedOutEvent event) {
             map.onDisconnect();
-        }
-
-        @SubscribeEvent
-        public void onClientShutdown(GameShuttingDownEvent event) {
-            map.onClientStopping();
         }
     }
 }

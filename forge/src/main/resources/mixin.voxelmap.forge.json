@@ -1,11 +1,11 @@
 {
   "required": true,
   "minVersion": "0.8",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_17",
   "package": "com.mamiyaotaru.voxelmap.forge.mixins",
   "target": "@env(DEFAULT)",
   "client": [
-    "MixinRenderPipelines"
+    "MixinMinecraft"
   ],
   "injectors": {
     "defaultRequire": 1

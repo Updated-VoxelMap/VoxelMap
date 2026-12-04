@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap;
 
+import com.mamiyaotaru.voxelmap.util.Resource;
 import com.mamiyaotaru.voxelmap.interfaces.AbstractRadar;
 import com.mamiyaotaru.voxelmap.interfaces.IReloadListener;
 import com.mamiyaotaru.voxelmap.map3d.ObliqueMapView;
@@ -12,6 +13,7 @@ import com.mamiyaotaru.voxelmap.persistent.PersistentMap;
 import com.mamiyaotaru.voxelmap.map3d.Map3DAutotest;
 import com.mamiyaotaru.voxelmap.persistent.PersistentMapSettingsManager;
 import com.mamiyaotaru.voxelmap.persistent.ThreadManager;
+import com.mamiyaotaru.voxelmap.rendering.VoxelMapShaders;
 import com.mamiyaotaru.voxelmap.persistent.VoxelMapDataStore;
 import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
 import com.mamiyaotaru.voxelmap.util.BiomeRepository;
@@ -27,15 +29,18 @@ import java.util.HashMap;
 import java.util.Properties;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraft.network.chat.TextComponent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.Unit;
+import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.level.Level;
 
 public class VoxelMap implements PreparableReloadListener {
@@ -144,15 +149,15 @@ public class VoxelMap implements PreparableReloadListener {
     }
 
     @Override
-    public CompletableFuture<Void> reload(SharedState sharedState, Executor executor, PreparationBarrier preparationBarrier, Executor executor2) {
-        return preparationBarrier.wait((Object) Unit.INSTANCE).thenRunAsync(() -> apply(sharedState.resourceManager()), executor2);
+    public CompletableFuture<Void> reload(PreparationBarrier preparationBarrier, ResourceManager resourceManager, ProfilerFiller preparationsProfiler, ProfilerFiller reloadProfiler, Executor executor, Executor executor2) {
+        return preparationBarrier.wait((Object) Unit.INSTANCE).thenRunAsync(() -> apply(resourceManager), executor2);
     }
 
     private void apply(ResourceManager resourceManager) {
         execute(() -> {
             imageProperties = new Properties();
-            Identifier location = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "configs/images.properties");
-            resourceManager.getResource(location).ifPresent((resource) -> {
+            ResourceLocation location = new ResourceLocation(VoxelConstants.MOD_ID, "configs/images.properties");
+            Resource.get(resourceManager, location).ifPresent((resource) -> {
                 try (InputStream inputStream = resource.open()) {
                     imageProperties.load(inputStream);
                 } catch (Exception ignored) {
@@ -166,6 +171,7 @@ public class VoxelMap implements PreparableReloadListener {
                 listener.onResourceManagerReload(resourceManager);
             }
             ObliqueMapView.clearCache();
+            VoxelMapShaders.reload();
         });
     }
 
@@ -174,19 +180,19 @@ public class VoxelMap implements PreparableReloadListener {
     }
 
     public void registerPacks(PackRegistrar registrar) {
-        registrar.registerPack(Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "voxelmap_legacy"), Component.translatable("resourcePack.minimap.voxelmapLegacy.title"));
+        registrar.registerPack(new ResourceLocation(VoxelConstants.MOD_ID, "voxelmap_legacy"), new TranslatableComponent("resourcePack.minimap.voxelmapLegacy.title"));
     }
 
     public void onEventsSet(Events events) {
         events.initEvents(this);
     }
 
-    public void onTickInGame(GuiGraphicsExtractor graphics) {
+    public void onTickInGame(GuiGraphics graphics) {
         if (!initialized) return;
 
         map.onTickInGame(graphics);
         if (passMessage != null) {
-            VoxelConstants.getMinecraft().gui.hud.getChat().addClientSystemMessage(Component.literal(passMessage));
+            VoxelConstants.getMinecraft().gui.getChat().addMessage(new TextComponent(passMessage));
             passMessage = null;
         }
 

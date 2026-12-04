@@ -1,64 +1,62 @@
 package com.mamiyaotaru.voxelmap.entityrender.variants;
 
+import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Maps;
 import java.util.Map;
-import java.util.Optional;
 import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.npc.villager.VillagerDataHolder;
-import net.minecraft.world.entity.npc.villager.VillagerProfession;
-import net.minecraft.world.entity.npc.villager.VillagerType;
+import net.minecraft.world.entity.npc.VillagerDataHolder;
+import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.entity.npc.VillagerType;
 
 public class VillagerVariantDataFactory extends EntityVariantDataFactory {
-    private static final Identifier INVISIBLE_TEXTURE = Identifier.withDefaultNamespace("invisible");
+    private static final ResourceLocation INVISIBLE_TEXTURE = new ResourceLocation("invisible");
 
-    private static final Map<ResourceKey<VillagerType>, Identifier> TYPE_TEXTURES = Maps.newHashMap(
-            Map.ofEntries(
-                    Map.entry(VillagerType.DESERT, Identifier.withDefaultNamespace("textures/entity/villager/type/desert.png")),
-                    Map.entry(VillagerType.JUNGLE, Identifier.withDefaultNamespace("textures/entity/villager/type/jungle.png")),
-                    Map.entry(VillagerType.PLAINS, Identifier.withDefaultNamespace("textures/entity/villager/type/plains.png")),
-                    Map.entry(VillagerType.SAVANNA, Identifier.withDefaultNamespace("textures/entity/villager/type/savanna.png")),
-                    Map.entry(VillagerType.SNOW, Identifier.withDefaultNamespace("textures/entity/villager/type/snow.png")),
-                    Map.entry(VillagerType.SWAMP, Identifier.withDefaultNamespace("textures/entity/villager/type/swamp.png")),
-                    Map.entry(VillagerType.TAIGA, Identifier.withDefaultNamespace("textures/entity/villager/type/taiga.png"))
-            )
+    private static final Map<VillagerType, ResourceLocation> TYPE_TEXTURES = Maps.newHashMap(
+            ImmutableMap.<VillagerType, ResourceLocation>builder()
+                    .put(VillagerType.DESERT, new ResourceLocation("textures/entity/villager/type/desert.png"))
+                    .put(VillagerType.JUNGLE, new ResourceLocation("textures/entity/villager/type/jungle.png"))
+                    .put(VillagerType.PLAINS, new ResourceLocation("textures/entity/villager/type/plains.png"))
+                    .put(VillagerType.SAVANNA, new ResourceLocation("textures/entity/villager/type/savanna.png"))
+                    .put(VillagerType.SNOW, new ResourceLocation("textures/entity/villager/type/snow.png"))
+                    .put(VillagerType.SWAMP, new ResourceLocation("textures/entity/villager/type/swamp.png"))
+                    .put(VillagerType.TAIGA, new ResourceLocation("textures/entity/villager/type/taiga.png"))
+                    .build()
     );
 
-    private static final Map<ResourceKey<VillagerType>, Identifier> TYPE_TEXTURES_BABY = Maps.newHashMap(
-            Map.ofEntries(
-                    Map.entry(VillagerType.DESERT, Identifier.withDefaultNamespace("textures/entity/villager/baby/desert.png")),
-                    Map.entry(VillagerType.JUNGLE, Identifier.withDefaultNamespace("textures/entity/villager/baby/jungle.png")),
-                    Map.entry(VillagerType.PLAINS, Identifier.withDefaultNamespace("textures/entity/villager/baby/plains.png")),
-                    Map.entry(VillagerType.SAVANNA, Identifier.withDefaultNamespace("textures/entity/villager/baby/savanna.png")),
-                    Map.entry(VillagerType.SNOW, Identifier.withDefaultNamespace("textures/entity/villager/baby/snow.png")),
-                    Map.entry(VillagerType.SWAMP, Identifier.withDefaultNamespace("textures/entity/villager/baby/swamp.png")),
-                    Map.entry(VillagerType.TAIGA, Identifier.withDefaultNamespace("textures/entity/villager/baby/taiga.png"))
-            )
+    private static final Map<VillagerType, ResourceLocation> TYPE_TEXTURES_BABY = Maps.newHashMap(
+            ImmutableMap.<VillagerType, ResourceLocation>builder()
+                    .put(VillagerType.DESERT, new ResourceLocation("textures/entity/villager/type/desert.png"))
+                    .put(VillagerType.JUNGLE, new ResourceLocation("textures/entity/villager/type/jungle.png"))
+                    .put(VillagerType.PLAINS, new ResourceLocation("textures/entity/villager/type/plains.png"))
+                    .put(VillagerType.SAVANNA, new ResourceLocation("textures/entity/villager/type/savanna.png"))
+                    .put(VillagerType.SNOW, new ResourceLocation("textures/entity/villager/type/snow.png"))
+                    .put(VillagerType.SWAMP, new ResourceLocation("textures/entity/villager/type/swamp.png"))
+                    .put(VillagerType.TAIGA, new ResourceLocation("textures/entity/villager/type/taiga.png"))
+                    .build()
     );
 
-    private static final Map<ResourceKey<VillagerProfession>, Identifier> PROFESSION_TEXTURES = Maps.newHashMap(
-            Map.ofEntries(
-                    Map.entry(VillagerProfession.NONE, INVISIBLE_TEXTURE),
-                    Map.entry(VillagerProfession.ARMORER, Identifier.withDefaultNamespace("textures/entity/villager/profession/armorer.png")),
-                    Map.entry(VillagerProfession.BUTCHER, Identifier.withDefaultNamespace("textures/entity/villager/profession/butcher.png")),
-                    Map.entry(VillagerProfession.CARTOGRAPHER, Identifier.withDefaultNamespace("textures/entity/villager/profession/cartographer.png")),
-                    Map.entry(VillagerProfession.CLERIC, Identifier.withDefaultNamespace("textures/entity/villager/profession/cleric.png")),
-                    Map.entry(VillagerProfession.FARMER, Identifier.withDefaultNamespace("textures/entity/villager/profession/farmer.png")),
-                    Map.entry(VillagerProfession.FISHERMAN, Identifier.withDefaultNamespace("textures/entity/villager/profession/fisherman.png")),
-                    Map.entry(VillagerProfession.FLETCHER, Identifier.withDefaultNamespace("textures/entity/villager/profession/fletcher.png")),
-                    Map.entry(VillagerProfession.LEATHERWORKER, Identifier.withDefaultNamespace("textures/entity/villager/profession/leatherworker.png")),
-                    Map.entry(VillagerProfession.LIBRARIAN, Identifier.withDefaultNamespace("textures/entity/villager/profession/librarian.png")),
-                    Map.entry(VillagerProfession.MASON, Identifier.withDefaultNamespace("textures/entity/villager/profession/mason.png")),
-                    Map.entry(VillagerProfession.NITWIT, Identifier.withDefaultNamespace("textures/entity/villager/profession/nitwit.png")),
-                    Map.entry(VillagerProfession.SHEPHERD, Identifier.withDefaultNamespace("textures/entity/villager/profession/shepherd.png")),
-                    Map.entry(VillagerProfession.TOOLSMITH, Identifier.withDefaultNamespace("textures/entity/villager/profession/toolsmith.png")),
-                    Map.entry(VillagerProfession.WEAPONSMITH, Identifier.withDefaultNamespace("textures/entity/villager/profession/weaponsmith.png"))
-            )
+    private static final Map<VillagerProfession, ResourceLocation> PROFESSION_TEXTURES = Maps.newHashMap(
+            ImmutableMap.<VillagerProfession, ResourceLocation>builder()
+                    .put(VillagerProfession.NONE, INVISIBLE_TEXTURE)
+                    .put(VillagerProfession.ARMORER, new ResourceLocation("textures/entity/villager/profession/armorer.png"))
+                    .put(VillagerProfession.BUTCHER, new ResourceLocation("textures/entity/villager/profession/butcher.png"))
+                    .put(VillagerProfession.CARTOGRAPHER, new ResourceLocation("textures/entity/villager/profession/cartographer.png"))
+                    .put(VillagerProfession.CLERIC, new ResourceLocation("textures/entity/villager/profession/cleric.png"))
+                    .put(VillagerProfession.FARMER, new ResourceLocation("textures/entity/villager/profession/farmer.png"))
+                    .put(VillagerProfession.FISHERMAN, new ResourceLocation("textures/entity/villager/profession/fisherman.png"))
+                    .put(VillagerProfession.FLETCHER, new ResourceLocation("textures/entity/villager/profession/fletcher.png"))
+                    .put(VillagerProfession.LEATHERWORKER, new ResourceLocation("textures/entity/villager/profession/leatherworker.png"))
+                    .put(VillagerProfession.LIBRARIAN, new ResourceLocation("textures/entity/villager/profession/librarian.png"))
+                    .put(VillagerProfession.MASON, new ResourceLocation("textures/entity/villager/profession/mason.png"))
+                    .put(VillagerProfession.NITWIT, new ResourceLocation("textures/entity/villager/profession/nitwit.png"))
+                    .put(VillagerProfession.SHEPHERD, new ResourceLocation("textures/entity/villager/profession/shepherd.png"))
+                    .put(VillagerProfession.TOOLSMITH, new ResourceLocation("textures/entity/villager/profession/toolsmith.png"))
+                    .put(VillagerProfession.WEAPONSMITH, new ResourceLocation("textures/entity/villager/profession/weaponsmith.png"))
+                    .build()
     );
 
 
@@ -68,24 +66,19 @@ public class VillagerVariantDataFactory extends EntityVariantDataFactory {
 
     @SuppressWarnings("rawtypes")
     @Override
-    public EntityVariantData create(Entity entity, EntityRenderer renderer, EntityRenderState state, String id, boolean addBorder) {
+    public EntityVariantData create(Entity entity, EntityRenderer renderer, String id, boolean addBorder) {
         VillagerDataHolder villager = (VillagerDataHolder) entity;
-        Identifier tex0 = loadBaseTexture(renderer, state);
-        Identifier tex1 = null;
-        Identifier tex2 = null;
+        ResourceLocation tex0 = loadBaseTexture(renderer, entity);
+        ResourceLocation tex1 = null;
+        ResourceLocation tex2 = null;
 
         boolean isBaby = ((LivingEntity) entity).isBaby();
 
-        Optional<ResourceKey<VillagerType>> typeOptional = villager.getVillagerData().type().unwrapKey();
-        if (typeOptional.isPresent()) {
-            tex1 = isBaby ? TYPE_TEXTURES_BABY.get(typeOptional.get()) : TYPE_TEXTURES.get(typeOptional.get());
-        }
+        VillagerType villagerType = villager.getVillagerData().getType();
+        tex1 = isBaby ? TYPE_TEXTURES_BABY.get(villagerType) : TYPE_TEXTURES.get(villagerType);
 
         if (!isBaby) {
-            Optional<ResourceKey<VillagerProfession>> professionOptional = villager.getVillagerData().profession().unwrapKey();
-            if (professionOptional.isPresent()) {
-                tex2 = PROFESSION_TEXTURES.get(professionOptional.get());
-            }
+            tex2 = PROFESSION_TEXTURES.get(villager.getVillagerData().getProfession());
         }
 
         return new EntityVariantData(type(), id, tex0, 0xFFFFFFFF, tex1, 0xFFFFFFFF, tex2 == INVISIBLE_TEXTURE ? null : tex2, 0xFFFFFFFF, addBorder);

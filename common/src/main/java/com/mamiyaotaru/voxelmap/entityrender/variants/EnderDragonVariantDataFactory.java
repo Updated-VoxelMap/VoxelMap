@@ -1,13 +1,12 @@
 package com.mamiyaotaru.voxelmap.entityrender.variants;
 
 import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 
 public class EnderDragonVariantDataFactory extends EntityVariantDataFactory {
-    private static final Identifier DRAGON_TEXTURE = Identifier.withDefaultNamespace("textures/entity/enderdragon/dragon.png");
+    private static final ResourceLocation DRAGON_TEXTURE = new ResourceLocation("textures/entity/enderdragon/dragon.png");
 
     public EnderDragonVariantDataFactory(EntityType<?> type) {
         super(type);
@@ -15,7 +14,7 @@ public class EnderDragonVariantDataFactory extends EntityVariantDataFactory {
 
     @SuppressWarnings("rawtypes")
     @Override
-    public EntityVariantData create(Entity entity, EntityRenderer renderer, EntityRenderState state, String id, boolean addBorder) {
+    public EntityVariantData create(Entity entity, EntityRenderer renderer, String id, boolean addBorder) {
         return new EntityVariantData(type(), id, DRAGON_TEXTURE, 0xFFFFFFFF, addBorder);
     }
 }

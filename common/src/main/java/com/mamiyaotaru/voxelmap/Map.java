@@ -158,6 +158,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
     private final int[] lightmapColors = new int[256];
     private final int[] lastLightmapValues = new int[16];
     private boolean needSkyColor;
+    private boolean worldMapLightPending;
     private int lastSkyColor;
     private double lastGamma;
     private float lastSunBrightness;
@@ -854,8 +855,11 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
             this.imageChanged = true;
         }
 
-        if (needLight || skyColorChanged) {
-            VoxelConstants.getVoxelMapInstance().getSettingsAndLightingChangeNotifier().notifyOfChanges();
+        if (needLight || skyColorChanged || this.worldMapLightPending) {
+            this.worldMapLightPending = minecraft.gui.screen() instanceof GuiPersistentMap;
+            if (!this.worldMapLightPending) {
+                VoxelConstants.getVoxelMapInstance().getSettingsAndLightingChangeNotifier().notifyOfChanges();
+            }
         }
 
     }

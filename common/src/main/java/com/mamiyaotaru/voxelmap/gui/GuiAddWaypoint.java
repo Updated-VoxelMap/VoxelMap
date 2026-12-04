@@ -1,5 +1,11 @@
 package com.mamiyaotaru.voxelmap.gui;
 
+import org.lwjgl.opengl.GL11;
+
+import net.minecraft.client.Minecraft;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+
 import com.mamiyaotaru.voxelmap.ColorManager;
 import com.mamiyaotaru.voxelmap.MapSettingsManager;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
@@ -18,20 +24,19 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;
 import java.util.TreeSet;
 import java.util.function.Consumer;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.Tooltip;
+import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
+import com.mamiyaotaru.voxelmap.gui.overridden.Button;
+import com.mamiyaotaru.voxelmap.gui.overridden.EditBox;
+import com.mamiyaotaru.voxelmap.gui.overridden.Tooltip;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.tooltip.TooltipRenderUtil;
-import net.minecraft.client.input.CharacterEvent;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import com.mamiyaotaru.voxelmap.gui.overridden.TooltipRenderUtil;
+import com.mamiyaotaru.voxelmap.rendering.RenderPipelines;
 import net.minecraft.client.resources.language.I18n;
+import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraft.network.chat.TextComponent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.ARGB;
+import com.mamiyaotaru.voxelmap.util.ARGB;
 
 public class GuiAddWaypoint extends GuiScreenMinimap implements IPopupGuiScreen {
     private final MapSettingsManager mapOptions;
@@ -103,15 +108,15 @@ public class GuiAddWaypoint extends GuiScreenMinimap implements IPopupGuiScreen 
         clearWidgets();
 
         dimensionList = new GuiListDimensions(this);
-        waypointName = new EditBox(getFont(), getWidth() / 2 - 100, getHeight() / 6 + 13, 200, 20, Component.empty());
+        waypointName = new EditBox(getFont(), getWidth() / 2 - 100, getHeight() / 6 + 13, 200, 20, new TextComponent(""));
         waypointName.setValue(nameValue);
-        waypointX = new EditBox(getFont(), getWidth() / 2 - 100, getHeight() / 6 + 41 + 13, 56, 20, Component.empty());
+        waypointX = new EditBox(getFont(), getWidth() / 2 - 100, getHeight() / 6 + 41 + 13, 56, 20, new TextComponent(""));
         waypointX.setMaxLength(128);
         waypointX.setValue(xValue);
-        waypointY = new EditBox(getFont(), getWidth() / 2 - 28, getHeight() / 6 + 41 + 13, 56, 20, Component.empty());
+        waypointY = new EditBox(getFont(), getWidth() / 2 - 28, getHeight() / 6 + 41 + 13, 56, 20, new TextComponent(""));
         waypointY.setMaxLength(128);
         waypointY.setValue(yValue);
-        waypointZ = new EditBox(getFont(), getWidth() / 2 + 44, getHeight() / 6 + 41 + 13, 56, 20, Component.empty());
+        waypointZ = new EditBox(getFont(), getWidth() / 2 + 44, getHeight() / 6 + 41 + 13, 56, 20, new TextComponent(""));
         waypointZ.setMaxLength(128);
         waypointZ.setValue(zValue);
 
@@ -132,20 +137,20 @@ public class GuiAddWaypoint extends GuiScreenMinimap implements IPopupGuiScreen 
 
 
         int buttonListY = getHeight() / 6 + 82 + 6;
-        addRenderableWidget(buttonEnabled = new PopupGuiButton(getWidth() / 2 - 101, buttonListY, 100, 20, Component.empty(), button -> enabled = !enabled, this));
-        addRenderableWidget(new PopupGuiButton(getWidth() / 2 - 101, buttonListY + 24, 100, 20, Component.literal(I18n.get("minimap.waypoints.sortByColor") + ":     "), button -> choosingColor = true, this));
-        addRenderableWidget(new PopupGuiButton(getWidth() / 2 - 101, buttonListY + 48, 100, 20, Component.literal(I18n.get("minimap.waypoints.sortByIcon") + ":     "), button -> choosingIcon = true, this));
-        addRenderableWidget(doneButton = new PopupGuiButton(getWidth() / 2 - 155, getHeight() - 26, 150, 20, Component.translatable("gui.done"), button -> acceptWaypoint(), this));
-        addRenderableWidget(new PopupGuiButton(getWidth() / 2 + 5, getHeight() - 26, 150, 20, Component.translatable("gui.cancel"), button -> cancelWaypoint(), this));
+        addRenderableWidget(buttonEnabled = new PopupGuiButton(getWidth() / 2 - 101, buttonListY, 100, 20, new TextComponent(""), button -> enabled = !enabled, this));
+        addRenderableWidget(new PopupGuiButton(getWidth() / 2 - 101, buttonListY + 24, 100, 20, new TextComponent(I18n.get("minimap.waypoints.sortByColor") + ":     "), button -> choosingColor = true, this));
+        addRenderableWidget(new PopupGuiButton(getWidth() / 2 - 101, buttonListY + 48, 100, 20, new TextComponent(I18n.get("minimap.waypoints.sortByIcon") + ":     "), button -> choosingIcon = true, this));
+        addRenderableWidget(doneButton = new PopupGuiButton(getWidth() / 2 - 155, getHeight() - 26, 150, 20, new TranslatableComponent("gui.done"), button -> acceptWaypoint(), this));
+        addRenderableWidget(new PopupGuiButton(getWidth() / 2 + 5, getHeight() - 26, 150, 20, new TranslatableComponent("gui.cancel"), button -> cancelWaypoint(), this));
         doneButton.active = isWaypointInputValid();
 
         boolean simpleMode = mapOptions.colorPickerMode == 0;
         colorPicker = new GuiColorPickerContainer(getWidth() / 2, getHeight() / 2, 200, 140, simpleMode, picker -> {});
         colorPicker.setColor(pickerColor);
-        colorPickerModeButton = new PopupGuiButton(0, 0, 50, 15, Component.literal(mapOptions.getListValue(EnumOptionsMinimap.COLOR_PICKER_MODE)), this::updateColorPickerMode, this);
-        colorPickerModeButton.setTooltip(Tooltip.create(Component.translatable("options.minimap.colorPickerMode")));
-        popupDoneButton = new PopupGuiButton(getWidth() / 2 - 155, getHeight() - 26, 150, 20, Component.translatable("gui.done"), button -> closePopupAndApplyChanges(), this);
-        popupCancelButton = new PopupGuiButton(getWidth() / 2 + 5, getHeight() - 26, 150, 20, Component.translatable("gui.cancel"), button -> closePopupAndCancelChanges(), this);
+        colorPickerModeButton = new PopupGuiButton(0, 0, 50, 15, new TextComponent(mapOptions.getListValue(EnumOptionsMinimap.COLOR_PICKER_MODE)), this::updateColorPickerMode, this);
+        colorPickerModeButton.setTooltip(Tooltip.create(new TranslatableComponent("options.minimap.colorPickerMode")));
+        popupDoneButton = new PopupGuiButton(getWidth() / 2 - 155, getHeight() - 26, 150, 20, new TranslatableComponent("gui.done"), button -> closePopupAndApplyChanges(), this);
+        popupCancelButton = new PopupGuiButton(getWidth() / 2 + 5, getHeight() - 26, 150, 20, new TranslatableComponent("gui.cancel"), button -> closePopupAndCancelChanges(), this);
     }
 
     @Override
@@ -156,7 +161,7 @@ public class GuiAddWaypoint extends GuiScreenMinimap implements IPopupGuiScreen 
         mapOptions.cycleListValue(EnumOptionsMinimap.COLOR_PICKER_MODE);
         colorPicker.updateMode(mapOptions.colorPickerMode == 0);
 
-        button.setMessage(Component.literal(mapOptions.getListValue(EnumOptionsMinimap.COLOR_PICKER_MODE)));
+        button.setMessage(new TextComponent(mapOptions.getListValue(EnumOptionsMinimap.COLOR_PICKER_MODE)));
     }
 
     protected void cancelWaypoint() {
@@ -262,8 +267,8 @@ public class GuiAddWaypoint extends GuiScreenMinimap implements IPopupGuiScreen 
         }
     }
 
-    private boolean pasteCoordinateTriple(KeyEvent keyEvent) {
-        if (!keyEvent.isPaste() || !waypointX.isFocused()) {
+    private boolean pasteCoordinateTriple(int keyCode, int scanCode, int modifiers) {
+        if (!Screen.isPaste(keyCode) || !waypointX.isFocused()) {
             return false;
         }
 
@@ -281,15 +286,14 @@ public class GuiAddWaypoint extends GuiScreenMinimap implements IPopupGuiScreen 
     }
 
     @Override
-    public boolean keyPressed(KeyEvent keyEvent) {
-        int keyCode = keyEvent.key();
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         boolean pressed = false;
         if (!popupOpen()) {
-            if (pasteCoordinateTriple(keyEvent)) {
+            if (pasteCoordinateTriple(keyCode, scanCode, modifiers)) {
                 return true;
             }
 
-            pressed = super.keyPressed(keyEvent);
+            pressed = super.keyPressed(keyCode, scanCode, modifiers);
             updateFocusedField();
 
             boolean acceptable = isWaypointAcceptable();
@@ -303,38 +307,35 @@ public class GuiAddWaypoint extends GuiScreenMinimap implements IPopupGuiScreen 
             closePopupAndCancelChanges();
         }
 
-        handlePopupEvents(widget -> widget.keyPressed(keyEvent));
+        handlePopupEvents(widget -> widget.keyPressed(keyCode, scanCode, modifiers));
 
         return pressed;
     }
 
     @Override
-    public boolean charTyped(CharacterEvent characterEvent) {
+    public boolean charTyped(char codePoint, int modifiers) {
         boolean pressed = false;
         if (!popupOpen()) {
-            pressed = super.charTyped(characterEvent);
+            pressed = super.charTyped(codePoint, modifiers);
             doneButton.active = isWaypointAcceptable();
         }
 
-        handlePopupEvents(widget -> widget.charTyped(characterEvent));
+        handlePopupEvents(widget -> widget.charTyped(codePoint, modifiers));
 
         return pressed;
     }
 
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean doubleClick) {
-        double mouseX = mouseButtonEvent.x();
-        double mouseY = mouseButtonEvent.y();
-        int button = mouseButtonEvent.button();
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
 
         if (!popupOpen()) {
-            boolean clicked = super.mouseClicked(mouseButtonEvent, doubleClick);
+            boolean clicked = super.mouseClicked(mouseX, mouseY, button);
             updateFocusedField();
             return clicked;
         }
 
-        handlePopupEvents(widget -> widget.mouseClicked(mouseButtonEvent, doubleClick));
+        handlePopupEvents(widget -> widget.mouseClicked(mouseX, mouseY, button));
 
         if (choosingIcon && button == InputConstants.MOUSE_BUTTON_LEFT) {
             Sprite pickedIcon = pickIcon((int) mouseX, (int) mouseY);
@@ -359,34 +360,34 @@ public class GuiAddWaypoint extends GuiScreenMinimap implements IPopupGuiScreen 
     }
 
     @Override
-    public boolean mouseReleased(MouseButtonEvent mouseButtonEvent) {
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
         if (!popupOpen()) {
-            return super.mouseReleased(mouseButtonEvent);
+            return super.mouseReleased(mouseX, mouseY, button);
         }
 
-        handlePopupEvents(widget -> widget.mouseReleased(mouseButtonEvent));
+        handlePopupEvents(widget -> widget.mouseReleased(mouseX, mouseY, button));
 
         return false;
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent mouseButtonEvent, double deltaX, double deltaY) {
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
         if (!popupOpen()) {
-            return super.mouseDragged(mouseButtonEvent, deltaX, deltaY);
+            return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
         }
 
-        handlePopupEvents(widget -> widget.mouseDragged(mouseButtonEvent, deltaX, deltaY));
+        handlePopupEvents(widget -> widget.mouseDragged(mouseX, mouseY, button, deltaX, deltaY));
 
         return false;
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double amount) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
         if (!popupOpen()) {
-            return super.mouseScrolled(mouseX, mouseY, horizontalAmount, amount);
+            return super.mouseScrolled(mouseX, mouseY, amount);
         }
 
-        handlePopupEvents(widget -> widget.mouseScrolled(mouseX, mouseY, horizontalAmount, amount));
+        handlePopupEvents(widget -> widget.mouseScrolled(mouseX, mouseY, amount));
 
         return false;
     }
@@ -416,25 +417,25 @@ public class GuiAddWaypoint extends GuiScreenMinimap implements IPopupGuiScreen 
     }
 
     @Override
-    protected void extractBlurredBackground(GuiGraphicsExtractor graphics) {
+    protected void renderBlurredBackground(float partialTick) {
         if (!popupOpen()) {
-            super.extractBlurredBackground(graphics);
+            super.renderBlurredBackground(partialTick);
         }
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         tooltip = null;
 
-        super.extractRenderState(graphics, popupOpen() ? 0 : mouseX, popupOpen() ? 0 : mouseY, delta);
+        super.render(graphics, popupOpen() ? 0 : mouseX, popupOpen() ? 0 : mouseY, delta);
 
-        graphics.centeredText(getFont(), (parentGui == null || !parentGui.isEditing()) && !editing ? I18n.get("minimap.waypoints.new") : I18n.get("minimap.waypoints.edit"), getWidth() / 2, 20, 0xFFFFFFFF);
-        graphics.text(getFont(), I18n.get("minimap.waypoints.name"), getWidth() / 2 - 100, getHeight() / 6, 0xFFFFFFFF);
-        graphics.text(getFont(), "X", getWidth() / 2 - 100, getHeight() / 6 + 41, 0xFFFFFFFF);
-        graphics.text(getFont(), "Y", getWidth() / 2 - 28, getHeight() / 6 + 41, 0xFFFFFFFF);
-        graphics.text(getFont(), "Z", getWidth() / 2 + 44, getHeight() / 6 + 41, 0xFFFFFFFF);
+        graphics.drawCenteredString(getFont(), (parentGui == null || !parentGui.isEditing()) && !editing ? I18n.get("minimap.waypoints.new") : I18n.get("minimap.waypoints.edit"), getWidth() / 2, 20, 0xFFFFFFFF);
+        graphics.drawString(getFont(), I18n.get("minimap.waypoints.name"), getWidth() / 2 - 100, getHeight() / 6, 0xFFFFFFFF);
+        graphics.drawString(getFont(), "X", getWidth() / 2 - 100, getHeight() / 6 + 41, 0xFFFFFFFF);
+        graphics.drawString(getFont(), "Y", getWidth() / 2 - 28, getHeight() / 6 + 41, 0xFFFFFFFF);
+        graphics.drawString(getFont(), "Z", getWidth() / 2 + 44, getHeight() / 6 + 41, 0xFFFFFFFF);
 
-        buttonEnabled.setMessage(Component.literal(I18n.get("minimap.waypoints.enabled") + " " + (enabled ? I18n.get("options.on") : I18n.get("options.off"))));
+        buttonEnabled.setMessage(new TextComponent(I18n.get("minimap.waypoints.enabled") + " " + (enabled ? I18n.get("options.on") : I18n.get("options.off"))));
 
         int buttonListY = getHeight() / 6 + 88;
         int color = ARGB.colorFromFloat(1.0F, red, green, blue);
@@ -449,24 +450,25 @@ public class GuiAddWaypoint extends GuiScreenMinimap implements IPopupGuiScreen 
         icon.blit(graphics, RenderPipelines.GUI_TEXTURED, getWidth() / 2 - 25, buttonListY + 48 + 2, 16, 16, color);
 
         if (popupOpen()) {
-            graphics.nextStratum();
-            graphics.blurBeforeThisStratum();
+            graphics.flush();
+            super.renderBlurredBackground(delta);
+            RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
 
-            extractTransparentBackground(graphics);
+            renderTransparentBackground(graphics);
 
             if (choosingColor) {
                 // render title
-                graphics.centeredText(getFont(), I18n.get("minimap.waypoints.colorPicker.title"), getWidth() / 2, 20, 0xFFFFFFFF);
+                graphics.drawCenteredString(getFont(), I18n.get("minimap.waypoints.colorPicker.title"), getWidth() / 2, 20, 0xFFFFFFFF);
 
                 // render color picker background
                 int x0 = colorPicker.getX() - (colorPicker.getWidth() / 2) - 30;
                 int y0 = colorPicker.getY() - (colorPicker.getHeight() / 2) - 10;
                 int x1 = colorPicker.getWidth() + 60;
                 int y1 = colorPicker.getHeight() + 30;
-                TooltipRenderUtil.extractTooltipBackground(graphics, x0, y0, x1, y1, null);
+                TooltipRenderUtil.renderTooltipBackground(graphics, x0, y0, x1, y1, 0);
 
                 // render color picker
-                colorPicker.extractRenderState(graphics, mouseX, mouseY, delta);
+                colorPicker.render(graphics, mouseX, mouseY, delta);
                 int pickerColor = colorPicker.getColor();
                 int red = ARGB.red(pickerColor);
                 int green = ARGB.green(pickerColor);
@@ -479,18 +481,18 @@ public class GuiAddWaypoint extends GuiScreenMinimap implements IPopupGuiScreen 
                 int textWidth = getFont().width(text);
                 graphics.fill(textX - 2, textY - 1, textX + textWidth + 2, textY + 9, pickerColor);
                 graphics.fill(textX - 1, textY, textX + textWidth + 1, textY + 8, ARGB.black(0.15F));
-                graphics.text(getFont(), text, textX, textY, 0xFFFFFFFF, false);
+                graphics.drawString(getFont(), text, textX, textY, 0xFFFFFFFF, false);
 
                 // render color picker mode button
                 int buttonX = (getWidth() + colorPicker.getWidth()) / 2 - colorPickerModeButton.getWidth() + 18;
                 int buttonY = (getHeight() + colorPicker.getHeight()) / 2 + 6;
                 colorPickerModeButton.setPosition(buttonX, buttonY);
-                colorPickerModeButton.extractRenderState(graphics, mouseX, mouseY, delta);
+                colorPickerModeButton.render(graphics, mouseX, mouseY, delta);
             }
 
             if (choosingIcon) {
                 // render title
-                graphics.centeredText(getFont(), I18n.get("minimap.waypoints.iconPicker.title"), getWidth() / 2, 20, 0xFFFFFFFF);
+                graphics.drawCenteredString(getFont(), I18n.get("minimap.waypoints.iconPicker.title"), getWidth() / 2, 20, 0xFFFFFFFF);
 
                 // render icon picker
                 int pickerX = (getWidth() - chooser.getWidth()) / 2;
@@ -519,12 +521,12 @@ public class GuiAddWaypoint extends GuiScreenMinimap implements IPopupGuiScreen 
 
                     hoveredIcon.blit(graphics, RenderPipelines.GUI_TEXTURED, iconX, iconY, iconWidth, iconHeight, iconColor);
 
-                    tooltip = Component.translatable("minimap.waypoints.icon." + WaypointManager.toSimpleName(hoveredIcon.getIconName().toString()).replace("selectable/", ""));
+                    tooltip = new TranslatableComponent("minimap.waypoints.icon." + WaypointManager.toSimpleName(hoveredIcon.getIconName().toString()).replace("selectable/", ""));
                 }
             }
 
-            popupDoneButton.extractRenderState(graphics, mouseX, mouseY, delta);
-            popupCancelButton.extractRenderState(graphics, mouseX, mouseY, delta);
+            popupDoneButton.render(graphics, mouseX, mouseY, delta);
+            popupCancelButton.render(graphics, mouseX, mouseY, delta);
         }
 
         if (tooltip != null) {
@@ -551,7 +553,7 @@ public class GuiAddWaypoint extends GuiScreenMinimap implements IPopupGuiScreen 
     }
 
     public void toggleDimensionSelected() {
-        DimensionContainer currentDimension = VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().level());
+        DimensionContainer currentDimension = VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().level);
         if (dimensions.size() > 1 && dimensions.contains(selectedDimension) && selectedDimension != currentDimension) {
             dimensions.remove(selectedDimension);
         } else {

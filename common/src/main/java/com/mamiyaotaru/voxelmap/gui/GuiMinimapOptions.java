@@ -1,6 +1,7 @@
 package com.mamiyaotaru.voxelmap.gui;
 
 import de.voxelmap.voxelconfig.SettingsCategory;
+import net.minecraft.util.Mth;
 import de.voxelmap.voxelconfig.SettingsOption;
 import com.mamiyaotaru.voxelmap.MapSettingsManager;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
@@ -9,17 +10,14 @@ import com.mamiyaotaru.voxelmap.gui.settings.EntityTypeDialog;
 import com.mamiyaotaru.voxelmap.gui.settings.SettingsListWidget;
 import com.mamiyaotaru.voxelmap.gui.settings.VoxelMapSettings;
 import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
+import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
+import com.mamiyaotaru.voxelmap.gui.overridden.Button;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.CharacterEvent;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.input.PreeditEvent;
+import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraft.network.chat.TextComponent;
 import net.minecraft.network.chat.Component;
 
 public class GuiMinimapOptions extends GuiScreenMinimap {
@@ -66,7 +64,7 @@ public class GuiMinimapOptions extends GuiScreenMinimap {
         contentHeight = Math.max(80, height - HEADER_HEIGHT - FOOTER_HEIGHT);
         contentX = (width - contentWidth) / 2;
         contentY = HEADER_HEIGHT;
-        categoryWidth = Math.clamp(contentWidth / 5, 92, 132);
+        categoryWidth = Mth.clamp(contentWidth / 5, 92, 132);
 
         for (int i = 0; i < categories.size(); i++) {
             int index = i;
@@ -80,7 +78,7 @@ public class GuiMinimapOptions extends GuiScreenMinimap {
             categoryButtons.add(addRenderableWidget(button));
         }
 
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), ignored -> onClose())
+        addRenderableWidget(Button.builder(new TranslatableComponent("gui.done"), ignored -> onClose())
                 .bounds(width / 2 - 100, height - 27, 200, 20).build());
 
         rebuildContent();
@@ -121,33 +119,28 @@ public class GuiMinimapOptions extends GuiScreenMinimap {
     }
 
     @Override
-    public boolean keyPressed(KeyEvent event) {
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (entityTypeDialog != null) {
-            if (event.key() == InputConstants.KEY_ESCAPE) {
+            if (keyCode == InputConstants.KEY_ESCAPE) {
                 closeEntityTypeDialog();
                 return true;
             }
-            return entityTypeDialog.keyPressed(event);
+            return entityTypeDialog.keyPressed(keyCode, scanCode, modifiers);
         }
         if (optionList != null && optionList.isEditingKey()) {
-            return optionList.keyPressed(event);
+            return optionList.keyPressed(keyCode, scanCode, modifiers);
         }
-        return super.keyPressed(event);
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
-    public boolean keyReleased(KeyEvent event) {
-        return entityTypeDialog != null ? entityTypeDialog.keyReleased(event) : super.keyReleased(event);
+    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+        return entityTypeDialog != null ? entityTypeDialog.keyReleased(keyCode, scanCode, modifiers) : super.keyReleased(keyCode, scanCode, modifiers);
     }
 
     @Override
-    public boolean charTyped(CharacterEvent event) {
-        return entityTypeDialog != null ? entityTypeDialog.charTyped(event) : super.charTyped(event);
-    }
-
-    @Override
-    public boolean preeditUpdated(PreeditEvent event) {
-        return entityTypeDialog != null ? entityTypeDialog.preeditUpdated(event) : super.preeditUpdated(event);
+    public boolean charTyped(char codePoint, int modifiers) {
+        return entityTypeDialog != null ? entityTypeDialog.charTyped(codePoint, modifiers) : super.charTyped(codePoint, modifiers);
     }
 
     @Override
@@ -159,46 +152,46 @@ public class GuiMinimapOptions extends GuiScreenMinimap {
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (entityTypeDialog != null) {
-            entityTypeDialog.mouseClicked(event, doubleClick);
+            entityTypeDialog.mouseClicked(mouseX, mouseY, button);
             return true;
         }
-        return super.mouseClicked(event, doubleClick);
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
         if (entityTypeDialog != null) {
-            entityTypeDialog.mouseReleased(event);
+            entityTypeDialog.mouseReleased(mouseX, mouseY, button);
             return true;
         }
-        return super.mouseReleased(event);
+        return super.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
         if (entityTypeDialog != null) {
-            entityTypeDialog.mouseDragged(event, deltaX, deltaY);
+            entityTypeDialog.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
             return true;
         }
-        return super.mouseDragged(event, deltaX, deltaY);
+        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double verticalAmount) {
         if (entityTypeDialog != null) {
-            entityTypeDialog.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+            entityTypeDialog.mouseScrolled(mouseX, mouseY, verticalAmount);
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+        return super.mouseScrolled(mouseX, mouseY, verticalAmount);
     }
 
     private void openServerAliases() {
         if (optionList != null)
             optionList.commitPendingText();
         String currentServer = VoxelConstants.getVoxelMapInstance().getWaypointManager().getServerName();
-        minecraft.gui.setScreen(new GuiServerAliases(this, currentServer));
+        minecraft.setScreen(new GuiServerAliases(this, currentServer));
     }
 
     private void openEntityTypeDialog() {
@@ -228,7 +221,7 @@ public class GuiMinimapOptions extends GuiScreenMinimap {
             boolean selected = i == selectedCategory;
             button.active = !selected;
             button.setMessage(selected
-                    ? Component.literal("◆ ").withStyle(ChatFormatting.AQUA).append(categories.get(i).title())
+                    ? new TextComponent("◆ ").withStyle(ChatFormatting.AQUA).append(categories.get(i).title())
                     : categories.get(i).title());
         }
     }
@@ -252,30 +245,22 @@ public class GuiMinimapOptions extends GuiScreenMinimap {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        super.render(graphics, mouseX, mouseY, delta);
         if (entityTypeDialog == null)
-            graphics.centeredText(getFont(), Component.translatable("options.minimap.title"), width / 2, 12, 0xFFFFFFFF);
+            graphics.drawCenteredString(getFont(), new TranslatableComponent("options.minimap.title"), width / 2, 12, 0xFFFFFFFF);
     }
 
     @Override
-    public void extractMenuBackground(GuiGraphicsExtractor graphics) {
-        super.extractMenuBackground(graphics);
+    public void renderMenuBackground(GuiGraphics graphics) {
+        super.renderMenuBackground(graphics);
         graphics.fill(contentX - 4, contentY - 4, contentX + contentWidth + 4, contentY + contentHeight + 4, 0x66000000);
         graphics.fill(contentX + categoryWidth + 1, contentY, contentX + categoryWidth + 2, contentY + contentHeight, 0x88707070);
     }
 
-    private static class CategoryButton extends Button.Plain {
+    private static class CategoryButton extends Button {
         private CategoryButton(int x, int y, int width, int height, Component message, Button.OnPress onPress) {
             super(x, y, width, height, message, onPress, DEFAULT_NARRATION);
-        }
-
-        @Override
-        protected void handleCursor(GuiGraphicsExtractor graphics) {
-            if (isHovered() && !isActive())
-                graphics.requestCursor(CursorTypes.ARROW);
-            else
-                super.handleCursor(graphics);
         }
     }
 

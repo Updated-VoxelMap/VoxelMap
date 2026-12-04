@@ -1,5 +1,7 @@
 package com.mamiyaotaru.voxelmap.gui;
 
+import com.mamiyaotaru.voxelmap.rendering.VoxelMapGuiGraphics;
+
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mojang.authlib.GameProfile;
 import java.util.ArrayList;
@@ -7,33 +9,33 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractSelectionList;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
+import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
+import com.mamiyaotaru.voxelmap.gui.overridden.VoxelMapSelectionList;
+import com.mamiyaotaru.voxelmap.gui.overridden.Button;
+import com.mamiyaotaru.voxelmap.gui.overridden.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.ConfirmScreen;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.client.renderer.RenderPipelines;
+import com.mamiyaotaru.voxelmap.rendering.RenderPipelines;
+import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraft.network.chat.TextComponent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.PlayerModelPart;
-import net.minecraft.world.entity.player.PlayerSkin;
 
-public class GuiListPlayers extends AbstractSelectionList<GuiListPlayers.Row> {
+public class GuiListPlayers extends VoxelMapSelectionList<GuiListPlayers.Row> {
     private final ArrayList<PlayerInfo> players;
     private ArrayList<PlayerInfo> playersFiltered;
     private final GuiSelectPlayer parentGui;
     private final Row everyoneRow;
 
-    static final Component EVERYONE = Component.translatable("minimap.waypointShare.all");
-    static final Component CONFIRM_TITLE = Component.translatable("minimap.waypointShare.shareWithEveryone");
-    static final Component CONFIRM_EXPLANATION = Component.translatable("minimap.waypointShare.shareWithEveryone2");
-    static final Component CONFIRM_AFFIRM = Component.translatable("gui.yes");
-    static final Component CONFIRM_DENY = Component.translatable("gui.cancel");
+    static final Component EVERYONE = new TranslatableComponent("minimap.waypointShare.all");
+    static final Component CONFIRM_TITLE = new TranslatableComponent("minimap.waypointShare.shareWithEveryone");
+    static final Component CONFIRM_EXPLANATION = new TranslatableComponent("minimap.waypointShare.shareWithEveryone2");
+    static final Component CONFIRM_AFFIRM = new TranslatableComponent("gui.yes");
+    static final Component CONFIRM_DENY = new TranslatableComponent("gui.cancel");
 
     public GuiListPlayers(GuiSelectPlayer parentGui) {
         super(VoxelConstants.getMinecraft(), parentGui.getWidth(), parentGui.getHeight() - 65 + 4 - 89, 89, 25);
@@ -44,14 +46,14 @@ public class GuiListPlayers extends AbstractSelectionList<GuiListPlayers.Row> {
         sort();
 
         Button everyoneButton = new Button.Builder(EVERYONE, button -> {}).bounds(parentGui.getWidth() / 2 - 75, 0, 150, 20).build();
-        everyoneButton.setTooltip(Tooltip.create(Component.translatable("minimap.waypointShare.shareWithName", EVERYONE)));
+        everyoneButton.setTooltip(Tooltip.create(new TranslatableComponent("minimap.waypointShare.shareWithName", EVERYONE)));
         everyoneRow = new Row(everyoneButton, -1, null, -1);
 
         updateFilter("");
     }
 
     private Component getPlayerName(PlayerInfo ScoreboardEntryIn) {
-        return Component.literal(ScoreboardEntryIn.getProfile().name());
+        return new TextComponent(ScoreboardEntryIn.getProfile().getName());
     }
 
     private Button createButtonFor(int x, int y, PlayerInfo ScoreboardEntry) {
@@ -60,7 +62,7 @@ public class GuiListPlayers extends AbstractSelectionList<GuiListPlayers.Row> {
         } else {
             Component name = getPlayerName(ScoreboardEntry);
             Button btn = new Button.Builder(name, button -> {}).bounds(x, y, 150, 20).build();
-            btn.setTooltip(Tooltip.create(Component.translatable("minimap.waypointShare.shareWithName", name)));
+            btn.setTooltip(Tooltip.create(new TranslatableComponent("minimap.waypointShare.shareWithName", name)));
             return btn;
         }
     }
@@ -114,7 +116,7 @@ public class GuiListPlayers extends AbstractSelectionList<GuiListPlayers.Row> {
         if (id == -1) {
             parentGui.allClicked = true;
             ConfirmScreen confirmScreen = new ConfirmScreen(parentGui, CONFIRM_TITLE, CONFIRM_EXPLANATION, CONFIRM_AFFIRM, CONFIRM_DENY);
-            minecraft.gui.setScreen(confirmScreen);
+            minecraft.setScreen(confirmScreen);
         } else {
             PlayerInfo ScoreboardEntry = playersFiltered.get(id);
             String name = getPlayerName(ScoreboardEntry).getString();
@@ -127,7 +129,7 @@ public class GuiListPlayers extends AbstractSelectionList<GuiListPlayers.Row> {
     public void updateWidgetNarration(NarrationElementOutput builder) {
     }
 
-    public class Row extends AbstractSelectionList.Entry<Row> {
+    public class Row extends VoxelMapSelectionList.Entry<Row> {
         private final LinkedHashMap<Button, Integer> buttonAndIds = new LinkedHashMap<>();;
 
         public Row(Button primaryButton, int primaryId, Button secondaryButton, int secondaryId) {
@@ -136,11 +138,11 @@ public class GuiListPlayers extends AbstractSelectionList<GuiListPlayers.Row> {
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void renderContent(GuiGraphics graphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
             buttonAndIds.forEach((button, id) -> {
                 if (button != null) {
                     button.setY(getY());
-                    button.extractRenderState(graphics, mouseX, mouseY, tickDelta);
+                    button.render(graphics, mouseX, mouseY, tickDelta);
                     if (id != -1) {
                         drawIconForButton(graphics, button, id);
                     }
@@ -148,25 +150,24 @@ public class GuiListPlayers extends AbstractSelectionList<GuiListPlayers.Row> {
             });
         }
 
-        private void drawIconForButton(GuiGraphicsExtractor graphics, Button button, int id) {
+        private void drawIconForButton(GuiGraphics graphics, Button button, int id) {
             GameProfile gameProfile = playersFiltered.get(id).getProfile();
-            Player player = VoxelConstants.getPlayer().level().getPlayerByUUID(gameProfile.id());
-            Optional<PlayerSkin> optionalSkin = VoxelConstants.getMinecraft().getSkinManager().get(gameProfile).getNow(Optional.empty());
-            if (optionalSkin.isPresent()) {
-                Identifier skinIdentifier = optionalSkin.get().body().texturePath();
-                graphics.blit(RenderPipelines.GUI_TEXTURED, skinIdentifier, button.getX() + 6, button.getY() + 6, 8.0F, 8.0F, 8, 8, 8, 8, 64, 64);
+            Player player = VoxelConstants.getPlayer().level.getPlayerByUUID(gameProfile.getId());
+            ResourceLocation skinIdentifier = playersFiltered.get(id).getSkinLocation();
+            if (skinIdentifier != null) {
+                VoxelMapGuiGraphics.blit(graphics, RenderPipelines.GUI_TEXTURED, skinIdentifier, button.getX() + 6, button.getY() + 6, 8.0F, 8.0F, 8, 8, 8, 8, 64, 64);
                 if (player != null && player.isModelPartShown(PlayerModelPart.HAT)) {
-                    graphics.blit(RenderPipelines.GUI_TEXTURED, skinIdentifier, button.getX() + 6, button.getY() + 6, 40.0F, 8.0F, 8, 8, 8, 8, 64, 64);
+                    VoxelMapGuiGraphics.blit(graphics, RenderPipelines.GUI_TEXTURED, skinIdentifier, button.getX() + 6, button.getY() + 6, 40.0F, 8.0F, 8, 8, 8, 8, 64, 64);
                 }
             }
         }
 
         @Override
-        public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean doubleClick) {
+        public boolean mouseClicked(double mouseX, double mouseY, int mouseButton) {
             for (Map.Entry<Button, Integer> entry : buttonAndIds.entrySet()) {
                 Button button = entry.getKey();
                 Integer id = entry.getValue();
-                if (button != null && button.mouseClicked(mouseButtonEvent, doubleClick)) {
+                if (button != null && button.mouseClicked(mouseX, mouseY, mouseButton)) {
                     buttonClicked(id);
                     return true;
                 }
@@ -176,10 +177,10 @@ public class GuiListPlayers extends AbstractSelectionList<GuiListPlayers.Row> {
         }
 
         @Override
-        public boolean mouseReleased(MouseButtonEvent mouseButtonEvent) {
+        public boolean mouseReleased(double mouseX, double mouseY, int mouseButton) {
             for (Map.Entry<Button, Integer> entry : buttonAndIds.entrySet()) {
                 Button button = entry.getKey();
-                if (button != null && button.mouseReleased(mouseButtonEvent)) {
+                if (button != null && button.mouseReleased(mouseX, mouseY, mouseButton)) {
                     return true;
                 }
             }

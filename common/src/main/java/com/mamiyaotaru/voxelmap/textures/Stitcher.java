@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.textures;
 
+import com.github.bsideup.jabel.Desugar;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
 import java.util.ArrayList;
@@ -209,6 +210,7 @@ public class Stitcher {
         return Mth.smallestEncompassingPowerOfTwo(width) <= this.maxWidth && Mth.smallestEncompassingPowerOfTwo(height) <= this.maxHeight;
     }
 
+    @Desugar
     private record ExpansionCandidate(int width, int height, Slot primarySlot, Slot extraSlot) {
     }
 

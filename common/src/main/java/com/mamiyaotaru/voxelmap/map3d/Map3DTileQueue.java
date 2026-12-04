@@ -1,5 +1,7 @@
 package com.mamiyaotaru.voxelmap.map3d;
 
+import com.google.common.collect.ImmutableList;
+import com.github.bsideup.jabel.Desugar;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -14,6 +16,7 @@ final class Map3DTileQueue {
     private volatile double focusX;
     private volatile double focusZ;
 
+    @Desugar
     record Job(long key, boolean coarse, BooleanSupplier cancelled, Runnable work) {
     }
 
@@ -41,7 +44,7 @@ final class Map3DTileQueue {
 
     synchronized List<Job> dropCancelled() {
         List<Job> dropped = new ArrayList<>();
-        for (Map<Long, Job> jobs : List.of(this.coarse, this.fine)) {
+        for (Map<Long, Job> jobs : ImmutableList.of(this.coarse, this.fine)) {
             Iterator<Job> iterator = jobs.values().iterator();
             while (iterator.hasNext()) {
                 Job job = iterator.next();
@@ -57,7 +60,7 @@ final class Map3DTileQueue {
     synchronized Job take() {
         Job best = null;
         double bestScore = Double.POSITIVE_INFINITY;
-        for (Map<Long, Job> jobs : List.of(this.coarse, this.fine)) {
+        for (Map<Long, Job> jobs : ImmutableList.of(this.coarse, this.fine)) {
             for (Job job : jobs.values()) {
                 double score = this.score(job);
                 if (score < bestScore) {

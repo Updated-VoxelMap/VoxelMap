@@ -1,5 +1,7 @@
 package com.mamiyaotaru.voxelmap.textures;
 
+import com.mamiyaotaru.voxelmap.util.ARGB;
+
 public class ScaledDynamicMutableTexture extends DynamicMutableTexture {
     private final int scale;
 
@@ -39,7 +41,7 @@ public class ScaledDynamicMutableTexture extends DynamicMutableTexture {
 
         for (int t = 0; t < this.scale; ++t) {
             for (int s = 0; s < this.scale; ++s) {
-                this.getPixels().setPixel(x * this.scale + t, y * this.scale + s, color);
+                this.getPixels().setPixelRGBA(x * this.scale + t, y * this.scale + s, ARGB.toABGR(color));
             }
         }
 

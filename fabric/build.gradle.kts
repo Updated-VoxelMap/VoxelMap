@@ -1,26 +1,39 @@
 plugins {
     id("java")
     id("idea")
-    id("fabric-loom") version ("1.7.3")
+    id("fabric-loom")
+    id("com.gradleup.shadow")
 }
 
-val MINECRAFT_VERSION: String by rootProject.extra
-val FABRIC_LOADER_VERSION: String by rootProject.extra
-val FABRIC_API_VERSION: String by rootProject.extra
-val MOD_VERSION: String by rootProject.extra
+val minecraftVersion: String by rootProject.extra
+val fabricVersion: String by rootProject.extra
+val fabricApiVersion: String by rootProject.extra
+val modMenuVersion: String by rootProject.extra
+val voxelConfigVersion: String by rootProject.extra
+
+val fullVersion: String by rootProject.extra
 
 base {
     archivesName.set("voxelmap-fabric")
 }
 
-dependencies {
-    minecraft("com.mojang:minecraft:${MINECRAFT_VERSION}")
-    mappings(loom.layered {
-        officialMojangMappings()
-    })
-    modImplementation("net.fabricmc:fabric-loader:$FABRIC_LOADER_VERSION")
+val shade: Configuration by configurations.creating
 
-    modImplementation("net.fabricmc.fabric-api:fabric-api:${FABRIC_API_VERSION}")
+configurations.named("localRuntime") {
+    extendsFrom(shade)
+}
+
+dependencies {
+    minecraft("com.mojang:minecraft:${minecraftVersion}")
+    mappings(loom.officialMojangMappings())
+
+    modImplementation("net.fabricmc:fabric-loader:${fabricVersion}")
+    modImplementation("net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}")
+    modCompileOnly("maven.modrinth:modmenu:${modMenuVersion}")
+
+    shade("de.voxelmap:voxelconfig-mc1.21.1:${voxelConfigVersion}")
+
+    implementation(project.project(":server-common").sourceSets.getByName("main").output)
     implementation(project.project(":common").sourceSets.getByName("main").output)
 }
 
@@ -32,12 +45,16 @@ tasks.named("test").configure {
     enabled = false
 }
 
+tasks.named("validateAccessWidener") {
+    mustRunAfter(project(":common").tasks.named("genSourcesWithVineflower"))
+}
+
 loom {
     if (project(":common").file("src/main/resources/voxelmap.accesswidener").exists())
         accessWidenerPath.set(project(":common").file("src/main/resources/voxelmap.accesswidener"))
 
     @Suppress("UnstableApiUsage")
-    mixin { defaultRefmapName.set("voxelmap.fabric.refmap.json") }
+    mixin { useLegacyMixinAp = false }
 
     runs {
         named("client") {
@@ -46,33 +63,52 @@ loom {
             ideConfigGenerated(true)
             runDir("run")
         }
+        named("server") {
+            server()
+            configName = "Fabric Server"
+            runDir("run-server")
+        }
     }
 }
 
 tasks {
     processResources {
         from(project.project(":common").sourceSets.main.get().resources)
-        inputs.property("version", project.version)
+        inputs.property("version", fullVersion)
 
         filesMatching("fabric.mod.json") {
-            expand(mapOf("version" to project.version))
+            expand(mapOf("version" to fullVersion))
         }
     }
 
     jar {
-        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-
-        from(zipTree(project.project(":common").tasks.jar.get().archiveFile))
+        archiveClassifier.set("slim")
     }
 
-    remapJar.get().destinationDirectory = rootDir.resolve("build").resolve("libs")
+    shadowJar {
+        archiveClassifier.set("dev-shadow")
+        configurations = listOf(shade)
+        relocate("de.voxelmap.voxelconfig", "com.mamiyaotaru.voxelmap.shadow.voxelconfig")
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
+        from(project.project(":common").sourceSets.main.get().output.classesDirs)
+        from(project.project(":server-common").sourceSets.main.get().output)
+        from(rootDir.resolve("LICENSE.md"))
+        exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "module-info.class")
+    }
+
+    remapJar {
+        inputFile.set(shadowJar.flatMap { it.archiveFile })
+        archiveClassifier.set("")
+        destinationDirectory = rootDir.resolve("build").resolve("libs")
+    }
 }
 
 publishing {
     publications {
         register("mavenJava", MavenPublication::class) {
             artifactId = base.archivesName.get()
-            from(components["java"])
+            artifact(tasks.remapJar)
         }
     }
 

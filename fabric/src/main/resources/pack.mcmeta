@@ -1,6 +1,6 @@
 {
-    "pack": {
-        "pack_format": 10,
-        "description": "§6VoxelMap 1.19.2"
-    }
+  "pack": {
+    "pack_format": 34,
+    "description": "VoxelMap for Fabric"
+  }
 }

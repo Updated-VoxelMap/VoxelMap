@@ -1,24 +1,42 @@
 plugins {
     id("java")
     id("idea")
-    id("fabric-loom") version ("1.7.3")
+    id("fabric-loom")
 }
 
-val MINECRAFT_VERSION: String by rootProject.extra
-val FABRIC_LOADER_VERSION: String by rootProject.extra
-val FABRIC_API_VERSION: String by rootProject.extra
+val minecraftVersion: String by rootProject.extra
+val fabricVersion: String by rootProject.extra
+val fabricApiVersion: String by rootProject.extra
+val voxelConfigVersion: String by rootProject.extra
+val geckolibVersion: String by rootProject.extra
+val alexsMobsVersion: String by rootProject.extra
+
+repositories {
+
+}
 
 dependencies {
-    minecraft(group = "com.mojang", name = "minecraft", version = MINECRAFT_VERSION)
-    mappings(loom.layered() {
-        officialMojangMappings()
-    })
-    compileOnly("net.fabricmc:sponge-mixin:0.15.3+mixin.0.8.7")
+    minecraft("com.mojang:minecraft:${minecraftVersion}")
+    mappings(loom.officialMojangMappings())
 
-    compileOnly("io.github.llamalad7:mixinextras-common:0.4.1")
-    annotationProcessor("io.github.llamalad7:mixinextras-common:0.4.1")
+    modCompileOnly("net.fabricmc:fabric-loader:${fabricVersion}")
+    modImplementation("net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}")
 
-    modImplementation("net.fabricmc.fabric-api:fabric-api:${FABRIC_API_VERSION}")
+    implementation("de.voxelmap:voxelconfig-mc1.21.1:${voxelConfigVersion}")
+
+    // Soft dependency: used only to build radar icons for GeckoLib-rendered mobs.
+    // Never present at runtime unless the user has GeckoLib installed, so every
+    // access goes through GeckolibCompat.
+    compileOnly("software.bernie.geckolib:geckolib-common-1.21.1:${geckolibVersion}")
+    compileOnly("maven.modrinth:alexs-mobs-continued:${alexsMobsVersion}")
+
+    compileOnly("net.fabricmc:sponge-mixin:0.16.4+mixin.0.8.7")
+    testImplementation("com.google.code.gson:gson:2.11.0")
+    testImplementation(platform("org.junit:junit-bom:5.10.3"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+//    compileOnly("io.github.llamalad7:mixinextras-common:0.5.0")
+//    annotationProcessor("io.github.llamalad7:mixinextras-common:0.5.0")
 }
 
 sourceSets {
@@ -26,10 +44,10 @@ sourceSets {
 }
 
 loom {
-    @Suppress("UnstableApiUsage")
-    mixin { defaultRefmapName.set("voxelmap.refmap.json") }
-
     accessWidenerPath = file("src/main/resources/voxelmap.accesswidener")
+
+    @Suppress("UnstableApiUsage")
+    mixin { useLegacyMixinAp = false }
 
     mods {
         val main by creating { // to match the default mod generated for Forge
@@ -40,6 +58,7 @@ loom {
 
 tasks {
     jar {
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
         from(rootDir.resolve("LICENSE.md"))
     }
 }
@@ -47,4 +66,8 @@ tasks {
 // This trick hides common tasks in the IDEA list.
 tasks.configureEach {
     group = null
+}
+
+tasks.test {
+    useJUnitPlatform()
 }

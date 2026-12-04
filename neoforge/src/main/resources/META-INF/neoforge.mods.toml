@@ -1,4 +1,4 @@
-modLoader = "lowcodefml"
+modLoader = "javafml"
 loaderVersion = "*"
 license = "All Rights Reserved"
 issueTrackerURL = "https://github.com/fantahund/Voxelmap/issues"
@@ -6,25 +6,25 @@ issueTrackerURL = "https://github.com/fantahund/Voxelmap/issues"
 [[mods]]
 modId = "voxelmap"
 version = "${version}"
-displayName = "Voxelmap"
+displayName = "VoxelMap"
 logoFile = "icon.png"
-authors = "Lahwran, Zaneris, MamiyaOtaru, fantahund, Brokkonaut, TheAlgorithm476"
+authors = "Lahwran, Zaneris, MamiyaOtaru, fantahund, Brokkonaut, TheAlgorithm476, Algamja11"
 description = "Minimap and world map"
 displayURL = "https://github.com/fantahund/Voxelmap"
 
 [[dependencies.voxelmap]]
 modId = "neoforge"
 type = "required"
-versionRange = "[21.0.160,)"
+versionRange = "[21.1.0,)"
 ordering = "NONE"
-side = "CLIENT"
+side = "BOTH"
 
 [[dependencies.voxelmap]]
 modId = "minecraft"
 type = "required"
 versionRange = "[1.21.1]"
 ordering = "NONE"
-side = "CLIENT"
+side = "BOTH"
 
 [[mixins]]
 config = "mixin.voxelmap.json"

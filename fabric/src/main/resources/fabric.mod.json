@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "voxelmap",
   "version": "${version}",
-  "name": "Voxelmap",
+  "name": "VoxelMap",
   "description": "Minimap and world map",
   "authors": [
     "Lahwran ",
@@ -10,16 +10,25 @@
     "MamiyaOtaru",
     "fantahund",
     "Brokkonaut",
-    "TheAlgorithm476"
+    "TheAlgorithm476",
+    "Algamja11"
   ],
   "contact": {
-    "homepage": "https://minecraft.curseforge.com/projects/voxelmap"
+    "homepage": "https://modrinth.com/plugin/voxelmap-updated",
+    "sources": "https://github.com/fantahund/VoxelMap",
+    "issues": "https://github.com/fantahund/VoxelMap/issues"
   },
   "icon": "assets/voxelmap/icon.png",
-  "environment": "client",
+  "environment": "*",
   "entrypoints": {
     "client": [
-      "com.mamiyaotaru.voxelmap.fabric.VoxelmapFabricMod"
+      "com.mamiyaotaru.voxelmap.fabric.VoxelMapFabricClientMod"
+    ],
+    "server": [
+      "com.mamiyaotaru.voxelmap.fabric.VoxelMapFabricServerMod"
+    ],
+    "modmenu": [
+      "com.mamiyaotaru.voxelmap.fabric.VoxelMapModMenuApi"
     ]
   },
   "accessWidener" : "voxelmap.accesswidener",
@@ -28,7 +37,15 @@
     "mixin.voxelmap.fabric.json"
   ],
   "depends": {
-    "fabricloader": ">=0.15.10",
-    "fabric": "*"
+    "fabricloader": ">=0.16.5",
+    "fabric-api": ">=0.105.0",
+    "minecraft": "1.21.1"
+  },
+  "custom": {
+    "modmenu": {
+      "links": {
+        "modmenu.discord": "https://discord.gg/4nGrfZxb2a"
+      }
+    }
   }
 }

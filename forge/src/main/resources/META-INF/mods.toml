@@ -17,14 +17,14 @@ modId = "forge"
 mandatory = true
 versionRange = "[61,)"
 ordering = "NONE"
-side = "CLIENT"
+side = "BOTH"
 
 [[dependencies.voxelmap]]
 modId = "minecraft"
 mandatory = true
 versionRange = "[1.21.11]"
 ordering = "NONE"
-side = "CLIENT"
+side = "BOTH"
 
 [[mixins]]
 config = "mixin.voxelmap.json"

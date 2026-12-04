@@ -15,16 +15,16 @@ displayURL = "https://github.com/fantahund/Voxelmap"
 [[dependencies.voxelmap]]
 modId = "neoforge"
 type = "required"
-versionRange = "[21.0.160,)"
+versionRange = "[21.11.0-beta,)"
 ordering = "NONE"
-side = "CLIENT"
+side = "BOTH"
 
 [[dependencies.voxelmap]]
 modId = "minecraft"
 type = "required"
 versionRange = "[1.21.11]"
 ordering = "NONE"
-side = "CLIENT"
+side = "BOTH"
 
 [[mixins]]
 config = "mixin.voxelmap.json"

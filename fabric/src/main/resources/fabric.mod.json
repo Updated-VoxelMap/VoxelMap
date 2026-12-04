@@ -14,13 +14,21 @@
     "Algamja11"
   ],
   "contact": {
-    "homepage": "https://minecraft.curseforge.com/projects/voxelmap"
+    "homepage": "https://modrinth.com/plugin/voxelmap-updated",
+    "sources": "https://github.com/fantahund/VoxelMap",
+    "issues": "https://github.com/fantahund/VoxelMap/issues"
   },
   "icon": "assets/voxelmap/icon.png",
-  "environment": "client",
+  "environment": "*",
   "entrypoints": {
     "client": [
-      "com.mamiyaotaru.voxelmap.fabric.VoxelmapFabricMod"
+      "com.mamiyaotaru.voxelmap.fabric.VoxelMapFabricClientMod"
+    ],
+    "server": [
+      "com.mamiyaotaru.voxelmap.fabric.VoxelMapFabricServerMod"
+    ],
+    "modmenu": [
+      "com.mamiyaotaru.voxelmap.fabric.VoxelMapModMenuApi"
     ]
   },
   "accessWidener" : "voxelmap.accesswidener",
@@ -30,7 +38,14 @@
   ],
   "depends": {
     "fabricloader": ">=0.18.0",
-    "fabric": ">=0.140.0",
-    "minecraft": ">=1.21.11"
+    "fabric-api": ">=0.140.0",
+    "minecraft": "1.21.11"
+  },
+  "custom": {
+    "modmenu": {
+      "links": {
+        "modmenu.discord": "https://discord.gg/4nGrfZxb2a"
+      }
+    }
   }
 }

@@ -126,3 +126,5 @@ run/
 !gradle-wrapper.jar
 run-server/
 .claude/worktrees/
+
+logs/

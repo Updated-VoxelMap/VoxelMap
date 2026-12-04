@@ -10,6 +10,12 @@ public abstract class VoxelMapSelectionList<E extends VoxelMapSelectionList.Entr
     public VoxelMapSelectionList(Minecraft minecraft, int width, int height, int y, int itemHeight) {
         super(minecraft, width, height, y, y + height, itemHeight);
         setRenderTopAndBottom(false);
+        setRenderBackground(false);
+    }
+
+    @Override
+    protected void renderBackground(PoseStack pose) {
+        MenuStyle.listBackground(new GuiGraphics(pose), x0, y0, width, y1 - y0);
     }
 
     public int getX() {
@@ -78,6 +84,7 @@ public abstract class VoxelMapSelectionList<E extends VoxelMapSelectionList.Entr
         } finally {
             graphics.disableScissor();
         }
+        MenuStyle.separators(graphics, x0, y0, width, y1);
     }
 
     protected int addEntry(E entry, int height) {

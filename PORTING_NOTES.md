@@ -16,7 +16,7 @@ As on 1.21.1: the topic commits contain master's files, build and metadata files
 | `rendering.ByteBufferBuilder`, `rendering.MeshData` | the 1.21 `ByteBufferBuilder`/`MeshData`. A 1.20.1 `BufferBuilder` whose native buffer is freed on `close()` (1.20.1 never frees it; `BufferBuilder.buffer` is widened) and a wrapper of `BufferBuilder.RenderedBuffer`; `buffer()` hands the buffer to vanilla, which releases it in `VertexBuffer.upload`/`BufferUploader.drawWithShader` |
 | `rendering.GuiSprites` | the GUI sprite atlas (1.20.2). Sprite-style texture paths used by master (`container/beacon/confirm`, `cancel`, `hud/crosshair`, `icon/language`) map to their regions in 1.20.1's `beacon.png`, `icons.png` and `widgets.png`; `voxelmap:` sprites load from `textures/gui/sprites/<path>.png` |
 | `gui.overridden.SpriteIconButton` | `SpriteIconButton` (1.20.2), builder API as in vanilla; the multiworld button uses the 1.20.1 language button image |
-| `GuiScreenMinimap.renderMenuBackground`, `renderBlurredBackground`, `renderTransparentBackground` | the 1.20.5 background hooks; 1.20.1 has no blur, the menu background is the 1.20.1 dirt or in-world gradient |
+| `GuiScreenMinimap.renderMenuBackground`, `renderBlurredBackground`, `renderTransparentBackground` | the 1.20.5 background hooks; blur is VoxelMap's `shaders/post/menu_blur.json` (vanilla `blur` program, fixed radius 6, 1.20.1 has no blur setting) on the main target, then a 0x40 black menu shade; without a world a dark gradient stands in for the panorama |
 | `VoxelMapSelectionList` widget methods | 1.20.1 selection lists are not widgets: `getX/getY/getWidth/getHeight/getRight/getBottom`, `setX/setY/setPosition/setSize`, `renderWidget` and `updateWidgetNarration` are provided on top of `x0/y0/x1/y1` |
 
 ## API mapping (1.21.1 -> 1.20.1)
@@ -49,7 +49,7 @@ As on 1.21.1: the topic commits contain master's files, build and metadata files
 | scoreboard offset: `@Inject` + `@ModifyArg` on `drawManaged` | no `drawManaged`: `@ModifyVariable` on the stored bottom line (local 12, `require = 0`), entry count from `getPlayerScores` without `#` owners |
 | `Screen.renderBackground(g, x, y, d)`, `mouseScrolled(x, y, h, v)` | `renderBackground(g)`, `mouseScrolled(x, y, amount)` |
 | `AbstractWidget.setRectangle`, `setHeight`, `setSize` | `setWidth` + `setPosition`; `AbstractColorPicker.setHeight/setSize`; `AbstractWidget.height` widened for `GuiButtonText` |
-| `Screen.HEADER_SEPARATOR`, `MENU_BACKGROUND`, `menu_list_background.png` | 1.20.1 look: dirt bars (0.25) and the 4 pixel list edge gradients; panels are the translucent shade without texture |
+| `Screen.HEADER_SEPARATOR`, `MENU_BACKGROUND`, `menu_list_background.png` | drawn in code with the 1.21 texture colours: list shade 0x70000000, separators 0x33FFFFFF/0xBF000000 rows above and below the list; no dirt |
 | `EntityType.BOGGED` | removed (1.21 mob) |
 | Iris `net.irisshaders.iris.vertices.ImmediateState` | also `net.coderbot.iris.vertices.ImmediateState` (Iris 1.6 and Oculus on 1.20.1) |
 
@@ -68,7 +68,7 @@ Forge 47: `NetworkRegistry.ChannelBuilder...eventNetworkChannel()` per channel (
 - Helmet icons: player heads use the insecure (unsigned) skin lookup like vanilla's skull renderer; on Forge the armor texture goes through `Item.getArmorTexture` (`ModApiBridge.getArmorTexture`), so modded armor with its own texture hook shows the right texture.
 - NeoForge 1.20.1 (47.1.x) loads Forge mods and provides the `forge` mod id; the Forge jar accepts `forge [47.1,)`, so no separate NeoForge module.
 
-Not available on 1.20.1 and skipped: the 1.21 menu textures and blur (1.20.1 dirt/gradient look instead), bogged icons, configuration-phase settings delivery (play phase only), plus everything 1.21.1 already skipped.
+Not available on 1.20.1 and skipped: the 1.21 menu textures (drawn in code instead) and the blur setting, bogged icons, configuration-phase settings delivery (play phase only), plus everything 1.21.1 already skipped.
 
 ## Build
 

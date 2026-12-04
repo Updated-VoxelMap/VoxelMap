@@ -11,6 +11,12 @@ public abstract class VoxelMapSelectionList<E extends VoxelMapSelectionList.Entr
     public VoxelMapSelectionList(Minecraft minecraft, int width, int height, int y, int itemHeight) {
         super(minecraft, width, height, y, y + height, itemHeight);
         setRenderTopAndBottom(false);
+        setRenderBackground(false);
+    }
+
+    @Override
+    protected void renderBackground(GuiGraphics graphics) {
+        MenuStyle.listBackground(graphics, x0, y0, width, y1 - y0);
     }
 
     public int getX() {
@@ -70,6 +76,7 @@ public abstract class VoxelMapSelectionList<E extends VoxelMapSelectionList.Entr
 
     public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         super.render(graphics, mouseX, mouseY, delta);
+        MenuStyle.separators(graphics, x0, y0, width, y1);
     }
 
     @Override

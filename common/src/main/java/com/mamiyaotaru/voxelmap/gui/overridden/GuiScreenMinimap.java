@@ -2,15 +2,27 @@ package com.mamiyaotaru.voxelmap.gui.overridden;
 
 import com.mamiyaotaru.voxelmap.MapSettingsManager;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.List;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.PostChain;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import org.lwjgl.opengl.GL11;
 
 public class GuiScreenMinimap extends Screen {
+    private static final ResourceLocation BLUR = new ResourceLocation("voxelmap", "shaders/post/menu_blur.json");
+    private static PostChain blur;
+    private static boolean blurFailed;
+    private static int blurWidth;
+    private static int blurHeight;
+
     protected GuiScreenMinimap() { this (Component.literal("")); }
 
     protected GuiScreenMinimap(Component title) {
@@ -25,15 +37,40 @@ public class GuiScreenMinimap extends Screen {
     }
 
     public void renderScreenBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        if (this.minecraft.level == null) {
+            graphics.fillGradient(0, 0, this.width, this.height, 0xFF1C2129, 0xFF0B0D11);
+        }
         renderBlurredBackground(delta);
         renderMenuBackground(graphics);
     }
 
     protected void renderBlurredBackground(float partialTick) {
+        RenderTarget target = this.minecraft.getMainRenderTarget();
+        if (blurFailed) {
+            return;
+        }
+        try {
+            if (blur == null) {
+                blur = new PostChain(this.minecraft.getTextureManager(), this.minecraft.getResourceManager(), target, BLUR);
+            }
+            if (blurWidth != target.width || blurHeight != target.height) {
+                blur.resize(target.width, target.height);
+                blurWidth = target.width;
+                blurHeight = target.height;
+            }
+        } catch (Exception e) {
+            blurFailed = true;
+            target.bindWrite(false);
+            VoxelConstants.getLogger().warn("Menu blur unavailable", e);
+            return;
+        }
+        blur.process(partialTick);
+        target.bindWrite(false);
+        RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
     }
 
     public void renderMenuBackground(GuiGraphics graphics) {
-        super.renderBackground(graphics);
+        graphics.fill(0, 0, this.width, this.height, 0x40000000);
     }
 
     protected void renderTransparentBackground(GuiGraphics graphics) {

@@ -1,0 +1,3 @@
+- Camels and sniffers now have the right size on the minimap.
+- You should now be able to load old waypoints again.
+- 

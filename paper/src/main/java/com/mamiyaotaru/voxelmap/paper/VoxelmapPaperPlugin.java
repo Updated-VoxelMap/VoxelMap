@@ -1,7 +1,9 @@
 package com.mamiyaotaru.voxelmap.paper;
 
+import com.mamiyaotaru.voxelmap.paper.api.VoxelMapApi;
 import com.mamiyaotaru.voxelmap.server.VoxelmapServerConfigManager;
 import com.mamiyaotaru.voxelmap.server.VoxelmapSettingsPayloadEncoder;
+import com.mamiyaotaru.voxelmap.server.overlay.OverlayConfigLoader;
 import java.nio.file.Path;
 import java.util.List;
 import org.bukkit.Bukkit;
@@ -15,6 +17,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerRegisterChannelEvent;
+import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jspecify.annotations.Nullable;
 
@@ -32,6 +35,21 @@ public final class VoxelmapPaperPlugin extends JavaPlugin implements Listener, C
         getServer().getMessenger().registerOutgoingPluginChannel(this, SETTINGS_CHANNEL);
         getServer().getPluginManager().registerEvents(this, this);
 
+        VoxelmapLivePlayers livePlayers = new VoxelmapLivePlayers(this, configManager);
+        getServer().getPluginManager().registerEvents(livePlayers, this);
+        livePlayers.start();
+
+        VoxelmapOverlaySync overlaySync = new VoxelmapOverlaySync(this, livePlayers);
+        try {
+            OverlayConfigLoader.loadInto(overlaySync.store(), getDataFolder().toPath().resolve("overlays.json"), getDataFolder().toPath().resolve("icons"));
+        } catch (Exception e) {
+            getLogger().severe("Failed to load VoxelMap overlays from overlays.json: " + e.getMessage());
+        }
+        getServer().getMessenger().registerOutgoingPluginChannel(this, VoxelmapOverlaySync.OVERLAY_CHANNEL);
+        getServer().getMessenger().registerIncomingPluginChannel(this, VoxelmapOverlaySync.ICON_REQUEST_CHANNEL, overlaySync);
+        getServer().getPluginManager().registerEvents(overlaySync, this);
+        getServer().getServicesManager().register(VoxelMapApi.class, overlaySync, this, ServicePriority.Normal);
+
         PluginCommand command = getCommand("voxelmap");
         if (command == null) {
             getLogger().severe("Command 'voxelmap' is missing from plugin.yml");
@@ -42,7 +60,8 @@ public final class VoxelmapPaperPlugin extends JavaPlugin implements Listener, C
 
     @Override
     public void onDisable() {
-        getServer().getMessenger().unregisterOutgoingPluginChannel(this, SETTINGS_CHANNEL);
+        getServer().getMessenger().unregisterOutgoingPluginChannel(this);
+        getServer().getMessenger().unregisterIncomingPluginChannel(this);
     }
 
     @EventHandler
@@ -125,7 +144,7 @@ public final class VoxelmapPaperPlugin extends JavaPlugin implements Listener, C
         String worldId = player.getWorld().getKey().toString();
         String settingsJson = configManager.createSettingsJson(worldId);
         player.sendPluginMessage(this, SETTINGS_CHANNEL, VoxelmapSettingsPayloadEncoder.encode(settingsJson));
-        getLogger().info("Sent VoxelMap settings to " + player.getName() + " (" + event + ") for world " + worldId);
+        getLogger().fine("Sent VoxelMap settings to " + player.getName() + " (" + event + ") for world " + worldId);
         return true;
     }
 }

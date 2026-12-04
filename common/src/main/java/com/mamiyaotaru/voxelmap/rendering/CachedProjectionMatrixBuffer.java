@@ -1,36 +1,43 @@
 package com.mamiyaotaru.voxelmap.rendering;
 
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import net.minecraft.client.renderer.Projection;
-import net.minecraft.client.renderer.ProjectionMatrixBuffer;
+import org.joml.Matrix4f;
 
 public class CachedProjectionMatrixBuffer {
     public static CachedProjectionMatrixBuffer perspective(String name, float zNear, float zFar, float fov) {
-        Projection projection = new Projection();
-        projection.setupPerspective(zNear, zFar, fov, 0.0F, 0.0F);
-
-        return new CachedProjectionMatrixBuffer(name, projection);
+        return new CachedProjectionMatrixBuffer(false, zNear, zFar, false, fov);
     }
 
     public static CachedProjectionMatrixBuffer orthographic(String name, float zNear, float zFar, boolean invertY) {
-        Projection projection = new Projection();
-        projection.setupOrtho(zNear, zFar, 0.0F, 0.0F, invertY);
-
-        return new CachedProjectionMatrixBuffer(name, projection);
+        return new CachedProjectionMatrixBuffer(true, zNear, zFar, invertY, 0.0F);
     }
 
-    private final Projection projection;
-    private final ProjectionMatrixBuffer buffer;
+    private final boolean orthographic;
+    private final float zNear;
+    private final float zFar;
+    private final boolean invertY;
+    private final float fov;
+    private final Matrix4f matrix = new Matrix4f();
+    private float width = -1.0F;
+    private float height = -1.0F;
 
-    public CachedProjectionMatrixBuffer(String name, Projection projection) {
-        this.projection = projection;
-        buffer = new ProjectionMatrixBuffer(name);
+    private CachedProjectionMatrixBuffer(boolean orthographic, float zNear, float zFar, boolean invertY, float fov) {
+        this.orthographic = orthographic;
+        this.zNear = zNear;
+        this.zFar = zFar;
+        this.invertY = invertY;
+        this.fov = fov;
     }
 
-    public GpuBufferSlice getBuffer(float width, float height) {
-        if (projection.width() != width || projection.height() != height) {
-            projection.setSize(width, height);
+    public Matrix4f getBuffer(float width, float height) {
+        if (width != this.width || height != this.height) {
+            this.width = width;
+            this.height = height;
+            if (orthographic) {
+                matrix.setOrtho(0.0F, width, invertY ? height : 0.0F, invertY ? 0.0F : height, zNear, zFar);
+            } else {
+                matrix.setPerspective(fov * (float) (Math.PI / 180.0), (float) (int) width / (int) height, zNear, zFar);
+            }
         }
-        return buffer.getBuffer(projection);
+        return new Matrix4f(matrix);
     }
 }

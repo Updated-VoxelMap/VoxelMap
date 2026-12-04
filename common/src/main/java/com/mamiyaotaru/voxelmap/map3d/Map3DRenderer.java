@@ -6,17 +6,17 @@ import com.mamiyaotaru.voxelmap.rendering.VoxelMapPipelines;
 import com.mamiyaotaru.voxelmap.rendering.VoxelMapRenderTarget;
 import com.mamiyaotaru.voxelmap.textures.ConfiguredDynamicTexture;
 import com.mojang.blaze3d.ProjectionType;
+import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.textures.AddressMode;
-import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.blaze3d.textures.AddressMode;
+import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.TextureFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import java.nio.ByteBuffer;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -47,8 +47,8 @@ public final class Map3DRenderer implements AutoCloseable {
             ByteBuffer data = Std140Builder.onStack(stack, Lighting.UBO_SIZE).putVec3(light0).putVec3(light1).get();
             RenderSystem.getDevice().createCommandEncoder().writeToBuffer(this.lightingBuffer.slice(), data);
         }
-        NativeImage image = new NativeImage(1, 1, false);
-        image.setPixel(0, 0, 0xFFFFFFFF);
+        NativeImage image = new NativeImage(16, 16, false);
+        image.fillRect(0, 0, 16, 16, 0xFFFFFFFF);
         this.white = new ConfiguredDynamicTexture(() -> "VoxelMap 3D White", image);
         this.minecraft.getTextureManager().register(WHITE, this.white);
         this.lightmap = new ConfiguredDynamicTexture(() -> "VoxelMap 3D Lightmap", new NativeImage(16, 16, false));
@@ -60,7 +60,7 @@ public final class Map3DRenderer implements AutoCloseable {
             if (this.target != null) {
                 this.target.destroyBuffers();
             }
-            this.target = new VoxelMapRenderTarget("VoxelMap 3D Target", GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
+            this.target = new VoxelMapRenderTarget("VoxelMap 3D Target", TextureFormat.RGBA8, TextureFormat.DEPTH32);
             this.target.createBuffers(width, height);
         }
         RenderUtils.setupProjectionMatrix(this.projection.getBuffer(width, height), ProjectionType.ORTHOGRAPHIC);
@@ -76,32 +76,32 @@ public final class Map3DRenderer implements AutoCloseable {
             this.lightmap.upload();
             light = this.lightmap;
         }
-        try (RenderPass pass = RenderUtils.createRenderPass("VoxelMap 3D", this.target, clear, 0.0)) {
-            int maxIndexCount = 0;
-            for (Map3DTileCache.Tile tile : tiles) {
-                maxIndexCount = Math.max(maxIndexCount, tile.indexCount());
-            }
+        int maxIndexCount = 0;
+        for (Map3DTileCache.Tile tile : tiles) {
+            maxIndexCount = Math.max(maxIndexCount, tile.indexCount());
+        }
+        RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
+        GpuBuffer indexBuffer = maxIndexCount > 0 ? indices.getBuffer(maxIndexCount) : null;
+        try (RenderPass pass = RenderUtils.createRenderPass("VoxelMap 3D", this.target, clear, 1.0)) {
             if (maxIndexCount > 0) {
-                RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
-                GpuBuffer indexBuffer = indices.getBuffer(maxIndexCount);
-                pass.setPipeline(RenderSystem.getCompiledPipeline(VoxelMapPipelines.MAP_3D));
+                pass.setPipeline(VoxelMapPipelines.MAP_3D);
                 RenderSystem.bindDefaultUniforms(pass);
                 pass.setUniform("DynamicTransforms", transforms);
                 AbstractTexture texture = textured ? this.minecraft.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS) : this.white;
-                pass.setUniform("Sampler0", texture.getTextureView(), RenderSystem.getSamplerCache().getSampler(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE, FilterMode.LINEAR, FilterMode.NEAREST, textured));
-                pass.setUniform("Sampler1", this.minecraft.gameRenderer.overlayTexture().getTextureView(), RenderUtils.getSampler(true, false));
-                pass.setUniform("Sampler2", light.getTextureView(), RenderUtils.getSampler(true, false));
+                pass.bindTexture("Sampler0", texture.getTextureView(), RenderSystem.getSamplerCache().getSampler(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE, FilterMode.LINEAR, FilterMode.NEAREST, textured));
+                pass.bindTexture("Sampler1", this.minecraft.gameRenderer.overlayTexture().getTextureView(), RenderUtils.getSampler(true, false));
+                pass.bindTexture("Sampler2", light.getTextureView(), RenderUtils.getSampler(true, false));
                 pass.setIndexBuffer(indexBuffer, indices.type());
                 for (Map3DTileCache.Tile tile : tiles) {
                     if (tile.buffer() != null && tile.solidIndexCount() > 0) {
-                        pass.setVertexBuffer(0, tile.buffer().slice());
-                        pass.drawIndexed(tile.solidIndexCount(), 1, 0, 0, 0);
+                        pass.setVertexBuffer(0, tile.buffer());
+                        pass.drawIndexed(0, 0, tile.solidIndexCount(), 1);
                     }
                 }
                 for (Map3DTileCache.Tile tile : tiles) {
                     if (tile.buffer() != null && tile.indexCount() > tile.solidIndexCount()) {
-                        pass.setVertexBuffer(0, tile.buffer().slice());
-                        pass.drawIndexed(tile.indexCount() - tile.solidIndexCount(), 1, tile.solidIndexCount(), 0, 0);
+                        pass.setVertexBuffer(0, tile.buffer());
+                        pass.drawIndexed(0, tile.solidIndexCount(), tile.indexCount() - tile.solidIndexCount(), 1);
                     }
                 }
             }

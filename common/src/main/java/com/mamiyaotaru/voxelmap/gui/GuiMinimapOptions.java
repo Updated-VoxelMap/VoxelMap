@@ -13,13 +13,12 @@ import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.input.PreeditEvent;
 import net.minecraft.network.chat.Component;
 
 public class GuiMinimapOptions extends GuiScreenMinimap {
@@ -146,11 +145,6 @@ public class GuiMinimapOptions extends GuiScreenMinimap {
     }
 
     @Override
-    public boolean preeditUpdated(PreeditEvent event) {
-        return entityTypeDialog != null ? entityTypeDialog.preeditUpdated(event) : super.preeditUpdated(event);
-    }
-
-    @Override
     public void mouseMoved(double mouseX, double mouseY) {
         if (entityTypeDialog != null)
             entityTypeDialog.mouseMoved(mouseX, mouseY);
@@ -198,7 +192,7 @@ public class GuiMinimapOptions extends GuiScreenMinimap {
         if (optionList != null)
             optionList.commitPendingText();
         String currentServer = VoxelConstants.getVoxelMapInstance().getWaypointManager().getServerName();
-        minecraft.gui.setScreen(new GuiServerAliases(this, currentServer));
+        minecraft.setScreen(new GuiServerAliases(this, currentServer));
     }
 
     private void openEntityTypeDialog() {
@@ -252,15 +246,15 @@ public class GuiMinimapOptions extends GuiScreenMinimap {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        super.render(graphics, mouseX, mouseY, delta);
         if (entityTypeDialog == null)
-            graphics.centeredText(getFont(), Component.translatable("options.minimap.title"), width / 2, 12, 0xFFFFFFFF);
+            graphics.drawCenteredString(getFont(), Component.translatable("options.minimap.title"), width / 2, 12, 0xFFFFFFFF);
     }
 
     @Override
-    public void extractMenuBackground(GuiGraphicsExtractor graphics) {
-        super.extractMenuBackground(graphics);
+    public void renderMenuBackground(GuiGraphics graphics) {
+        super.renderMenuBackground(graphics);
         graphics.fill(contentX - 4, contentY - 4, contentX + contentWidth + 4, contentY + contentHeight + 4, 0x66000000);
         graphics.fill(contentX + categoryWidth + 1, contentY, contentX + categoryWidth + 2, contentY + contentHeight, 0x88707070);
     }
@@ -271,7 +265,7 @@ public class GuiMinimapOptions extends GuiScreenMinimap {
         }
 
         @Override
-        protected void handleCursor(GuiGraphicsExtractor graphics) {
+        protected void handleCursor(GuiGraphics graphics) {
             if (isHovered() && !isActive())
                 graphics.requestCursor(CursorTypes.ARROW);
             else

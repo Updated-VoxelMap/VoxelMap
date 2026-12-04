@@ -7,7 +7,7 @@ import net.minecraftforge.fml.ModList;
 public class ForgeModApiBridge implements ModApiBridge {
     @Override
     public boolean isModEnabled(String modID) {
-        return ModList.isLoaded(modID);
+        return ModList.get().isLoaded(modID);
     }
 
     @Override
@@ -22,7 +22,7 @@ public class ForgeModApiBridge implements ModApiBridge {
 
     @Override
     public String getModVersion(String modID) {
-        return ModList.getModContainerById(modID)
+        return ModList.get().getModContainerById(modID)
                 .map(container -> container.getModInfo().getVersion().toString())
                 .orElse("unknown");
     }

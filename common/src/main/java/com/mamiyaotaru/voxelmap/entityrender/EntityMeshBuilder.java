@@ -4,7 +4,6 @@ import com.mamiyaotaru.voxelmap.entityrender.compat.AlexsMobsCompat;
 import com.mamiyaotaru.voxelmap.entityrender.compat.GeckolibCompat;
 import com.mamiyaotaru.voxelmap.rendering.EmptySubmitNodeCollector;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.QuadInstance;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import java.util.ArrayList;
@@ -24,23 +23,23 @@ import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.monster.slime.MagmaCubeModel;
 import net.minecraft.client.model.monster.slime.SlimeModel;
-import net.minecraft.client.model.monster.slime.SulfurCubeModel;
 import net.minecraft.client.model.monster.wither.WitherBossModel;
 import net.minecraft.client.model.monster.zombie.ZombieVillagerModel;
 import net.minecraft.client.model.npc.VillagerModel;
 import net.minecraft.client.model.object.skull.SkullModelBase;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.block.model.BlockModelPart;
+import net.minecraft.client.renderer.block.model.BlockStateModel;
 import net.minecraft.client.renderer.blockentity.SkullBlockRenderer;
 import net.minecraft.client.renderer.entity.EnderDragonRenderer;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.BlockItem;
@@ -51,14 +50,13 @@ public class EntityMeshBuilder {
     private final Minecraft minecraft = Minecraft.getInstance();
     private final RandomSource randomSource = RandomSource.create();
     private final EmptySubmitNodeCollector emptySubmitNodeCollector = new EmptySubmitNodeCollector();
-    private final List<BlockStateModelPart> blockModelOutput = new ArrayList<>();
+    private final List<BlockModelPart> blockModelOutput = new ArrayList<>();
     private final Direction[] allDirections;
     private final Set<Class<?>> fullRenderModels;
     private final ModelPart humanoidModel;
     private final ModelPart slimeOuterModel;
-    private final ModelPart sulfurCubeInnerModel;
 
-    private static final int LIGHT = LightCoordsUtil.FULL_BRIGHT;
+    private static final int LIGHT = LightTexture.FULL_BRIGHT;
     private static final int OVERLAY = OverlayTexture.NO_OVERLAY;
 
     public EntityMeshBuilder() {
@@ -69,7 +67,6 @@ public class EntityMeshBuilder {
         LayerDefinition layerDefinition = LayerDefinition.create(HumanoidModel.createMesh(armorInflate, 0.0F), 64, 32);
         humanoidModel = layerDefinition.bakeRoot();
         slimeOuterModel = EntityModelSet.vanilla().bakeLayer(ModelLayers.SLIME_OUTER);
-        sulfurCubeInnerModel = EntityModelSet.vanilla().bakeLayer(ModelLayers.SULFUR_CUBE_INNER);
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
@@ -80,7 +77,7 @@ public class EntityMeshBuilder {
         }
 
         EntityRenderState renderState = renderer.createRenderState(entity, 0.5F);
-        renderer.submit(renderState, matrix, emptySubmitNodeCollector, minecraft.gameRenderer.gameRenderState().levelRenderState.cameraRenderState);
+        renderer.submit(renderState, matrix, emptySubmitNodeCollector, minecraft.gameRenderer.getLevelRenderState().cameraRenderState);
 
         ModelPart[] modelParts = getPartToRender(renderer);
         if (modelParts != null) {
@@ -102,9 +99,9 @@ public class EntityMeshBuilder {
                     skullModel.renderToBuffer(matrix, buffer, LIGHT, OVERLAY, 0xFFFFFFFF);
                 }
             } else {
-                matrix.rotateDegrees(Axis.ZP, 180.0F);
+                matrix.mulPose(Axis.ZP.rotationDegrees(180.0F));
                 matrix.scale(0.625F, 0.625F, 0.625F);
-                BlockStateModel blockModel = minecraft.getModelManager().getBlockStateModelSet().get(blockItem.getBlock().defaultBlockState());
+                BlockStateModel blockModel = minecraft.getBlockRenderer().getBlockModel(blockItem.getBlock().defaultBlockState());
                 renderBlockToBuffer(matrix, buffer, blockModel, LIGHT, OVERLAY, 0xFFFFFFFF);
             }
         } else if (itemStack.get(DataComponents.EQUIPPABLE) != null) {
@@ -118,16 +115,12 @@ public class EntityMeshBuilder {
 
     private void renderBlockToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, BlockStateModel model, int light, int overlay, int color) {
         PoseStack.Pose pose = poseStack.last();
-        QuadInstance quadData = new QuadInstance();
-        quadData.setLightCoords(light);
-        quadData.setOverlayCoords(overlay);
-        quadData.setColor(color);
         blockModelOutput.clear();
         model.collectParts(randomSource, blockModelOutput);
-        for (BlockStateModelPart part : blockModelOutput) {
+        for (BlockModelPart part : blockModelOutput) {
             for (Direction direction : allDirections) {
                 for (BakedQuad quad : part.getQuads(direction)) {
-                    vertexConsumer.putBakedQuad(pose, quad, quadData);
+                    vertexConsumer.putBulkData(pose, quad, ARGB.redFloat(color), ARGB.greenFloat(color), ARGB.blueFloat(color), ARGB.alphaFloat(color), light, overlay);
                 }
             }
         }
@@ -154,9 +147,6 @@ public class EntityMeshBuilder {
             // slimes
             case SlimeModel slimeModel -> {
                 return new ModelPart[]{slimeModel.root(), slimeOuterModel};
-            }
-            case SulfurCubeModel sulfurCubeModel -> {
-                return new ModelPart[]{sulfurCubeModel.root(), sulfurCubeInnerModel};
             }
 
             // wither

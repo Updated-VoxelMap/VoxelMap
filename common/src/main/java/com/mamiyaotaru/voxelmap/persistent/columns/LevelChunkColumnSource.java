@@ -10,6 +10,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.chunk.LevelChunk;
 
 public final class LevelChunkColumnSource implements ColumnSource {
@@ -29,8 +30,8 @@ public final class LevelChunkColumnSource implements ColumnSource {
         this.palette = palette;
         this.baseX = chunk.getPos().getMinBlockX();
         this.baseZ = chunk.getPos().getMinBlockZ();
-        int chunkX = chunk.getPos().x();
-        int chunkZ = chunk.getPos().z();
+        int chunkX = chunk.getPos().x;
+        int chunkZ = chunk.getPos().z;
         this.chunks[0] = chunk;
         this.chunks[1] = neighbours.get(chunkX - 1, chunkZ);
         this.chunks[2] = neighbours.get(chunkX + 1, chunkZ);
@@ -54,11 +55,16 @@ public final class LevelChunkColumnSource implements ColumnSource {
 
     public static String stateName(BlockState state) {
         String name = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
-        String properties = state.getValues()
-                .filter(value -> !STRIPPED_PROPERTIES.contains(value.property().getName()))
-                .map(Object::toString)
+        String properties = state.getValues().entrySet().stream()
+                .filter(entry -> !STRIPPED_PROPERTIES.contains(entry.getKey().getName()))
+                .map(entry -> entry.getKey().getName() + "=" + valueName(entry.getKey(), entry.getValue()))
                 .collect(Collectors.joining(","));
         return properties.isEmpty() ? name : name + "[" + properties + "]";
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T extends Comparable<T>> String valueName(Property<T> property, Comparable<?> value) {
+        return property.getName((T) value);
     }
 
     @Override

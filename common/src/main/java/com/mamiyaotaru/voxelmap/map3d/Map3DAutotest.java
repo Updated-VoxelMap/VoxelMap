@@ -108,13 +108,13 @@ public final class Map3DAutotest {
             finished = true;
             summary.close();
             csv.close();
-            minecraft.stop();
+            minecraft.schedule(minecraft::stop);
             return;
         }
         PersistentMapSettingsManager options = VoxelConstants.getVoxelMapInstance().getPersistentMapOptions();
         options.showGrid = ZOOM_NAMES[zoomStep].endsWith("grid");
         if (ZOOM_NAMES[zoomStep].endsWith("reopen")) {
-            minecraft.gui.setScreen(new GuiPersistentMap(null));
+            minecraft.setScreen(new GuiPersistentMap(null));
             zoomPhase = -1;
             return;
         }
@@ -166,7 +166,7 @@ public final class Map3DAutotest {
             }
             if (filled && now - zoomFilledSince > 500 || now - zoomPhaseStart > 300000L) {
                 zoomFillMs = filled ? zoomFilledSince - zoomPhaseStart : -1;
-                shot(name + "_filled");
+                frameShot(name + "_filled");
                 zoomPhase = 1;
                 zoomPhaseStart = now;
             }
@@ -183,7 +183,7 @@ public final class Map3DAutotest {
             setField(gui, "mapCenterX", x);
             if (!zoomShotMid && now - zoomPhaseStart > 2000) {
                 zoomShotMid = true;
-                shot(name + "_pan_mid");
+                frameShot(name + "_pan_mid");
             }
             if (now - zoomPhaseStart > 4000) {
                 long heapAfterGc = 0;
@@ -240,11 +240,11 @@ public final class Map3DAutotest {
     }
 
     private static void key(Minecraft minecraft, int code, int mods) {
-        minecraft.gui.screen().keyPressed(new net.minecraft.client.input.KeyEvent(code, 0, mods));
+        minecraft.screen.keyPressed(new net.minecraft.client.input.KeyEvent(code, 0, mods));
     }
 
     private static void panelState(Minecraft minecraft, String tag) {
-        Object panel = field(minecraft.gui.screen(), "exportPanel");
+        Object panel = field(minecraft.screen, "exportPanel");
         Object focused = panel == null ? null : ((net.minecraft.client.gui.components.events.ContainerEventHandler) panel).getFocused();
         log("STATE " + tag + " panel=" + (panel != null) + " focused=" + (focused == null ? "none" : focused.getClass().getSimpleName() + ":" + focused));
     }
@@ -255,7 +255,7 @@ public final class Map3DAutotest {
 
     private static void openMap(Minecraft minecraft, boolean threeD) {
         VoxelConstants.getVoxelMapInstance().getPersistentMapOptions().worldmap3d = threeD;
-        minecraft.gui.setScreen(new GuiPersistentMap(null));
+        minecraft.setScreen(new GuiPersistentMap(null));
     }
 
     private static void scenTick(Minecraft minecraft) {
@@ -269,7 +269,7 @@ public final class Map3DAutotest {
             switch (scenStep) {
                 case 0 -> { listing("start"); openMap(minecraft, false); wait = 6000; }
                 case 1 -> { shot("s4_2d"); wait = 500; }
-                case 2 -> { try { java.lang.reflect.Method m = GuiPersistentMap.class.getDeclaredMethod("openExportPanel"); m.setAccessible(true); m.invoke(minecraft.gui.screen()); } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); } wait = 1500; }
+                case 2 -> { try { java.lang.reflect.Method m = GuiPersistentMap.class.getDeclaredMethod("openExportPanel"); m.setAccessible(true); m.invoke(minecraft.screen); } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); } wait = 1500; }
                 case 3 -> { panelState(minecraft, "opened"); shot("s4_export_open"); wait = 800; }
                 case 4 -> { key(minecraft, com.mojang.blaze3d.platform.InputConstants.KEY_TAB, 0); wait = 600; }
                 case 5 -> { panelState(minecraft, "tab1"); shot("s4_export_tab1"); key(minecraft, com.mojang.blaze3d.platform.InputConstants.KEY_TAB, 0); wait = 600; }
@@ -277,7 +277,7 @@ public final class Map3DAutotest {
                 case 7 -> { panelState(minecraft, "tab3"); shot("s4_export_tab3"); key(minecraft, com.mojang.blaze3d.platform.InputConstants.KEY_TAB, 1); wait = 600; }
                 case 8 -> { panelState(minecraft, "shifttab"); VoxelConstants.getVoxelMapInstance().getPersistentMapOptions().worldmap3d = true; wait = 2500; }
                 case 9 -> { panelState(minecraft, "after3d"); shot("s4_3d_after_export"); VoxelConstants.getVoxelMapInstance().getPersistentMapOptions().worldmap3d = false; wait = 2000; }
-                case 10 -> { panelState(minecraft, "back2d"); minecraft.gui.setScreen(null); wait = 3000; }
+                case 10 -> { panelState(minecraft, "back2d"); minecraft.setScreen(null); wait = 3000; }
                 case 11 -> { shot("s3_overworld_minimap_before"); command(minecraft, "execute in minecraft:the_nether run tp @s " + NX + " " + NY + " " + NZ); wait = 1000; }
                 case 12 -> { shot("s3_nether_minimap_1s"); wait = 2000; }
                 case 13 -> { shot("s3_nether_minimap_3s"); wait = 6000; }
@@ -285,7 +285,7 @@ public final class Map3DAutotest {
                 case 15 -> { shot("s2_nether_minimap_21s"); wait = 20000; }
                 case 16 -> { shot("s2_nether_minimap_41s"); listing("nether_41s"); openMap(minecraft, false); wait = 6000; }
                 case 17 -> { shot("s2_nether_2d"); openMap(minecraft, true); wait = 15000; }
-                case 18 -> { shot("s2_nether_3d_15s"); minecraft.gui.setScreen(null); command(minecraft, "execute in minecraft:overworld run tp @s " + START_X + " 200 " + START_Z); wait = 1000; }
+                case 18 -> { shot("s2_nether_3d_15s"); minecraft.setScreen(null); command(minecraft, "execute in minecraft:overworld run tp @s " + START_X + " 200 " + START_Z); wait = 1000; }
                 case 19 -> { shot("s3_overworld_minimap_1s"); wait = 2000; }
                 case 20 -> { shot("s3_overworld_minimap_3s"); wait = 9000; }
                 case 21 -> { shot("s3_overworld_minimap_12s"); wait = 20000; }
@@ -331,7 +331,7 @@ public final class Map3DAutotest {
             scenTick(minecraft);
             return;
         }
-        if (++ticks < 300 || opened || minecraft.gui.screen() != null) {
+        if (++ticks < 300 || opened || minecraft.screen != null) {
             return;
         }
         opened = true;
@@ -349,7 +349,7 @@ public final class Map3DAutotest {
             csv.println("t_ms,step,phase,dt_ms,regions,unloaded,lod_pending,lod_resident,lod_scanning,heap_mb");
             summary.println("step,zoom,fill_ms,still_p50,still_p95,pan_p50,pan_p95,pan_max,heap_mb,heap_after_gc_mb,regions,lod_tiles");
             lastFrame = System.currentTimeMillis();
-            minecraft.gui.setScreen(new GuiPersistentMap(null));
+            minecraft.setScreen(new GuiPersistentMap(null));
             return;
         }
         if (SCEN) {
@@ -365,7 +365,7 @@ public final class Map3DAutotest {
         if (UI) {
             OUT.mkdirs();
             uiStart = System.currentTimeMillis();
-            minecraft.gui.setScreen(new GuiPersistentMap(null));
+            minecraft.setScreen(new GuiPersistentMap(null));
             return;
         }
         try {
@@ -377,7 +377,7 @@ public final class Map3DAutotest {
         }
         csv.println("t_ms,step,phase,dt_ms,cx,cz,wanted,any,exact,holes,stale,inflight,coarse,queue,quads");
         summary.println("step,motion_ms,time_to_filled_ms,peak_holes_during_motion,holes_at_motion_end,wanted_at_end");
-        minecraft.gui.setScreen(new GuiPersistentMap(null));
+        minecraft.setScreen(new GuiPersistentMap(null));
     }
 
     public static void frame(ObliqueMapView view, int width, int height) {
@@ -404,10 +404,10 @@ public final class Map3DAutotest {
                 peakHoles = Math.max(peakHoles, holes);
                 if (!shotMotionEnd && now - phaseStart > current.millis / 2) {
                     shotMotionEnd = true;
-                    shot(current.name + "_mid");
+                    frameShot(current.name + "_mid");
                 }
             } else {
-                shot(current.name + "_motion_end");
+                frameShot(current.name + "_motion_end");
                 summary.print(current.name + "," + current.millis + ",");
                 settling = true;
                 phaseStart = now;
@@ -425,12 +425,12 @@ public final class Map3DAutotest {
             }
             if (!shotSettle3 && now - phaseStart > 3000) {
                 shotSettle3 = true;
-                shot(current.name + "_settle3s");
+                frameShot(current.name + "_settle3s");
             }
             boolean done = filled && now - stableSince > 600;
             if (done || now - phaseStart > SETTLE_TIMEOUT) {
                 long filledMs = done ? stableSince - phaseStart : -1L;
-                shot(current.name + "_filled");
+                frameShot(current.name + "_filled");
                 summary.println(filledMs + "," + peakHoles + "," + motionEndHoles + "," + motionEndWanted);
                 summary.flush();
                 nextStep(view, now, width, height);
@@ -451,7 +451,7 @@ public final class Map3DAutotest {
             finished = true;
             csv.close();
             summary.close();
-            Minecraft.getInstance().stop();
+            Minecraft.getInstance().schedule(Minecraft.getInstance()::stop);
             return;
         }
         Step next = STEPS[step];
@@ -472,7 +472,14 @@ public final class Map3DAutotest {
 
     private static void shot(String name) {
         Minecraft minecraft = Minecraft.getInstance();
-        Screenshot.grab(OUT, String.format("%02d_%s.png", shots++, name), minecraft.gameRenderer.mainRenderTarget(), 1, component -> {
+        Screenshot.grab(OUT, String.format("%02d_%s.png", shots++, name), minecraft.getMainRenderTarget(), 1, component -> {
         });
+    }
+
+    private static void frameShot(String name) {
+        Minecraft minecraft = Minecraft.getInstance();
+        String file = String.format("%02d_%s.png", shots++, name);
+        minecraft.schedule(() -> Screenshot.grab(OUT, file, minecraft.getMainRenderTarget(), 1, component -> {
+        }));
     }
 }

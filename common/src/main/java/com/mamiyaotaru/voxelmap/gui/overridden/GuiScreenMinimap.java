@@ -4,7 +4,7 @@ import com.mamiyaotaru.voxelmap.MapSettingsManager;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import java.util.List;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
@@ -20,7 +20,7 @@ public class GuiScreenMinimap extends Screen {
     @Override
     public void removed() { MapSettingsManager.instance.saveAll(); }
 
-    public void renderTooltip(GuiGraphicsExtractor graphics, Component text, int x, int y) {
+    public void renderTooltip(GuiGraphics graphics, Component text, int x, int y) {
         if (!(text != null && text.getString() != null && !text.getString().isEmpty())) {
             return;
         }
@@ -43,6 +43,6 @@ public class GuiScreenMinimap extends Screen {
 
     @Override
     public void onClose() {
-        this.minecraft.gui.setScreen(this.lastScreen);
+        this.minecraft.setScreen(this.lastScreen);
     }
 }

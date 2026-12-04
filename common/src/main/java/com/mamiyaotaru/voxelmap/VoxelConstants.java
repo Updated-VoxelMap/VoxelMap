@@ -8,7 +8,7 @@ import com.mamiyaotaru.voxelmap.util.CommandUtils;
 import java.util.Optional;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -104,7 +104,7 @@ public final class VoxelConstants {
 
     }
 
-    public static void renderOverlay(GuiGraphicsExtractor graphics) {
+    public static void renderOverlay(GuiGraphics graphics) {
         try {
             VoxelConstants.getVoxelMapInstance().onTickInGame(graphics);
         } catch (RuntimeException e) {
@@ -152,7 +152,7 @@ public final class VoxelConstants {
 
     public static Screen openConfigScreen(Screen parentGui) {
         Screen screen = new GuiMinimapOptions(parentGui);
-        VoxelConstants.getMinecraft().gui.setScreen(screen);
+        VoxelConstants.getMinecraft().setScreen(screen);
         return screen;
     }
 

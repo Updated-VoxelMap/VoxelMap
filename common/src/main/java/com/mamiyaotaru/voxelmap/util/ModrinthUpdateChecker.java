@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import net.minecraft.SharedConstants;
+import net.minecraft.client.GuiMessageTag;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -293,7 +294,7 @@ public class ModrinthUpdateChecker {
 
             Component link = Component.translatable("voxelmap.update.link").setStyle(linkStyle);
             Component msg = prefix.copy().append(link).append(suffix);
-            VoxelConstants.getMinecraft().execute(() -> VoxelConstants.getMinecraft().gui.hud.getChat().addClientSystemMessage(msg));
+            VoxelConstants.getMinecraft().execute(() -> VoxelConstants.getMinecraft().gui.getChat().addMessage(msg, null, GuiMessageTag.systemSinglePlayer()));
         });
     }
 }

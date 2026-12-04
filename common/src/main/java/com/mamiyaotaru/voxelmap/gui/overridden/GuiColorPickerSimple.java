@@ -5,7 +5,7 @@ import com.mamiyaotaru.voxelmap.rendering.VoxelMapGuiGraphics;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.awt.Color;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
@@ -80,7 +80,7 @@ public class GuiColorPickerSimple extends AbstractColorPicker {
     }
 
     @Override
-    public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         int fullColor = color;
         int hsColor = Color.getHSBColor(h, s, 1.0F).getRGB();
         int wheelRadius = getHueSatWheelRadius();
@@ -112,8 +112,8 @@ public class GuiColorPickerSimple extends AbstractColorPicker {
 
         // render texts
         Font font = VoxelConstants.getMinecraft().font;
-        graphics.text(font, "H/S", wheelX - wheelRadius, wheelY + wheelRadius - 9, 0xFFFFFFFF);
-        graphics.text(font, "V", sliderX - (SLIDER_WIDTH / 2) - font.width("V") - 4, sliderY + wheelRadius - 9, 0xFFFFFFFF);
+        graphics.drawString(font, "H/S", wheelX - wheelRadius, wheelY + wheelRadius - 9, 0xFFFFFFFF);
+        graphics.drawString(font, "V", sliderX - (SLIDER_WIDTH / 2) - font.width("V") - 4, sliderY + wheelRadius - 9, 0xFFFFFFFF);
 
     }
 

@@ -1,9 +1,9 @@
 package com.mamiyaotaru.voxelmap.textures;
 
 import com.mamiyaotaru.voxelmap.rendering.VoxelMapGuiGraphics;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.Identifier;
 
 public class Sprite {
@@ -148,11 +148,11 @@ public class Sprite {
         return "Sprite{name='" + this.iconName + "', x=" + this.originX + ", y=" + this.originY + ", height=" + this.height + ", width=" + this.width + ", u0=" + this.minU + ", u1=" + this.maxU + ", v0=" + this.minV + ", v1=" + this.maxV + "}";
     }
 
-    public void blit(GuiGraphicsExtractor graphics, RenderPipeline renderTypeMap, float x, float y, float w, float h) {
+    public void blit(GuiGraphics graphics, RenderPipeline renderTypeMap, float x, float y, float w, float h) {
         blit(graphics, renderTypeMap, x, y, w, h, 0xffffffff);
     }
 
-    public void blit(GuiGraphicsExtractor graphics, RenderPipeline renderTypeMap, float x, float y, float w, float h, int color) {
+    public void blit(GuiGraphics graphics, RenderPipeline renderTypeMap, float x, float y, float w, float h, int color) {
         VoxelMapGuiGraphics.blitFloat(graphics, renderTypeMap, getIdentifier(), x, y, w, h, minU, maxU, minV, maxV, color);
         // VoxelmapGuiGraphics.blitFloat(guiGraphics, renderTypeMap, getIdentifier(), x, y, w, h, 0, 1, 0, 1, color);
     }

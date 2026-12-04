@@ -8,7 +8,7 @@ import com.mamiyaotaru.voxelmap.persistent.VoxelMapMigration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -244,29 +244,29 @@ public class GuiServerAliases extends GuiScreenMinimap {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         int centerX = this.getWidth() / 2;
-        graphics.centeredText(this.getFont(), Component.translatable("voxelmap.alias.title"), centerX, 16, 0xFFFFFFFF);
+        graphics.drawCenteredString(this.getFont(), Component.translatable("voxelmap.alias.title"), centerX, 16, 0xFFFFFFFF);
 
         String currentLabel = this.contextServerName.isEmpty()
                 ? Component.translatable("voxelmap.alias.noServer").getString()
                 : Component.translatable("voxelmap.alias.current", this.contextServerName.toLowerCase(Locale.ROOT)).getString();
-        graphics.text(this.getFont(), currentLabel, this.fieldX, 30, 0xFF808080);
+        graphics.drawString(this.getFont(), currentLabel, this.fieldX, 30, 0xFF808080);
 
-        graphics.text(this.getFont(), Component.translatable("voxelmap.alias.canonical"), this.fieldX, 42, 0xFFA0A0A0);
-        graphics.text(this.getFont(), Component.translatable("voxelmap.alias.aliases"), this.fieldX, 86, 0xFFA0A0A0);
+        graphics.drawString(this.getFont(), Component.translatable("voxelmap.alias.canonical"), this.fieldX, 42, 0xFFA0A0A0);
+        graphics.drawString(this.getFont(), Component.translatable("voxelmap.alias.aliases"), this.fieldX, 86, 0xFFA0A0A0);
 
         WaypointManager waypointManager = VoxelConstants.getVoxelMapInstance().getWaypointManager();
         String serverIdentity = waypointManager == null ? "" : waypointManager.getServerWorldIdentity();
         if (!serverIdentity.isEmpty()) {
-            graphics.text(this.getFont(), Component.translatable("voxelmap.alias.serverProvided", serverIdentity), this.fieldX, this.getHeight() - LIST_BOTTOM_MARGIN + 2, 0xFFFFAA00);
+            graphics.drawString(this.getFont(), Component.translatable("voxelmap.alias.serverProvided", serverIdentity), this.fieldX, this.getHeight() - LIST_BOTTOM_MARGIN + 2, 0xFFFFAA00);
         }
 
         if (this.rows.size() > this.visibleRows) {
             String more = "↓ " + (this.rows.size() - this.visibleRows) + " …";
-            graphics.text(this.getFont(), more, this.fieldX + FIELD_WIDTH - 30, this.getHeight() - LIST_BOTTOM_MARGIN + 2, 0xFF808080);
+            graphics.drawString(this.getFont(), more, this.fieldX + FIELD_WIDTH - 30, this.getHeight() - LIST_BOTTOM_MARGIN + 2, 0xFF808080);
         }
 
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        super.render(graphics, mouseX, mouseY, delta);
     }
 }

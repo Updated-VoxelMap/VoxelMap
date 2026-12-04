@@ -27,7 +27,8 @@ import java.util.HashMap;
 import java.util.Properties;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.GuiMessageTag;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -181,12 +182,12 @@ public class VoxelMap implements PreparableReloadListener {
         events.initEvents(this);
     }
 
-    public void onTickInGame(GuiGraphicsExtractor graphics) {
+    public void onTickInGame(GuiGraphics graphics) {
         if (!initialized) return;
 
         map.onTickInGame(graphics);
         if (passMessage != null) {
-            VoxelConstants.getMinecraft().gui.hud.getChat().addClientSystemMessage(Component.literal(passMessage));
+            VoxelConstants.getMinecraft().gui.getChat().addMessage(Component.literal(passMessage), null, GuiMessageTag.systemSinglePlayer());
             passMessage = null;
         }
 

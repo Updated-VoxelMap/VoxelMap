@@ -9,7 +9,7 @@ import com.mamiyaotaru.voxelmap.util.VoxelMapMobCategory;
 import java.util.ArrayList;
 import java.util.Iterator;
 import net.minecraft.client.GameNarrator;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSelectionList;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -121,12 +121,12 @@ class GuiListMobs extends AbstractSelectionList<GuiListMobs.MobItem> {
             nameString = name.getString();
             category = VoxelMapMobCategory.forEntityType(type);
 
-            mobIcon = new GuiIconButton(getX() + 2, getY(), 18, 18, (_) -> {});
-            mobToggle = new GuiIconButton(getX() + getWidth() - 20, getY(), 18, 18, (_) -> parentGui.toggleMobVisibility());
+            mobIcon = new GuiIconButton(getX() + 2, getY(), 18, 18, (ignored) -> {});
+            mobToggle = new GuiIconButton(getX() + getWidth() - 20, getY(), 18, 18, (ignored) -> parentGui.toggleMobVisibility());
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void renderContent(GuiGraphics graphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
             boolean isHostile = category == VoxelMapMobCategory.HOSTILE;
             boolean isNeutral = !isHostile;
             boolean isEnabled = parentGui.options.isMobEnabled(type);
@@ -134,7 +134,7 @@ class GuiListMobs extends AbstractSelectionList<GuiListMobs.MobItem> {
             int red = isHostile ? 255 : 0;
             int green = isNeutral ? 255 : 0;
             int color = 0xFF000000 + (red << 16) + (green << 8);
-            graphics.centeredText(parentGui.getFont(), name, parentGui.getWidth() / 2, getY() + 5, color);
+            graphics.drawCenteredString(parentGui.getFont(), name, parentGui.getWidth() / 2, getY() + 5, color);
 
             if (mobIconSprite == null && !mobIconRequestAttempted) {
                 Radar radar = VoxelConstants.getVoxelMapInstance().getFullRadar();
@@ -149,12 +149,12 @@ class GuiListMobs extends AbstractSelectionList<GuiListMobs.MobItem> {
                 int iconHeight = Math.min(18, mobIconSprite.getIconHeight() / 3);
                 mobIcon.setPosition(getX() + 2, getY());
                 mobIcon.setIcon(mobIconSprite, iconWidth, iconHeight, 0xFFFFFFFF);
-                mobIcon.extractRenderState(graphics, mouseX, mouseY, tickDelta);
+                mobIcon.render(graphics, mouseX, mouseY, tickDelta);
             }
 
             mobToggle.setPosition(getX() + getWidth() - 20, getY());
             mobToggle.setIcon(isEnabled ? VoxelConstants.getCheckMarkerTexture() : VoxelConstants.getCrossMarkerTexture(), 0xFFFFFFFF);
-            mobToggle.extractRenderState(graphics, mouseX, mouseY, tickDelta);
+            mobToggle.render(graphics, mouseX, mouseY, tickDelta);
 
             if (mobIconSprite != null && mobIcon.isMouseOver(mouseX, mouseY)) {
                 parentGui.setTooltip(isEnabled ? GuiListMobs.ENABLED : GuiListMobs.DISABLED);

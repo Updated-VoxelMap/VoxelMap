@@ -7,7 +7,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSelectionList;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -114,7 +114,7 @@ public class GuiListPlayers extends AbstractSelectionList<GuiListPlayers.Row> {
         if (id == -1) {
             parentGui.allClicked = true;
             ConfirmScreen confirmScreen = new ConfirmScreen(parentGui, CONFIRM_TITLE, CONFIRM_EXPLANATION, CONFIRM_AFFIRM, CONFIRM_DENY);
-            minecraft.gui.setScreen(confirmScreen);
+            minecraft.setScreen(confirmScreen);
         } else {
             PlayerInfo ScoreboardEntry = playersFiltered.get(id);
             String name = getPlayerName(ScoreboardEntry).getString();
@@ -136,11 +136,11 @@ public class GuiListPlayers extends AbstractSelectionList<GuiListPlayers.Row> {
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void renderContent(GuiGraphics graphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
             buttonAndIds.forEach((button, id) -> {
                 if (button != null) {
                     button.setY(getY());
-                    button.extractRenderState(graphics, mouseX, mouseY, tickDelta);
+                    button.render(graphics, mouseX, mouseY, tickDelta);
                     if (id != -1) {
                         drawIconForButton(graphics, button, id);
                     }
@@ -148,7 +148,7 @@ public class GuiListPlayers extends AbstractSelectionList<GuiListPlayers.Row> {
             });
         }
 
-        private void drawIconForButton(GuiGraphicsExtractor graphics, Button button, int id) {
+        private void drawIconForButton(GuiGraphics graphics, Button button, int id) {
             GameProfile gameProfile = playersFiltered.get(id).getProfile();
             Player player = VoxelConstants.getPlayer().level().getPlayerByUUID(gameProfile.id());
             Optional<PlayerSkin> optionalSkin = VoxelConstants.getMinecraft().getSkinManager().get(gameProfile).getNow(Optional.empty());

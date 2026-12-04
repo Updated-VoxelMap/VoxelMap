@@ -8,6 +8,7 @@ import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
 import com.mamiyaotaru.voxelmap.textures.ConfiguredDynamicTexture;
 import com.mamiyaotaru.voxelmap.util.BlockModel;
 import com.mamiyaotaru.voxelmap.util.BlockRepository;
+import com.mamiyaotaru.voxelmap.util.BlockTintSource;
 import com.mamiyaotaru.voxelmap.util.ColorUtils;
 import com.mamiyaotaru.voxelmap.util.MessageUtils;
 import com.mamiyaotaru.voxelmap.util.MutableBlockPos;
@@ -37,16 +38,14 @@ import java.util.stream.IntStream;
 import javax.imageio.ImageIO;
 import net.minecraft.IdentifierException;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.block.BlockAndTintGetter;
-import net.minecraft.client.renderer.block.BlockStateModelSet;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.block.BlockModelShaper;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.block.model.BlockModelPart;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureContents;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -58,6 +57,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.FoliageColor;
 import net.minecraft.world.level.GrassColor;
 import net.minecraft.world.level.biome.Biome;
@@ -66,7 +66,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.LiquidBlock;
-import net.minecraft.world.level.block.RedstoneWireBlock;
+import net.minecraft.world.level.block.RedStoneWireBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -102,7 +102,7 @@ public class ColorManager implements IReloadListener {
     private final ColorResolver foliageColorResolver = (blockState, biome, blockPos) -> biome.getFoliageColor();
     private final ColorResolver dryFoliageColorResolver = (blockState, biome, blockPos) -> biome.getDryFoliageColor();
     private final ColorResolver waterColorResolver = (blockState, biome, blockPos) -> biome.getWaterColor();
-    private final ColorResolver redstoneColorResolver = (blockState, biome, blockPos) -> RedstoneWireBlock.getColorForPower(blockState.getValue(RedstoneWireBlock.POWER));
+    private final ColorResolver redstoneColorResolver = (blockState, biome, blockPos) -> RedStoneWireBlock.getColorForPower(blockState.getValue(RedStoneWireBlock.POWER));
 
     public ColorManager() {
         ++this.sizeOfBiomeArray;
@@ -320,7 +320,7 @@ public class ColorManager implements IReloadListener {
     }
 
     private int getBlockTint(BlockState state, int layer) {
-        BlockTintSource tintSource = VoxelConstants.getMinecraft().getBlockColors().getTintSource(state, layer);
+        BlockTintSource tintSource = BlockTintSource.get(state, layer);
         if (tintSource == null) {
             return 0xFFFFFFFF;
         }
@@ -329,7 +329,7 @@ public class ColorManager implements IReloadListener {
     }
 
     private int getBlockTint(BlockState state, BlockAndTintGetter world, BlockPos pos, int layer) {
-        BlockTintSource tintSource = VoxelConstants.getMinecraft().getBlockColors().getTintSource(state, layer);
+        BlockTintSource tintSource = BlockTintSource.get(state, layer);
         if (tintSource == null) {
             return 0xFFFFFFFF;
         }
@@ -393,13 +393,13 @@ public class ColorManager implements IReloadListener {
 
         try {
             RenderShape blockRenderType = blockState.getRenderShape();
-            BlockStateModelSet blockModelSet = VoxelConstants.getMinecraft().getModelManager().getBlockStateModelSet();
+            BlockModelShaper blockModelSet = VoxelConstants.getMinecraft().getBlockRenderer().getBlockModelShaper();
             if (blockRenderType == RenderShape.MODEL) {
-                List<BlockStateModelPart> allQuads =  new ArrayList<>();
-                blockModelSet.get(blockState).collectParts(this.random, allQuads);
+                List<BlockModelPart> allQuads =  new ArrayList<>();
+                blockModelSet.getBlockModel(blockState).collectParts(this.random, allQuads);
 
                 List<BakedQuad> quads = new ArrayList<>();
-                for (BlockStateModelPart modelPart : allQuads) {
+                for (BlockModelPart modelPart : allQuads) {
                     quads.addAll(modelPart.getQuads(facing));
                     quads.addAll(modelPart.getQuads(null));
                 }
@@ -409,7 +409,7 @@ public class ColorManager implements IReloadListener {
                     if (modelImage != null) {
                         color = this.getColorForCoordinatesAndImage(new float[]{0.0F, 1.0F, 0.0F, 1.0F}, modelImage);
                     } else {
-                        VoxelConstants.getLogger().warn(String.format("Block texture for block %s is missing!", blockState.typeHolder().getRegisteredName()));
+                        VoxelConstants.getLogger().warn(String.format("Block texture for block %s is missing!", blockState.getBlockHolder().getRegisteredName()));
                     }
                 }
             }
@@ -421,9 +421,9 @@ public class ColorManager implements IReloadListener {
     }
 
     private int getColorForTerrainSprite(BlockState blockState) {
-        BlockStateModelSet blockModelSet = VoxelConstants.getMinecraft().getModelManager().getBlockStateModelSet();
-        TextureAtlasSprite icon = blockModelSet.getParticleMaterial(blockState).sprite();
-        if (icon == blockModelSet.missingModel().particleMaterial().sprite()) {
+        BlockModelShaper blockModelSet = VoxelConstants.getMinecraft().getBlockRenderer().getBlockModelShaper();
+        TextureAtlasSprite icon = blockModelSet.getParticleIcon(blockState);
+        if (icon == blockModelSet.getModelManager().getMissingBlockStateModel().particleIcon()) {
             Block block = blockState.getBlock();
             Block material = blockState.getBlock();
             if (block instanceof LiquidBlock) {
@@ -742,7 +742,7 @@ public class ColorManager implements IReloadListener {
 
     private void loadCTM(Identifier propertiesFile) {
         if (propertiesFile != null) {
-            BlockStateModelSet blockModelSet = VoxelConstants.getMinecraft().getModelManager().getBlockStateModelSet();
+            BlockModelShaper blockModelSet = VoxelConstants.getMinecraft().getBlockRenderer().getBlockModelShaper();
             Properties properties = new Properties();
 
             try {
@@ -816,11 +816,11 @@ public class ColorManager implements IReloadListener {
 
                             for (BlockState blockState : testBlock.getStateDefinition().getPossibleStates()) {
                                 try {
-                                    List<BlockStateModelPart> allQuads = new ArrayList<>();
-                                    blockModelSet.get(blockState).collectParts(this.random, allQuads);
+                                    List<BlockModelPart> allQuads = new ArrayList<>();
+                                    blockModelSet.getBlockModel(blockState).collectParts(this.random, allQuads);
 
                                     List<BakedQuad> quads = new ArrayList<>();
-                                    for (BlockStateModelPart modelPart : allQuads) {
+                                    for (BlockModelPart modelPart : allQuads) {
                                         quads.addAll(modelPart.getQuads(Direction.UP));
                                         quads.addAll(modelPart.getQuads(null));
                                     }

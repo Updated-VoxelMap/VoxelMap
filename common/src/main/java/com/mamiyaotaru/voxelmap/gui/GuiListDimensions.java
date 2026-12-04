@@ -6,7 +6,7 @@ import com.mamiyaotaru.voxelmap.util.DimensionContainer;
 import com.mamiyaotaru.voxelmap.util.DimensionManager;
 import java.util.ArrayList;
 import net.minecraft.client.GameNarrator;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSelectionList;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -79,16 +79,16 @@ class GuiListDimensions extends AbstractSelectionList<GuiListDimensions.Dimensio
         protected DimensionItem(GuiAddWaypoint waypointScreen, DimensionContainer dim) {
             parentGui = waypointScreen;
             this.dim = dim;
-            dimToggle = new GuiIconButton(getX() + getWidth() - 20, getY(), 18, 18, (_) -> parentGui.toggleDimensionSelected());
+            dimToggle = new GuiIconButton(getX() + getWidth() - 20, getY(), 18, 18, (ignored) -> parentGui.toggleDimensionSelected());
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
-            graphics.centeredText(parentGui.getFont(), dim.getDisplayName(), (parentGui.getWidth() + getWidth()) / 2, getY() + 3, 0xFFFFFFFF);
+        public void renderContent(GuiGraphics graphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+            graphics.drawCenteredString(parentGui.getFont(), dim.getDisplayName(), (parentGui.getWidth() + getWidth()) / 2, getY() + 3, 0xFFFFFFFF);
 
             dimToggle.setPosition(getX() + getWidth() - 20, getY());
             dimToggle.setIcon(parentGui.dimensions.contains(dim) ? VoxelConstants.getCheckMarkerTexture() : VoxelConstants.getCrossMarkerTexture(), 0xFFFFFFFF);
-            dimToggle.extractRenderState(graphics, mouseX, mouseY, tickDelta);
+            dimToggle.render(graphics, mouseX, mouseY, tickDelta);
 
             if (dimToggle.isMouseOver(mouseX, mouseY)) {
                 parentGui.setTooltip(parentGui.dimensions.contains(dim) ? APPLIES : NOT_APPLIES);

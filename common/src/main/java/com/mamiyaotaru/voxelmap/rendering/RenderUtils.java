@@ -2,18 +2,19 @@ package com.mamiyaotaru.voxelmap.rendering;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mojang.blaze3d.ProjectionType;
+import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.systems.CommandEncoder;
+import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import com.mojang.renderpearl.api.commands.CommandEncoder;
-import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.textures.AddressMode;
-import com.mojang.renderpearl.api.textures.FilterMode;
-import com.mojang.renderpearl.api.textures.GpuSampler;
-import com.mojang.renderpearl.api.textures.GpuTexture;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.blaze3d.textures.AddressMode;
+import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuSampler;
+import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.blaze3d.textures.TextureFormat;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import java.awt.image.BufferedImage;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
@@ -21,11 +22,15 @@ import java.lang.reflect.Method;
 import java.util.ArrayDeque;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.OptionalInt;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderBuffers;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.util.ARGB;
 import org.joml.Matrix4fStack;
 import org.joml.Vector4fc;
@@ -33,7 +38,9 @@ import org.joml.Vector4fc;
 public class RenderUtils {
     private static final Matrix4fStack MATRIX_STACK = new Matrix4fStack(16);
     private static final SubmitNodeStorage SUBMIT_NODE_STORAGE = new SubmitNodeStorage();
-    private static final VoxelMapRenderTarget FULLSCREEN_TARGET = new VoxelMapRenderTarget("VoxelMap Fullscreen Target", GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
+    private static final MultiBufferSource.BufferSource BUFFER_SOURCE = MultiBufferSource.immediate(new ByteBufferBuilder(786432));
+    private static FeatureRenderDispatcher featureRenderDispatcher;
+    private static final VoxelMapRenderTarget FULLSCREEN_TARGET = new VoxelMapRenderTarget("VoxelMap Fullscreen Target", TextureFormat.RGBA8, TextureFormat.DEPTH32);
     private static final ArrayDeque<ProjectionEntry> PROJECTION_STACK = new ArrayDeque<>();
 
     // Mod Compatibility
@@ -105,11 +112,26 @@ public class RenderUtils {
         return SUBMIT_NODE_STORAGE;
     }
 
+    public static void renderAllFeatures() {
+        if (featureRenderDispatcher == null) {
+            Minecraft minecraft = Minecraft.getInstance();
+            RenderBuffers renderBuffers = minecraft.renderBuffers();
+            featureRenderDispatcher = new FeatureRenderDispatcher(SUBMIT_NODE_STORAGE, minecraft.getBlockRenderer(), BUFFER_SOURCE, minecraft.getAtlasManager(), renderBuffers.outlineBufferSource(), renderBuffers.crumblingBufferSource(), minecraft.font);
+        }
+        featureRenderDispatcher.renderAllFeatures();
+        BUFFER_SOURCE.endBatch();
+        SUBMIT_NODE_STORAGE.endFrame();
+    }
+
+    public static int toArgb(Vector4fc color) {
+        return ARGB.colorFromFloat(color.w(), color.x(), color.y(), color.z());
+    }
+
     public static boolean hasFlippedV() {
         return !hasVulkanMod; // Returns true if the renderer uses flipped textures
     }
 
-    public static void blitToScreen(GuiGraphicsExtractor graphics, GpuTextureView texture, float x, float y, float width, float height, int color) {
+    public static void blitToScreen(GuiGraphics graphics, GpuTextureView texture, float x, float y, float width, float height, int color) {
         float v0 = RenderUtils.hasFlippedV() ? 1.0F : 0.0F;
         float v1 = RenderUtils.hasFlippedV() ? 0.0F : 1.0F;
         VoxelMapGuiGraphics.blitFloat(graphics, RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA, texture, x, y, width, height, 0.0F, 1.0F, v0, v1, color);
@@ -132,12 +154,11 @@ public class RenderUtils {
     }
 
     public static RenderPass createRenderPass(String name, RenderTarget target, Vector4fc colorClear, double depthClear) {
-        return RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> name, target.getColorTextureView(), Optional.of(colorClear), target.getDepthTextureView(), OptionalDouble.of(depthClear));
+        return RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> name, target.getColorTextureView(), OptionalInt.of(toArgb(colorClear)), target.getDepthTextureView(), OptionalDouble.of(depthClear));
     }
 
     public static void flushCmds() {
         RenderSystem.assertOnRenderThread();
-        RenderSystem.getDevice().createCommandEncoder().submit();
         if (hasVulkanMod) {
             try {
                 vk_flushCmds.invoke(vk_getRenderer.invoke(null));
@@ -191,7 +212,7 @@ public class RenderUtils {
 
     public static void readTextureContentsToBufferedImage(GpuTexture gpuTexture, Consumer<BufferedImage> resultConsumer) {
         RenderSystem.assertOnRenderThread();
-        int bytePerPixel = gpuTexture.getFormat().blockSize();
+        int bytePerPixel = gpuTexture.getFormat().pixelSize();
         int width = gpuTexture.getWidth(0);
         int height = gpuTexture.getHeight(0);
         int bufferSize = bytePerPixel * width * height;
@@ -199,7 +220,7 @@ public class RenderUtils {
         CommandEncoder commandEncoder = RenderSystem.getDevice().createCommandEncoder();
         commandEncoder.copyTextureToBuffer(gpuTexture, gpuBuffer, 0, () -> {
             BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_4BYTE_ABGR);
-            try (GpuBufferSlice.MappedView readView = gpuBuffer.map(true, false)) {
+            try (GpuBuffer.MappedView readView = commandEncoder.mapBuffer(gpuBuffer, true, false)) {
                 for (int y = 0; y < height; y++) {
                     for (int x = 0; x < width; x++) {
                         int pixel = readView.data().getInt((x + y * width) * bytePerPixel);

@@ -1,7 +1,7 @@
 package com.mamiyaotaru.voxelmap.gui.overridden;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
@@ -17,7 +17,7 @@ public final class MenuStyle {
     private MenuStyle() {
     }
 
-    public static void headerAndFooter(GuiGraphicsExtractor graphics, int width, int height, int top, int bottom) {
+    public static void headerAndFooter(GuiGraphics graphics, int width, int height, int top, int bottom) {
         boolean inWorld = Minecraft.getInstance().level != null;
         if (!inWorld) {
             bar(graphics, 0, 0, width, top);
@@ -27,25 +27,25 @@ public final class MenuStyle {
         graphics.blit(RenderPipelines.GUI_TEXTURED, inWorld ? Screen.INWORLD_FOOTER_SEPARATOR : Screen.FOOTER_SEPARATOR, 0, bottom, 0.0F, 0.0F, width, 2, 32, 2);
     }
 
-    public static void bar(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
+    public static void bar(GuiGraphics graphics, int x, int y, int width, int height) {
         if (width <= 0 || height <= 0) {
             return;
         }
         graphics.fill(x, y, x + width, y + height, 0xFF000000);
-        Screen.extractMenuBackgroundTexture(graphics, Screen.MENU_BACKGROUND, x, y, x, y, width, height);
+        Screen.renderMenuBackgroundTexture(graphics, Screen.MENU_BACKGROUND, x, y, x, y, width, height);
     }
 
-    public static void panel(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
+    public static void panel(GuiGraphics graphics, int x, int y, int width, int height) {
         if (width <= 0 || height <= 0) {
             return;
         }
         graphics.fill(x, y, x + width, y + height, PANEL_SHADE);
         graphics.blit(RenderPipelines.GUI_TEXTURED, MENU_LIST_BACKGROUND, x, y, x, y, width, height, 32, 32);
-        graphics.outline(x - 1, y - 1, width + 2, height + 2, PANEL_BORDER);
-        graphics.outline(x, y, width, height, PANEL_HIGHLIGHT);
+        graphics.renderOutline(x - 1, y - 1, width + 2, height + 2, PANEL_BORDER);
+        graphics.renderOutline(x, y, width, height, PANEL_HIGHLIGHT);
     }
 
-    public static void label(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
+    public static void label(GuiGraphics graphics, int x, int y, int width, int height) {
         if (width <= 2 || height <= 2) {
             return;
         }
@@ -54,7 +54,7 @@ public final class MenuStyle {
         graphics.fill(x + 1, y + height - 1, x + width - 1, y + height, LABEL_SHADE);
     }
 
-    public static void hoverRow(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
+    public static void hoverRow(GuiGraphics graphics, int x, int y, int width, int height) {
         graphics.fill(x, y, x + width, y + height, ROW_HOVER);
     }
 }

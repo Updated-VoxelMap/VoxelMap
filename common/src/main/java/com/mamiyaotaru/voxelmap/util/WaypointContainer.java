@@ -16,13 +16,13 @@ import java.util.OptionalDouble;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.blockentity.BeaconRenderer;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
-import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4fStack;
@@ -34,7 +34,7 @@ public class WaypointContainer {
 
     private final ArrayList<RenderableWaypoint> renderables = new ArrayList<>();
     private static final float INVALID_OFFSET = -1.0F;
-    private static final int LIGHT = LightCoordsUtil.FULL_BRIGHT;
+    private static final int LIGHT = LightTexture.FULL_BRIGHT;
     private static final int OVERLAY = OverlayTexture.NO_OVERLAY;
 
 
@@ -69,7 +69,7 @@ public class WaypointContainer {
         if (waypointManager == null) return;
         if (renderables.isEmpty()) return;
 
-        RenderTarget mainTarget = minecraft.gameRenderer.mainRenderTarget();
+        RenderTarget mainTarget = minecraft.getMainRenderTarget();
         try (SubmitPass pass = new SubmitPass("VoxelMap Waypoint Pass", mainTarget.getColorTextureView(), Optional.empty(), mainTarget.getDepthTextureView(), OptionalDouble.empty())) {
             if (options.showWaypointBeacons) {
                 renderWaypointBeams(pass, matrixStack, camera, partialTick);
@@ -99,7 +99,7 @@ public class WaypointContainer {
     }
 
     public void renderWaypointSigns(SubmitPass pass, Matrix4fStack matrixStack, Camera camera, float partialTick) {
-        if (minecraft.gui.hud.isHidden()) return;
+        if (minecraft.options.hideGui) return;
 
         Vec3 cameraPos = camera.position();
         sortWaypoints();
@@ -235,7 +235,7 @@ public class WaypointContainer {
         }
         boolean hideLabels = mainLabel.isEmpty();
 
-        double maxDistance = camera.depthFar - 8.0;
+        double maxDistance = VoxelConstants.getMinecraft().gameRenderer.getDepthFar() - 8.0;
         double adjustedDistance = distance;
         if (distance > maxDistance) {
             baseX = baseX / distance * maxDistance;

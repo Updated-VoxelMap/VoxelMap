@@ -1,36 +1,32 @@
 package com.mamiyaotaru.voxelmap.rendering;
 
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import net.minecraft.client.renderer.Projection;
-import net.minecraft.client.renderer.ProjectionMatrixBuffer;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import net.minecraft.client.renderer.CachedOrthoProjectionMatrixBuffer;
+import net.minecraft.client.renderer.CachedPerspectiveProjectionMatrixBuffer;
 
 public class CachedProjectionMatrixBuffer {
     public static CachedProjectionMatrixBuffer perspective(String name, float zNear, float zFar, float fov) {
-        Projection projection = new Projection();
-        projection.setupPerspective(zNear, zFar, fov, 0.0F, 0.0F);
-
-        return new CachedProjectionMatrixBuffer(name, projection);
+        return new CachedProjectionMatrixBuffer(null, new CachedPerspectiveProjectionMatrixBuffer(name, zNear, zFar), fov);
     }
 
     public static CachedProjectionMatrixBuffer orthographic(String name, float zNear, float zFar, boolean invertY) {
-        Projection projection = new Projection();
-        projection.setupOrtho(zNear, zFar, 0.0F, 0.0F, invertY);
-
-        return new CachedProjectionMatrixBuffer(name, projection);
+        return new CachedProjectionMatrixBuffer(new CachedOrthoProjectionMatrixBuffer(name, zNear, zFar, invertY), null, 0.0F);
     }
 
-    private final Projection projection;
-    private final ProjectionMatrixBuffer buffer;
+    private final CachedOrthoProjectionMatrixBuffer orthographic;
+    private final CachedPerspectiveProjectionMatrixBuffer perspective;
+    private final float fov;
 
-    public CachedProjectionMatrixBuffer(String name, Projection projection) {
-        this.projection = projection;
-        buffer = new ProjectionMatrixBuffer(name);
+    private CachedProjectionMatrixBuffer(CachedOrthoProjectionMatrixBuffer orthographic, CachedPerspectiveProjectionMatrixBuffer perspective, float fov) {
+        this.orthographic = orthographic;
+        this.perspective = perspective;
+        this.fov = fov;
     }
 
     public GpuBufferSlice getBuffer(float width, float height) {
-        if (projection.width() != width || projection.height() != height) {
-            projection.setSize(width, height);
+        if (orthographic != null) {
+            return orthographic.getBuffer(width, height);
         }
-        return buffer.getBuffer(projection);
+        return perspective.getBuffer((int) width, (int) height, fov);
     }
 }

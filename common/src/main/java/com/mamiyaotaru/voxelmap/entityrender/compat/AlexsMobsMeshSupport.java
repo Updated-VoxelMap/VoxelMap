@@ -7,10 +7,10 @@ import com.github.alexthe666.alexsmobs.entity.IHurtableMultipart;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.function.BiConsumer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.Entity;
 import org.jspecify.annotations.Nullable;
 
@@ -20,7 +20,7 @@ final class AlexsMobsMeshSupport {
     private static final float MIN_ICON_SIZE = 6.0F / 16.0F;
     private static final float MAX_ICON_SIZE = 12.0F / 16.0F;
 
-    private static final int LIGHT = LightCoordsUtil.FULL_BRIGHT;
+    private static final int LIGHT = LightTexture.FULL_BRIGHT;
     private static final int OVERLAY = OverlayTexture.NO_OVERLAY;
 
     private AlexsMobsMeshSupport() {
@@ -120,11 +120,6 @@ final class AlexsMobsMeshSupport {
 
         @Override
         public VertexConsumer setUv2(int u, int v) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv3(float u, float v) {
             return this;
         }
 

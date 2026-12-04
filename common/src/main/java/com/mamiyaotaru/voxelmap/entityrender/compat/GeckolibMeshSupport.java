@@ -1,10 +1,10 @@
 package com.mamiyaotaru.voxelmap.entityrender.compat;
 
-import com.geckolib.cache.model.BakedGeoModel;
-import com.geckolib.cache.model.GeoBone;
-import com.geckolib.renderer.base.GeoRenderState;
-import com.geckolib.renderer.base.GeoRenderer;
-import com.geckolib.renderer.base.RenderPassInfo;
+import software.bernie.geckolib.cache.model.BakedGeoModel;
+import software.bernie.geckolib.cache.model.GeoBone;
+import software.bernie.geckolib.renderer.base.GeoRenderState;
+import software.bernie.geckolib.renderer.base.GeoRenderer;
+import software.bernie.geckolib.renderer.base.RenderPassInfo;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -13,7 +13,7 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.world.entity.Entity;
 import org.jspecify.annotations.Nullable;
 
@@ -29,7 +29,7 @@ final class GeckolibMeshSupport {
      */
     private static final String[] HEAD_BONE_NAMES = {"head", "Head", "head_parts", "neck", "neck1"};
 
-    private static final int LIGHT = LightCoordsUtil.FULL_BRIGHT;
+    private static final int LIGHT = LightTexture.FULL_BRIGHT;
     private static final int OVERLAY = OverlayTexture.NO_OVERLAY;
     private static final int COLOR = 0xFFFFFFFF;
 
@@ -57,10 +57,10 @@ final class GeckolibMeshSupport {
         }
 
         RenderPassInfo renderPass = RenderPassInfo.create((GeoRenderer) renderer, renderState, matrix,
-                Minecraft.getInstance().gameRenderer.gameRenderState().levelRenderState.cameraRenderState, true);
+                Minecraft.getInstance().gameRenderer.getLevelRenderState().cameraRenderState, true);
 
         BakedGeoModel model = renderPass.model();
-        if (model == null || model.isMissingno()) {
+        if (model == null) {
             return false;
         }
 
@@ -69,7 +69,7 @@ final class GeckolibMeshSupport {
         // GeckoLib geometry is drawn upside down without this. Normally GeoRenderer#adjustRenderPose
         // gets there first and ends with the same flip, but that also applies the entity's yaw, pitch
         // and death angle, which an icon must not have - so apply just the flip by hand.
-        matrix.rotateDegrees(Axis.ZP, 180.0F);
+        matrix.mulPose(Axis.ZP.rotationDegrees(180.0F));
 
         // No animations are applied, so the model renders in its bind pose. That matches what the
         // vanilla path does, which zeroes out the head part's rotations before drawing it.

@@ -16,19 +16,19 @@ public class NeoForgePacketHandler {
     public static void initCommon(final RegisterPayloadHandlersEvent event) {
         final PayloadRegistrar registrar = event.registrar("1").optional();
         registrar.commonToClient(VoxelMapSettingsPayload.PACKET_ID, VoxelMapSettingsPayload.PACKET_CODEC);
-        registrar.commonBidirectional(VoxelMapWorldIdPayload.PACKET_ID, VoxelMapWorldIdPayload.PACKET_CODEC, (_, _) -> {
+        registrar.commonBidirectional(VoxelMapWorldIdPayload.PACKET_ID, VoxelMapWorldIdPayload.PACKET_CODEC, (ignored, ignored2) -> {
             // The legacy worldinfo request channel is optional.
             // NeoForge only allows one payload type per id,
             // so the empty S2C payload is treated as a serverbound request here.
         });
         registrar.playToClient(VoxelMapOverlayPayload.PACKET_ID, VoxelMapOverlayPayload.PACKET_CODEC);
-        registrar.playToServer(VoxelMapIconRequestPayload.PACKET_ID, VoxelMapIconRequestPayload.PACKET_CODEC, (_, _) -> {
+        registrar.playToServer(VoxelMapIconRequestPayload.PACKET_ID, VoxelMapIconRequestPayload.PACKET_CODEC, (ignored, ignored2) -> {
         });
     }
 
     public static void initClient(final RegisterClientPayloadHandlersEvent event) {
-        event.register(VoxelMapSettingsPayload.PACKET_ID, (payload, _) -> VoxelMapSettingsPayload.parse(payload));
-        event.register(VoxelMapWorldIdPayload.PACKET_ID, (payload, _) -> VoxelMapWorldIdPayload.parse(payload));
-        event.register(VoxelMapOverlayPayload.PACKET_ID, (payload, _) -> OverlayManager.receive(payload.data()));
+        event.register(VoxelMapSettingsPayload.PACKET_ID, (payload, ignored) -> VoxelMapSettingsPayload.parse(payload));
+        event.register(VoxelMapWorldIdPayload.PACKET_ID, (payload, ignored) -> VoxelMapWorldIdPayload.parse(payload));
+        event.register(VoxelMapOverlayPayload.PACKET_ID, (payload, ignored) -> OverlayManager.receive(payload.data()));
     }
 }

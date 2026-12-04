@@ -5,6 +5,7 @@ import com.mamiyaotaru.voxelmap.persistent.columns.ColumnChunk;
 import com.mamiyaotaru.voxelmap.persistent.columns.ColumnRegion;
 import com.mamiyaotaru.voxelmap.textures.ConfiguredDynamicTexture;
 import com.mamiyaotaru.voxelmap.util.BlockRepository;
+import com.mamiyaotaru.voxelmap.util.BlockTintSource;
 import com.mamiyaotaru.voxelmap.util.MutableBlockPos;
 import com.mojang.blaze3d.platform.NativeImage;
 import java.util.HashMap;
@@ -13,7 +14,6 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.level.block.state.BlockState;
@@ -131,7 +131,7 @@ final class CaveSlice {
         int color;
         try {
             color = ARGB.fromABGR(VoxelConstants.getVoxelMapInstance().getColorManager().getBlockColorWithDefaultTint(this.colorPos, BlockRepository.getStateId(state)));
-            BlockTintSource tint = Minecraft.getInstance().getBlockColors().getTintSource(state, 0);
+            BlockTintSource tint = BlockTintSource.get(state, 0);
             if (tint != null) {
                 color = ARGB.multiply(color, tint.color(state) | 0xFF000000);
             }

@@ -4,7 +4,7 @@ import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import java.util.ArrayList;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 
 public class Popup {
     private final Font fontRendererObj;
@@ -82,7 +82,7 @@ public class Popup {
         return this.shouldClose;
     }
 
-    public void drawPopup(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    public void drawPopup(GuiGraphics graphics, int mouseX, int mouseY) {
         graphics.pose().pushMatrix();
         MenuStyle.panel(graphics, this.x, this.y, this.w, this.h);
 
@@ -95,7 +95,7 @@ public class Popup {
                 graphics.requestCursor(CursorTypes.POINTING_HAND);
             }
             int color = !this.entries[t].enabled ? 0xFFA0A0A0 : (hover ? 0xFFFFFFA0 : 0xFFE0E0E0);
-            graphics.text(this.fontRendererObj, this.entries[t].name, (this.x + this.padding), (this.y + this.padding + t * 20), color);
+            graphics.drawString(this.fontRendererObj, this.entries[t].name, (this.x + this.padding), (this.y + this.padding + t * 20), color);
         }
         graphics.pose().popMatrix();
     }

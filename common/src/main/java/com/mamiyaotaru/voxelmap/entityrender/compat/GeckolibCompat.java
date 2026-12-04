@@ -15,7 +15,7 @@ import org.jspecify.annotations.Nullable;
  * which is only ever loaded once {@link #isAvailable()} has confirmed GeckoLib is on the classpath.
  */
 public final class GeckolibCompat {
-    private static final String GEO_RENDERER_CLASS = "com.geckolib.renderer.base.GeoRenderer";
+    private static final String GEO_RENDERER_CLASS = "software.bernie.geckolib.renderer.base.GeoRenderer";
 
     private static final boolean AVAILABLE = isClassPresent(GEO_RENDERER_CLASS);
 

@@ -27,7 +27,7 @@ public class ForgePacketHandler {
                 .payloadChannel()
                     .any()
                         .bidirectional()
-                            .addMain(VoxelMapSettingsPayload.PACKET_ID, VoxelMapSettingsPayload.PACKET_CODEC, (payload, _) -> VoxelMapSettingsPayload.parse(payload))
+                            .addMain(VoxelMapSettingsPayload.PACKET_ID, VoxelMapSettingsPayload.PACKET_CODEC, (payload, ignored) -> VoxelMapSettingsPayload.parse(payload))
                 .build();
 
         worldIdChannel = ChannelBuilder
@@ -38,7 +38,7 @@ public class ForgePacketHandler {
                 .payloadChannel()
                     .any()
                         .bidirectional()
-                            .addMain(VoxelMapWorldIdPayload.PACKET_ID, VoxelMapWorldIdPayload.PACKET_CODEC, (payload, _) -> VoxelMapWorldIdPayload.parse(payload))
+                            .addMain(VoxelMapWorldIdPayload.PACKET_ID, VoxelMapWorldIdPayload.PACKET_CODEC, (payload, ignored) -> VoxelMapWorldIdPayload.parse(payload))
                 .build();
 
         overlayChannel = ChannelBuilder
@@ -49,7 +49,7 @@ public class ForgePacketHandler {
                 .payloadChannel()
                     .any()
                         .clientbound()
-                            .addMain(VoxelMapOverlayPayload.PACKET_ID, VoxelMapOverlayPayload.PACKET_CODEC, (payload, _) -> OverlayManager.receive(payload.data()))
+                            .addMain(VoxelMapOverlayPayload.PACKET_ID, VoxelMapOverlayPayload.PACKET_CODEC, (payload, ignored) -> OverlayManager.receive(payload.data()))
                 .build();
 
         iconRequestChannel = ChannelBuilder
@@ -60,7 +60,7 @@ public class ForgePacketHandler {
                 .payloadChannel()
                     .any()
                         .serverbound()
-                            .addMain(VoxelMapIconRequestPayload.PACKET_ID, VoxelMapIconRequestPayload.PACKET_CODEC, (_, _) -> {
+                            .addMain(VoxelMapIconRequestPayload.PACKET_ID, VoxelMapIconRequestPayload.PACKET_CODEC, (ignored, ignored2) -> {
                             })
                 .build();
     }

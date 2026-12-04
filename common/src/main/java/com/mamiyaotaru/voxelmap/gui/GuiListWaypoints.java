@@ -14,7 +14,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Iterator;
 import net.minecraft.client.GameNarrator;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSelectionList;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -128,14 +128,14 @@ class GuiListWaypoints extends AbstractSelectionList<GuiListWaypoints.WaypointIt
         protected WaypointItem(GuiWaypoints waypointScreen, Waypoint waypoint) {
             parentGui = waypointScreen;
             this.waypoint = waypoint;
-            waypointIcon = new GuiIconButton(getX() + 2, getY(), 18, 18, (_) -> parentGui.setHighlightedWaypoint());
-            waypointToggle = new GuiIconButton(getX() + getWidth() - 20, getY(), 18, 18, (_) -> parentGui.toggleWaypointVisibility());
+            waypointIcon = new GuiIconButton(getX() + 2, getY(), 18, 18, (ignored) -> parentGui.setHighlightedWaypoint());
+            waypointToggle = new GuiIconButton(getX() + getWidth() - 20, getY(), 18, 18, (ignored) -> parentGui.toggleWaypointVisibility());
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void renderContent(GuiGraphics graphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
             int color = waypoint.getUnifiedColor();
-            graphics.centeredText(parentGui.getFont(), waypoint.name, parentGui.getWidth() / 2, getY() + 5, color);
+            graphics.drawCenteredString(parentGui.getFont(), waypoint.name, parentGui.getWidth() / 2, getY() + 5, color);
 
             Sprite icon = textureAtlas.getAtlasSprite("selectable/" + waypoint.imageSuffix);
             if (icon == textureAtlas.getMissingImage()) {
@@ -143,16 +143,16 @@ class GuiListWaypoints extends AbstractSelectionList<GuiListWaypoints.WaypointIt
             }
             waypointIcon.setPosition(getX() + 2, getY());
             waypointIcon.setIcon(icon, color);
-            waypointIcon.extractRenderState(graphics, mouseX, mouseY, tickDelta);
+            waypointIcon.render(graphics, mouseX, mouseY, tickDelta);
             if (waypoint == parentGui.highlightedWaypoint) {
                 waypointIcon.setIcon(textureAtlas.getAtlasSprite("marker/target"), 0xFFFF0000);
-                waypointIcon.extractRenderState(graphics, mouseX, mouseY, tickDelta);
+                waypointIcon.render(graphics, mouseX, mouseY, tickDelta);
             }
 
             Identifier toggleIcon = waypoint.enabled ? VoxelConstants.getCheckMarkerTexture() : VoxelConstants.getCrossMarkerTexture();
             waypointToggle.setPosition(getX() + getWidth() - 20, getY());
             waypointToggle.setIcon(toggleIcon, 0xFFFFFFFF);
-            waypointToggle.extractRenderState(graphics, mouseX, mouseY, tickDelta);
+            waypointToggle.render(graphics, mouseX, mouseY, tickDelta);
 
             if (waypointIcon.isMouseOver(mouseX, mouseY)) {
                 parentGui.setTooltip(waypoint == parentGui.highlightedWaypoint ? TOOLTIP_UNHIGHLIGHT : TOOLTIP_HIGHLIGHT);

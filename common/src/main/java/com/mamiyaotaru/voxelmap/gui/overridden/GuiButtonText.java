@@ -2,7 +2,7 @@ package com.mamiyaotaru.voxelmap.gui.overridden;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.CharacterEvent;
@@ -21,12 +21,12 @@ public class GuiButtonText extends Button.Plain {
 
 
     @Override
-    public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         if (editing) {
-            textField.extractRenderState(graphics, mouseX, mouseY, delta);
+            textField.render(graphics, mouseX, mouseY, delta);
             return;
         }
-        super.extractContents(graphics, mouseX, mouseY, delta);
+        super.renderContents(graphics, mouseX, mouseY, delta);
     }
 
     @Override

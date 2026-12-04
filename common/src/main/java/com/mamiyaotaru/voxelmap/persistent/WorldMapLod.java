@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
@@ -148,7 +148,7 @@ final class WorldMapLod {
         }
     }
 
-    void draw(GuiGraphicsExtractor graphics, float minX, float minZ, float maxX, float maxZ, float pixelsPerBlock, int tint) {
+    void draw(GuiGraphics graphics, float minX, float minZ, float maxX, float maxZ, float pixelsPerBlock, int tint) {
         this.processUploads();
         this.viewX = (minX + maxX) / 2.0F;
         this.viewZ = (minZ + maxZ) / 2.0F;

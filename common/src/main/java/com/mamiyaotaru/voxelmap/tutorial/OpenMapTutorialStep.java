@@ -49,7 +49,7 @@ public final class OpenMapTutorialStep implements TutorialStepInstance {
                 Component.translatable("tutorial.voxelmap.open_menu.title"),
                 Component.translatable("tutorial.voxelmap.open_menu.description", keyName),
                 false);
-        minecraft.gui.toastManager().addToast(toast);
+        minecraft.getToastManager().addToast(toast);
     }
 
     private void complete() {

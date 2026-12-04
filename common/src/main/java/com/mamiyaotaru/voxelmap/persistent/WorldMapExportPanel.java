@@ -9,7 +9,7 @@ import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -181,15 +181,15 @@ final class WorldMapExportPanel extends AbstractContainerEventHandler {
         return mouseX >= this.x && mouseX < this.x + WIDTH && mouseY >= this.y && mouseY < this.y + HEIGHT;
     }
 
-    void extract(GuiGraphicsExtractor graphics, int screenWidth, int screenHeight, int mouseX, int mouseY, float delta) {
+    void extract(GuiGraphics graphics, int screenWidth, int screenHeight, int mouseX, int mouseY, float delta) {
         graphics.fill(0, 0, screenWidth, screenHeight, 0x90000000);
         graphics.fill(this.x, this.y, this.x + WIDTH, this.y + HEIGHT, 0xFF000000);
         MenuStyle.panel(graphics, this.x, this.y, WIDTH, HEIGHT);
-        graphics.centeredText(this.font, Component.translatable("worldmap.export.title"), this.x + WIDTH / 2, this.y + 8, 0xFFFFFFFF);
+        graphics.drawCenteredString(this.font, Component.translatable("worldmap.export.title"), this.x + WIDTH / 2, this.y + 8, 0xFFFFFFFF);
         int left = this.x + 8;
         int boxesY = this.y + 45;
-        graphics.text(this.font, Component.translatable("worldmap.export.from"), left, boxesY + 5, 0xFFA0A0A0);
-        graphics.text(this.font, Component.translatable("worldmap.export.to"), this.bounds[2].getX() - this.bounds[0].getX() + left, boxesY + 5, 0xFFA0A0A0);
+        graphics.drawString(this.font, Component.translatable("worldmap.export.from"), left, boxesY + 5, 0xFFA0A0A0);
+        graphics.drawString(this.font, Component.translatable("worldmap.export.to"), this.bounds[2].getX() - this.bounds[0].getX() + left, boxesY + 5, 0xFFA0A0A0);
         int[] area = this.area();
         int infoY = this.y + 157;
         Component info;
@@ -204,18 +204,18 @@ final class WorldMapExportPanel extends AbstractContainerEventHandler {
             info = Component.translatable("worldmap.export.size", width, height, formatBytes(WorldMapExport.estimatedBytes(width, height)));
             ok = WorldMapExport.fits(width, height);
             if (!ok && !WorldMapExport.isRunning()) {
-                graphics.centeredText(this.font, Component.translatable("worldmap.export.tooLarge", WorldMapExport.MAX_SIDE), this.x + WIDTH / 2, infoY + 12, 0xFFFF6060);
+                graphics.drawCenteredString(this.font, Component.translatable("worldmap.export.tooLarge", WorldMapExport.MAX_SIDE), this.x + WIDTH / 2, infoY + 12, 0xFFFF6060);
             } else if (width * height > WorldMapExport.WARN_PIXELS && !WorldMapExport.isRunning()) {
-                graphics.centeredText(this.font, Component.translatable("worldmap.export.large"), this.x + WIDTH / 2, infoY + 12, 0xFFFFC832);
+                graphics.drawCenteredString(this.font, Component.translatable("worldmap.export.large"), this.x + WIDTH / 2, infoY + 12, 0xFFFFC832);
             }
         }
-        graphics.centeredText(this.font, info, this.x + WIDTH / 2, infoY, color);
+        graphics.drawCenteredString(this.font, info, this.x + WIDTH / 2, infoY, color);
         if (WorldMapExport.isRunning()) {
-            graphics.centeredText(this.font, Component.translatable("worldmap.export.progress", Math.round(WorldMapExport.progress() * 100.0F)), this.x + WIDTH / 2, infoY + 12, 0xFFFFFF80);
+            graphics.drawCenteredString(this.font, Component.translatable("worldmap.export.progress", Math.round(WorldMapExport.progress() * 100.0F)), this.x + WIDTH / 2, infoY + 12, 0xFFFFFF80);
         }
         this.export.active = ok && !WorldMapExport.isRunning();
         for (AbstractWidget widget : this.widgets) {
-            widget.extractRenderState(graphics, mouseX, mouseY, delta);
+            widget.render(graphics, mouseX, mouseY, delta);
         }
     }
 

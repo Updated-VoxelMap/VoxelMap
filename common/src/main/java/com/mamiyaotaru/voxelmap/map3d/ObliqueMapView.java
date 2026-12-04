@@ -11,10 +11,10 @@ import com.mamiyaotaru.voxelmap.persistent.columns.ColumnRun;
 import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
 import com.mamiyaotaru.voxelmap.rendering.VoxelMapRenderTarget;
 import com.mamiyaotaru.voxelmap.util.EasingUtils;
+import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -28,7 +28,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
@@ -227,7 +227,7 @@ public final class ObliqueMapView implements AutoCloseable {
         return this.buildMillis;
     }
 
-    public void render(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
+    public void render(GuiGraphics graphics, int x, int y, int width, int height) {
         this.x = x;
         this.y = y;
         this.width = Math.max(1, width);
@@ -345,14 +345,14 @@ public final class ObliqueMapView implements AutoCloseable {
         }
     }
 
-    public void drawCompass(GuiGraphicsExtractor graphics, int cx, int cy) {
+    public void drawCompass(GuiGraphics graphics, int cx, int cy) {
         Font font = this.minecraft.font;
         Vector2d origin = this.worldToScreen(this.centerX, this.focusY, this.centerZ);
         for (int i = 0; i < 4; i++) {
             double dx = i == 1 ? 1 : i == 3 ? -1 : 0;
             double dz = i == 0 ? -1 : i == 2 ? 1 : 0;
             Vector2d point = this.worldToScreen(this.centerX + dx, this.focusY, this.centerZ + dz).sub(origin).normalize(12.0);
-            graphics.centeredText(font, COMPASS[i], cx + (int) Math.round(point.x), cy + (int) Math.round(point.y) - 4, i == 0 ? 0xFFFF5050 : 0xFFFFFFFF);
+            graphics.drawCenteredString(font, COMPASS[i], cx + (int) Math.round(point.x), cy + (int) Math.round(point.y) - 4, i == 0 ? 0xFFFF5050 : 0xFFFFFFFF);
         }
     }
 

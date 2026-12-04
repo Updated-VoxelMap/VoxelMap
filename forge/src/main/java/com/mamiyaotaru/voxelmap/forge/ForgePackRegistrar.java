@@ -30,7 +30,7 @@ public class ForgePackRegistrar implements PackRegistrar {
     public static void registerPacks(final AddPackFindersEvent event) {
         if (event.getPackType() != PackType.CLIENT_RESOURCES) return;
 
-        IModFileInfo modFileInfo = ModList.getModFileById(VoxelConstants.MOD_ID);
+        IModFileInfo modFileInfo = ModList.get().getModFileById(VoxelConstants.MOD_ID);
         if (modFileInfo == null) return;
 
         String forgeId = ForgeVersion.MOD_ID;

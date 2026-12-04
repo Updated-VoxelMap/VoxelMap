@@ -182,8 +182,8 @@ public final class ColumnStore {
         if (currentLevel == null || chunk == null || chunk.isEmpty() || !this.captureEnabled(options)) {
             return;
         }
-        int chunkX = chunk.getPos().x();
-        int chunkZ = chunk.getPos().z();
+        int chunkX = chunk.getPos().x;
+        int chunkZ = chunk.getPos().z;
         if (options.map3dCapture == 2 && !this.nearPointOfInterest(chunkX * 16 + 8, chunkZ * 16 + 8)) {
             return;
         }

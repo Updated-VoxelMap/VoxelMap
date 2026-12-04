@@ -1,6 +1,7 @@
 package com.mamiyaotaru.voxelmap.overlay;
 
 import java.util.ArrayList;
+import net.minecraft.util.Mth;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,12 +10,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.resources.DefaultPlayerSkin;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 public final class LivePlayers {
     public record Entry(UUID id, String name, double fromX, double fromY, double fromZ, int x, int y, int z, long updatedAt, long lerpMillis, long expiresAt) {
         private double progress(long now) {
-            return this.lerpMillis <= 0 ? 1.0 : Math.clamp((double) (now - this.updatedAt) / this.lerpMillis, 0.0, 1.0);
+            return this.lerpMillis <= 0 ? 1.0 : Mth.clamp((double) (now - this.updatedAt) / this.lerpMillis, 0.0, 1.0);
         }
 
         public double x(long now) {
@@ -41,7 +42,7 @@ public final class LivePlayers {
             players.put(id, new Entry(id, name, x, y, z, x, y, z, now, 0, now + ttlMillis));
             return;
         }
-        long lerp = Math.clamp(now - previous.updatedAt(), 1L, 5000L);
+        long lerp = Math.max(1L, Math.min(5000L, now - previous.updatedAt()));
         players.put(id, new Entry(id, name, previous.x(now), previous.y(now), previous.z(now), x, y, z, now, lerp, now + ttlMillis));
     }
 
@@ -53,10 +54,10 @@ public final class LivePlayers {
         players.clear();
     }
 
-    public static Identifier skinTexture(UUID id) {
+    public static ResourceLocation skinTexture(UUID id) {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
         PlayerInfo info = connection == null ? null : connection.getPlayerInfo(id);
-        return (info != null ? info.getSkin() : DefaultPlayerSkin.get(id)).body().texturePath();
+        return info != null ? info.getSkinLocation() : DefaultPlayerSkin.getDefaultSkin(id);
     }
 
     public static List<Entry> current(long now) {

@@ -1,5 +1,7 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
+import net.minecraft.client.renderer.DimensionSpecialEffects;
+
 import com.google.common.collect.BiMap;
 import com.google.common.collect.HashBiMap;
 import com.mamiyaotaru.voxelmap.SettingsAndLightingChangeNotifier;
@@ -36,18 +38,18 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.thread.BlockableEventLoop;
-import net.minecraft.world.level.CardinalLighting;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.storage.LevelResource;
 import org.apache.logging.log4j.Level;
@@ -144,7 +146,7 @@ public class CachedRegion {
     }
 
     static boolean isUnderground(ClientLevel world, String dimensionName) {
-        return world.dimensionType().cardinalLightType() != CardinalLighting.Type.NETHER && !world.dimensionType().hasSkyLight() || world.dimensionType().hasCeiling() || dimensionName.toLowerCase().contains("erebus");
+        return !DimensionSpecialEffects.forType(world.dimensionType()).constantAmbientLight() && !world.dimensionType().hasSkyLight() || world.dimensionType().hasCeiling() || dimensionName.toLowerCase().contains("erebus");
     }
 
     public void renameSubworld(String oldName, String newName) {
@@ -200,8 +202,8 @@ public class CachedRegion {
     }
 
     public void handleChangedChunk(LevelChunk chunk) {
-        int chunkX = chunk.getPos().x() - this.x * CHUNKS_WIDTH;
-        int chunkZ = chunk.getPos().z() - this.z * CHUNKS_WIDTH;
+        int chunkX = chunk.getPos().x - this.x * CHUNKS_WIDTH;
+        int chunkZ = chunk.getPos().z - this.z * CHUNKS_WIDTH;
         int index = chunkZ * CHUNKS_WIDTH + chunkX;
         if (!this.chunkUpdateQueued[index]) {
             this.chunkUpdateQueued[index] = true;
@@ -283,16 +285,23 @@ public class CachedRegion {
     }
 
     private boolean isChunkEmptyOrUnlit(LevelChunk chunk) {
-        return this.isChunkEmpty(chunk) || !chunk.getLevel().getLightEngine().lightOnInColumn(SectionPos.getZeroNode(chunk.getPos().x(), chunk.getPos().z()));
+        if (this.isChunkEmpty(chunk)) {
+            return true;
+        }
+        try {
+            return !chunk.getLevel().getLightEngine().lightOnInSection(SectionPos.of(chunk.getPos(), 0));
+        } catch (RuntimeException e) {
+            return true;
+        }
     }
 
     private boolean isChunkEmpty(LevelChunk chunk) {
-        return this.closed || chunk.isEmpty() || !chunk.getPersistedStatus().isOrAfter(ChunkStatus.FULL);
+        return this.closed || chunk.isEmpty() || !chunk.getStatus().isOrAfter(ChunkStatus.FULL);
     }
 
     public boolean isSurroundedByLoaded(LevelChunk chunk) {
-        int chunkX = chunk.getPos().x();
-        int chunkZ = chunk.getPos().z();
+        int chunkX = chunk.getPos().x;
+        int chunkZ = chunk.getPos().z;
         boolean neighborsLoaded = !chunk.isEmpty() && VoxelConstants.getPlayer().level().hasChunk(chunkX, chunkZ);
 
         for (int t = chunkX - 1; t <= chunkX + 1 && neighborsLoaded; ++t) {
@@ -348,25 +357,25 @@ public class CachedRegion {
                                             }
 
                                             CompoundTag rawNbt = rawNbtResult.get();
-                                            CompoundTag nbt = this.chunkLoader.upgradeChunkTag(rawNbt, -1);
+                                            CompoundTag nbt = this.chunkLoader.upgradeChunkTag(this.worldServer.dimension(), () -> this.worldServer.getDataStorage(), rawNbt, Optional.empty());
                                             if (!this.closed && nbt.contains("Level")) {
-                                                CompoundTag level = nbt.getCompound("Level").get();
-                                                int chunkX = level.getInt("xPos").get();
-                                                int chunkZ = level.getInt("zPos").get();
-                                                if (chunkPos.x() == chunkX && chunkPos.z() == chunkZ && level.contains("Status") && ChunkStatus.byName(level.getString("Status").get()).isOrAfter(ChunkStatus.SPAWN) && level.contains("Sections")) {
-                                                    ListTag sections = level.getListOrEmpty("Sections");
+                                                CompoundTag level = nbt.getCompound("Level");
+                                                int chunkX = level.getInt("xPos");
+                                                int chunkZ = level.getInt("zPos");
+                                                if (chunkPos.x == chunkX && chunkPos.z == chunkZ && level.contains("Status") && ChunkStatus.byName(level.getString("Status")).isOrAfter(ChunkStatus.SPAWN) && level.contains("Sections")) {
+                                                    ListTag sections = level.getList("Sections", Tag.TAG_COMPOUND);
                                                     if (!sections.isEmpty()) {
                                                         boolean hasInfo = false;
 
                                                         for (int i = 0; i < sections.size() && !hasInfo && !this.closed; ++i) {
-                                                            CompoundTag section = sections.getCompound(i).get();
+                                                            CompoundTag section = sections.getCompound(i);
                                                             if (section.contains("Palette") && section.contains("BlockStates")) {
                                                                 hasInfo = true;
                                                             }
                                                         }
 
                                                         if (hasInfo) {
-                                                            chunks[index] = this.worldServer.getChunk(chunkPos.x(), chunkPos.z());
+                                                            chunks[index] = this.worldServer.getChunk(chunkPos.x, chunkPos.z);
                                                         }
                                                     }
                                                 }
@@ -403,10 +412,10 @@ public class CachedRegion {
                                     if (chunks[index] instanceof LevelChunk) {
                                         loadedChunk = (LevelChunk) chunks[index];
                                     } else {
-                                        VoxelConstants.getLogger().warn("non world chunk at " + chunks[index].getPos().x() + "," + chunks[index].getPos().z());
+                                        VoxelConstants.getLogger().warn("non world chunk at " + chunks[index].getPos().x + "," + chunks[index].getPos().z);
                                     }
 
-                                    if (!this.closed && loadedChunk != null && loadedChunk.getPersistedStatus().isOrAfter(ChunkStatus.FULL)) {
+                                    if (!this.closed && loadedChunk != null && loadedChunk.getStatus().isOrAfter(ChunkStatus.FULL)) {
                                         CompletableFuture<ChunkAccess> lightFuture = this.chunkProvider.getLightEngine().lightChunk(loadedChunk, false);
 
                                         while (!this.closed && !lightFuture.isDone()) {
@@ -417,7 +426,7 @@ public class CachedRegion {
                                         lightFuture.cancel(false);
                                     }
 
-                                    if (!this.closed && loadedChunk != null && loadedChunk.getPersistedStatus().isOrAfter(ChunkStatus.FULL)) {
+                                    if (!this.closed && loadedChunk != null && loadedChunk.getStatus().isOrAfter(ChunkStatus.FULL)) {
                                         this.loadChunkDataSkipLightCheck(loadedChunk, t, s);
                                         dataChanged = true;
                                     }
@@ -606,7 +615,7 @@ public class CachedRegion {
                     StringBuilder stringBuffer = new StringBuilder();
 
                     for (Entry<BlockState, Integer> entry : stateToInt.entrySet()) {
-                        String nextLine = entry.getValue() + " " + entry.getKey().toString() + "\r\n";
+                        String nextLine = entry.getValue() + " " + BlockStateParser.modernStateString(entry.getKey().toString()) + "\r\n";
                         stringBuffer.append(nextLine);
                     }
 
@@ -622,7 +631,7 @@ public class CachedRegion {
 
                     for (Entry<Biome, Integer> entry : biomeToInt.entrySet()) {
                         try {
-                            String nextLine = entry.getValue() + " " + world.registryAccess().lookupOrThrow(Registries.BIOME).getKey(entry.getKey()).toString() + "\r\n";
+                            String nextLine = entry.getValue() + " " + world.registryAccess().registryOrThrow(Registries.BIOME).getKey(entry.getKey()).toString() + "\r\n";
                             stringBuffer.append(nextLine);
                         } catch (NullPointerException ex) {
                             VoxelConstants.getLogger().warn("Nullpointer for Biome: " + entry.getValue() + " at " + this.x + "," + this.z + " in " + this.worldNamePathPart + "/" + this.subworldNamePathPart + this.dimensionNamePathPart);
@@ -721,7 +730,7 @@ public class CachedRegion {
         return REGION_WIDTH;
     }
 
-    public Identifier getTextureLocation(float zoom) {
+    public ResourceLocation getTextureLocation(float zoom) {
         if (this.image != null && !this.closed) {
             if (!this.refreshingImage) {
                 synchronized (this.image) {
@@ -738,7 +747,7 @@ public class CachedRegion {
         }
     }
 
-    public Identifier getFogLocation() {
+    public ResourceLocation getFogLocation() {
         return this.image != null && !this.closed ? this.image.getFogLocation() : null;
     }
 
@@ -831,8 +840,8 @@ public class CachedRegion {
 
         private FillChunkRunnable(LevelChunk chunk) {
             this.chunk = chunk;
-            int chunkX = chunk.getPos().x() - CachedRegion.this.x * CHUNKS_WIDTH;
-            int chunkZ = chunk.getPos().z() - CachedRegion.this.z * CHUNKS_WIDTH;
+            int chunkX = chunk.getPos().x - CachedRegion.this.x * CHUNKS_WIDTH;
+            int chunkZ = chunk.getPos().z - CachedRegion.this.z * CHUNKS_WIDTH;
             this.index = chunkZ * CHUNKS_WIDTH + chunkX;
         }
 
@@ -845,8 +854,8 @@ public class CachedRegion {
                     CachedRegion.this.load();
                 }
 
-                int chunkX = this.chunk.getPos().x() - CachedRegion.this.x * CHUNKS_WIDTH;
-                int chunkZ = this.chunk.getPos().z() - CachedRegion.this.z * CHUNKS_WIDTH;
+                int chunkX = this.chunk.getPos().x - CachedRegion.this.x * CHUNKS_WIDTH;
+                int chunkZ = this.chunk.getPos().z - CachedRegion.this.z * CHUNKS_WIDTH;
                 CachedRegion.this.loadChunkData(this.chunk, chunkX, chunkZ);
             } catch (Exception ex) {
                 VoxelConstants.getLogger().log(Level.ERROR, "Error in FillChunkRunnable", ex);

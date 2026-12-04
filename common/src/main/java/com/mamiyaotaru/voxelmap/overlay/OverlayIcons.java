@@ -23,7 +23,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 public final class OverlayIcons {
     public static final int MAX_ICON_BYTES = 32768;
@@ -31,7 +31,7 @@ public final class OverlayIcons {
     public static final long CACHE_BUDGET_BYTES = 16L * 1024L * 1024L;
     private static final Pattern HASH = Pattern.compile("[0-9a-f]{64}");
 
-    private static final Map<String, Identifier> loaded = new HashMap<>();
+    private static final Map<String, ResourceLocation> loaded = new HashMap<>();
     private static final Set<String> pending = new HashSet<>();
     private static final Map<String, Assembly> assemblies = new HashMap<>();
     private static final Map<String, Long> requested = new HashMap<>();
@@ -46,7 +46,7 @@ public final class OverlayIcons {
         return HASH.matcher(hash).matches();
     }
 
-    public static Identifier get(String hash) {
+    public static ResourceLocation get(String hash) {
         return loaded.get(hash);
     }
 
@@ -156,7 +156,7 @@ public final class OverlayIcons {
         }
         Minecraft.getInstance().execute(() -> {
             pending.remove(hash);
-            Identifier id = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "overlay_icons/" + hash);
+            ResourceLocation id = new ResourceLocation(VoxelConstants.MOD_ID, "overlay_icons/" + hash);
             ConfiguredDynamicTexture texture = new ConfiguredDynamicTexture(() -> "VoxelMap server icon", image);
             Minecraft.getInstance().getTextureManager().register(id, texture);
             loaded.put(hash, id);

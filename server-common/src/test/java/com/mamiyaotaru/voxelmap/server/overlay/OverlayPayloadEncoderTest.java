@@ -43,7 +43,7 @@ class OverlayPayloadEncoderTest {
                 marker,
                 plain,
                 new OverlayTestDecoder.Manifest(List.of(icon.hash()))
-        ), OverlayTestDecoder.decode(payloads.getFirst()));
+        ), OverlayTestDecoder.decode(payloads.get(0)));
     }
 
     @Test
@@ -78,11 +78,11 @@ class OverlayPayloadEncoderTest {
             assertTrue(payload.length < OverlayPayloadEncoder.MAX_PAYLOAD_BYTES);
         }
         List<Object> ops = OverlayTestDecoder.decodeAll(payloads);
-        assertEquals(new OverlayTestDecoder.Reset(), ops.getFirst());
+        assertEquals(new OverlayTestDecoder.Reset(), ops.get(0));
         assertEquals(1, Collections.frequency(ops, new OverlayTestDecoder.Reset()));
         assertEquals(CATEGORY, ops.get(1));
         assertEquals(regions, ops.subList(2, 102));
-        assertEquals(new OverlayTestDecoder.Manifest(List.of()), ops.getLast());
+        assertEquals(new OverlayTestDecoder.Manifest(List.of()), ops.get(ops.size() - 1));
     }
 
     @Test

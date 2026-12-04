@@ -43,18 +43,6 @@ public abstract class MixinClientLevel {
         }
     }
 
-    @Inject(method = "setSectionRangeDirty", at = @At("RETURN"))
-    private void voxelmap$onSectionRangeDirty(int minSectionX, int minSectionY, int minSectionZ, int maxSectionX, int maxSectionY, int maxSectionZ, CallbackInfo ci) {
-        WorldUpdateListener listener = VoxelConstants.getVoxelMapInstance().getWorldUpdateListener();
-        if (listener != null) {
-            for (int x = minSectionX; x <= maxSectionX; ++x) {
-                for (int z = minSectionZ; z <= maxSectionZ; ++z) {
-                    listener.notifyObservers(x, z);
-                }
-            }
-        }
-    }
-
     @Unique
     private static void voxelmap$notifyBlockArea(BlockPos pos) {
         WorldUpdateListener listener = VoxelConstants.getVoxelMapInstance().getWorldUpdateListener();

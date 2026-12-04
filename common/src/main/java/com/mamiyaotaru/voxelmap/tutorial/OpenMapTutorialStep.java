@@ -44,12 +44,11 @@ public final class OpenMapTutorialStep implements TutorialStepInstance {
         MapSettingsManager options = VoxelConstants.getVoxelMapInstance().getMapOptions();
         Component keyName = options.keyBindMenu.getTranslatedKeyMessage().copy().withStyle(ChatFormatting.YELLOW);
         toast = new TutorialToast(
-                minecraft.font,
                 TutorialToast.Icons.RECIPE_BOOK,
                 Component.translatable("tutorial.voxelmap.open_menu.title"),
                 Component.translatable("tutorial.voxelmap.open_menu.description", keyName),
                 false);
-        minecraft.gui.toastManager().addToast(toast);
+        minecraft.getToasts().addToast(toast);
     }
 
     private void complete() {

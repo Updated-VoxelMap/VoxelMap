@@ -1,6 +1,7 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
 import com.mamiyaotaru.voxelmap.MapSettingsManager;
+import net.minecraft.util.Mth;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.WaypointManager;
 import com.mamiyaotaru.voxelmap.map3d.ObliqueMapView;
@@ -13,9 +14,9 @@ import com.mamiyaotaru.voxelmap.rendering.VoxelMapGuiGraphics;
 import com.mamiyaotaru.voxelmap.textures.Sprite;
 import com.mamiyaotaru.voxelmap.textures.TextureAtlas;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.resources.Identifier;
+import net.minecraft.client.gui.GuiGraphics;
+import com.mamiyaotaru.voxelmap.rendering.RenderPipelines;
+import net.minecraft.resources.ResourceLocation;
 import org.joml.Vector2d;
 
 final class WorldMapOverlays {
@@ -64,7 +65,7 @@ final class WorldMapOverlays {
         }
     }
 
-    static void drawGrid(GuiGraphicsExtractor graphics, View view) {
+    static void drawGrid(GuiGraphics graphics, View view) {
         float radius = view.worldRadius();
         float minX = view.worldCenterX() - radius;
         float maxX = view.worldCenterX() + radius;
@@ -79,7 +80,7 @@ final class WorldMapOverlays {
         }
     }
 
-    private static void drawGridLines(GuiGraphicsExtractor graphics, float minX, float maxX, float minZ, float maxZ, int step, float width, int color) {
+    private static void drawGridLines(GuiGraphics graphics, float minX, float maxX, float minZ, float maxZ, int step, float width, int color) {
         float half = width / 2.0F;
         for (float x = (float) Math.floor(minX / step) * step; x <= maxX; x += step) {
             VoxelMapGuiGraphics.fillGradient(graphics, x - half, minZ, x + half, maxZ, color, color, color, color);
@@ -89,7 +90,7 @@ final class WorldMapOverlays {
         }
     }
 
-    static void drawRegions(GuiGraphicsExtractor graphics, View view, MapSettingsManager options) {
+    static void drawRegions(GuiGraphics graphics, View view, MapSettingsManager options) {
         if (!options.regionsShown()) {
             return;
         }
@@ -134,10 +135,10 @@ final class WorldMapOverlays {
         for (int i = 0; i + 5 < t.length; i += 6) {
             longest = Math.max(longest, Math.max(Math.hypot(t[i + 2] - t[i], t[i + 3] - t[i + 1]), Math.max(Math.hypot(t[i + 4] - t[i + 2], t[i + 5] - t[i + 3]), Math.hypot(t[i] - t[i + 4], t[i + 1] - t[i + 5]))));
         }
-        return Math.clamp((int) Math.ceil(Math.log(Math.max(1.0, longest / step)) / Math.log(2.0)), 0, 7);
+        return Mth.clamp((int) Math.ceil(Math.log(Math.max(1.0, longest / step)) / Math.log(2.0)), 0, 7);
     }
 
-    private static void drapedLine(GuiGraphicsExtractor graphics, View view, float x0, float z0, float x1, float z1, int segments, float width, int color) {
+    private static void drapedLine(GuiGraphics graphics, View view, float x0, float z0, float x1, float z1, int segments, float width, int color) {
         Vector2d previous = view.ground(x0, z0);
         for (int i = 1; i <= segments; i++) {
             float t = (float) i / segments;
@@ -149,7 +150,7 @@ final class WorldMapOverlays {
         }
     }
 
-    private static void drapedTriangle(GuiGraphicsExtractor graphics, View view, float ax, float az, float bx, float bz, float cx, float cz, int depth, int color) {
+    private static void drapedTriangle(GuiGraphics graphics, View view, float ax, float az, float bx, float bz, float cx, float cz, int depth, int color) {
         float radius = view.worldRadius();
         if (Math.max(ax, Math.max(bx, cx)) < view.worldCenterX() - radius || Math.min(ax, Math.min(bx, cx)) > view.worldCenterX() + radius
                 || Math.max(az, Math.max(bz, cz)) < view.worldCenterZ() - radius || Math.min(az, Math.min(bz, cz)) > view.worldCenterZ() + radius) {
@@ -193,7 +194,7 @@ final class WorldMapOverlays {
         return hovered;
     }
 
-    static void drawRegionLabels(GuiGraphicsExtractor graphics, Font font, View view, MapSettingsManager options) {
+    static void drawRegionLabels(GuiGraphics graphics, Font font, View view, MapSettingsManager options) {
         if (!options.regionsShown()) {
             return;
         }
@@ -213,11 +214,11 @@ final class WorldMapOverlays {
             if (y < view.top() + 4 || y > view.bottom() - 12 || x < -textWidth || x > view.width() + textWidth) {
                 continue;
             }
-            graphics.text(font, region.label(), (int) (x - textWidth / 2.0F), (int) (y - 4), 0xFFFFFFFF, true);
+            graphics.drawString(font, region.label(), (int) (x - textWidth / 2.0F), (int) (y - 4), 0xFFFFFFFF, true);
         }
     }
 
-    static OverlayMarker drawMarkers(GuiGraphicsExtractor graphics, Font font, View view, MapSettingsManager options, boolean showNames, int mouseX, int mouseY) {
+    static OverlayMarker drawMarkers(GuiGraphics graphics, Font font, View view, MapSettingsManager options, boolean showNames, int mouseX, int mouseY) {
         if (!options.markersShown()) {
             return null;
         }
@@ -234,7 +235,7 @@ final class WorldMapOverlays {
             if (y < view.top() || y > view.bottom() || x < -ICON_SIZE || x > view.width() + ICON_SIZE) {
                 continue;
             }
-            Identifier icon = marker.iconHash().isEmpty() ? null : OverlayIcons.get(marker.iconHash());
+            ResourceLocation icon = marker.iconHash().isEmpty() ? null : OverlayIcons.get(marker.iconHash());
             if (icon != null) {
                 VoxelMapGuiGraphics.blitFloat(graphics, RenderPipelines.GUI_TEXTURED, icon, x - ICON_SIZE / 2.0F, y - ICON_SIZE / 2.0F, ICON_SIZE, ICON_SIZE, 0, 1, 0, 1, 0xFFFFFFFF);
             } else {
@@ -242,7 +243,7 @@ final class WorldMapOverlays {
             }
             if (showNames && !marker.label().isEmpty() && y + ICON_SIZE < view.bottom()) {
                 int textWidth = font.width(marker.label());
-                graphics.text(font, marker.label(), (int) (x - textWidth / 2.0F), (int) (y + ICON_SIZE / 2.0F), 0xFFFFFFFF, true);
+                graphics.drawString(font, marker.label(), (int) (x - textWidth / 2.0F), (int) (y + ICON_SIZE / 2.0F), 0xFFFFFFFF, true);
             }
             if (Math.abs(mouseX - x) <= ICON_SIZE / 2.0F && Math.abs(mouseY - y) <= ICON_SIZE / 2.0F) {
                 hovered = marker;
@@ -251,7 +252,7 @@ final class WorldMapOverlays {
         return hovered;
     }
 
-    static LivePlayers.Entry drawLivePlayers(GuiGraphicsExtractor graphics, View view, MapSettingsManager options, int mouseX, int mouseY) {
+    static LivePlayers.Entry drawLivePlayers(GuiGraphics graphics, View view, MapSettingsManager options, int mouseX, int mouseY) {
         if (!options.showLivePlayers) {
             return null;
         }
@@ -265,7 +266,7 @@ final class WorldMapOverlays {
             if (y < view.top() || y > view.bottom() || x < -ICON_SIZE || x > view.width() + ICON_SIZE) {
                 continue;
             }
-            Identifier skin = LivePlayers.skinTexture(player.id());
+            ResourceLocation skin = LivePlayers.skinTexture(player.id());
             graphics.fill((int) Math.floor(x - size / 2.0F - 1), (int) Math.floor(y - size / 2.0F - 1), (int) Math.ceil(x + size / 2.0F + 1), (int) Math.ceil(y + size / 2.0F + 1), 0xFF000000);
             VoxelMapGuiGraphics.blitFloat(graphics, RenderPipelines.GUI_TEXTURED, skin, x - size / 2.0F, y - size / 2.0F, size, size, 8.0F / 64.0F, 16.0F / 64.0F, 8.0F / 64.0F, 16.0F / 64.0F, 0xFFFFFFFF);
             VoxelMapGuiGraphics.blitFloat(graphics, RenderPipelines.GUI_TEXTURED, skin, x - size / 2.0F, y - size / 2.0F, size, size, 40.0F / 64.0F, 48.0F / 64.0F, 8.0F / 64.0F, 16.0F / 64.0F, 0xFFFFFFFF);

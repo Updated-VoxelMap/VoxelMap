@@ -26,7 +26,7 @@ class LivePlayersTest {
     void refreshExtendsAndInterpolates() {
         LivePlayers.put(id, "bob", 0, 64, 0, 3000, 1000);
         LivePlayers.put(id, "bob", 100, 64, 0, 3000, 2500);
-        LivePlayers.Entry entry = LivePlayers.current(3000).getFirst();
+        LivePlayers.Entry entry = LivePlayers.current(3000).get(0);
         assertEquals(100.0 / 3.0, entry.x(3000), 1e-9);
         assertEquals(100.0, entry.x(4000), 1e-9);
         assertEquals(1, LivePlayers.current(5400).size());

@@ -15,8 +15,8 @@ import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.Util;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.Util;
 import net.minecraft.world.level.biome.Biome;
 import org.jetbrains.annotations.NotNull;
 
@@ -57,7 +57,7 @@ public final class BiomeRepository {
             }
         }
 
-        try (InputStream is = VoxelConstants.getMinecraft().getResourceManager().getResource(Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "configs/biomecolors.txt")).get().open();
+        try (InputStream is = VoxelConstants.getMinecraft().getResourceManager().getResource(new ResourceLocation(VoxelConstants.MOD_ID, "configs/biomecolors.txt")).get().open();
              BufferedReader br = new BufferedReader(new InputStreamReader(is))) {
 
             String sCurrentLine;
@@ -135,7 +135,7 @@ public final class BiomeRepository {
             return 0;
         }
 
-        String identifier = VoxelConstants.getPlayer().level().registryAccess().lookupOrThrow(Registries.BIOME).getKey(biome).toString();
+        String identifier = VoxelConstants.getPlayer().level().registryAccess().registryOrThrow(Registries.BIOME).getKey(biome).toString();
         synchronized (colorLock) {
             color = nameToColor.get(identifier);
 
@@ -168,7 +168,7 @@ public final class BiomeRepository {
 
     @NotNull
     public static String getName(Biome biome) {
-        Identifier Identifier = VoxelConstants.getPlayer().level().registryAccess().lookupOrThrow(Registries.BIOME).getKey(biome);
+        ResourceLocation Identifier = VoxelConstants.getPlayer().level().registryAccess().registryOrThrow(Registries.BIOME).getKey(biome);
         String translationKey = Util.makeDescriptionId("biome", Identifier);
 
         String name = I18n.get(translationKey);
@@ -181,7 +181,7 @@ public final class BiomeRepository {
 
     @NotNull
     public static String getName(int biomeID) {
-        Biome biome = VoxelConstants.getPlayer().level().registryAccess().lookupOrThrow(Registries.BIOME).byId(biomeID);
+        Biome biome = VoxelConstants.getPlayer().level().registryAccess().registryOrThrow(Registries.BIOME).byId(biomeID);
 
         if (biome != null) {
             return getName(biome);

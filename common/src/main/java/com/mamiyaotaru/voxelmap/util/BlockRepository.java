@@ -49,8 +49,6 @@ public class BlockRepository {
     public static Block barrier;
     public static Block chorusPlant;
     public static Block chorusFlower;
-    public static Block leafLitter;
-    public static Block bush;
     public static HashSet<Block> biomeBlocks;
     public static Block[] biomeBlocksArray;
     public static HashSet<Block> shapedBlocks;
@@ -79,7 +77,7 @@ public class BlockRepository {
         acaciaLeaves = Blocks.ACACIA_LEAVES;
         darkOakLeaves = Blocks.DARK_OAK_LEAVES;
         mangroveLeaves = Blocks.MANGROVE_LEAVES;
-        grass = Blocks.SHORT_GRASS;
+        grass = Blocks.GRASS;
         fern = Blocks.FERN;
         tallGrass = Blocks.TALL_GRASS;
         largeFern = Blocks.LARGE_FERN;
@@ -94,20 +92,15 @@ public class BlockRepository {
         barrier = Blocks.BARRIER;
         chorusPlant = Blocks.CHORUS_PLANT;
         chorusFlower = Blocks.CHORUS_FLOWER;
-        leafLitter = Blocks.LEAF_LITTER;
-        bush = Blocks.BUSH;
-        biomeBlocksArray = new Block[]{grassBlock, oakLeaves, spruceLeaves, birchLeaves, jungleLeaves, acaciaLeaves, darkOakLeaves, mangroveLeaves, grass, fern, tallGrass, largeFern, reeds, vine, lilypad, tallFlower, water, leafLitter, bush};
+        biomeBlocksArray = new Block[]{grassBlock, oakLeaves, spruceLeaves, birchLeaves, jungleLeaves, acaciaLeaves, darkOakLeaves, mangroveLeaves, grass, fern, tallGrass, largeFern, reeds, vine, lilypad, tallFlower, water};
         biomeBlocks = new HashSet<>(Arrays.asList(biomeBlocksArray));
         shapedBlocksArray = new Block[]{ladder, vine};
         shapedBlocks = new HashSet<>(Arrays.asList(shapedBlocksArray));
 
         for (Block block : BuiltInRegistries.BLOCK) {
-            switch (block) {
-                case DoorBlock doorBlock -> shapedBlocks.add(block);
-                case SignBlock signBlock -> shapedBlocks.add(block);
-                default -> {}
+            if (block instanceof DoorBlock || block instanceof SignBlock) {
+                shapedBlocks.add(block);
             }
-
         }
 
     }

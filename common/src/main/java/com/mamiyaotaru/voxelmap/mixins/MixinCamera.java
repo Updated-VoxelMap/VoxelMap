@@ -6,7 +6,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import org.jspecify.annotations.Nullable;
+import net.minecraft.world.level.BlockGetter;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -20,17 +20,17 @@ public abstract class MixinCamera {
     @Unique private float yaw;
 
     @Shadow protected abstract void setRotation(float yaw, float pitch);
-    @Shadow protected abstract void move(float x, float y, float z);
-    @Shadow public abstract @Nullable Entity entity();
+    @Shadow protected abstract void move(double x, double y, double z);
+    @Shadow public abstract Entity getEntity();
 
-    @Inject(method = "alignWithEntity", at = @At("TAIL"))
-    private void afterCameraSetup(float partialTicks, CallbackInfo ci) {
-        if (!(minecraft.gui.screen() instanceof GuiSubworldsSelect)) {
-            yaw = entity().getViewYRot(partialTicks);
+    @Inject(method = "setup", at = @At("TAIL"))
+    private void afterCameraSetup(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partialTicks, CallbackInfo ci) {
+        if (!(minecraft.screen instanceof GuiSubworldsSelect)) {
+            yaw = getEntity().getViewYRot(partialTicks);
         } else {
-            float frameDelta = minecraft.getDeltaTracker().getRealtimeDeltaTicks();
+            float frameDelta = minecraft.getDeltaFrameTime();
             float speed = 5.0F * frameDelta;
-            yaw += speed * (1.0F + 0.7F * Mth.cos((yaw + 45.0) / 45.0 * Math.PI));
+            yaw += speed * (1.0F + 0.7F * Mth.cos((float) ((yaw + 45.0) / 45.0 * Math.PI)));
             setRotation(yaw, 0.0F);
 
             float radius = 0.475F;

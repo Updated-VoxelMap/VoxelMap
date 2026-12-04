@@ -8,7 +8,7 @@ import com.mamiyaotaru.voxelmap.util.CommandUtils;
 import java.util.Optional;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -16,7 +16,7 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import org.apache.logging.log4j.LogManager;
@@ -30,8 +30,8 @@ public final class VoxelConstants {
     public static final String MOD_ID = "voxelmap";
     public static final boolean DEBUG = false;
 
-    private static final Identifier CHECK_MARKER_TEXTURE = Identifier.parse("textures/gui/sprites/container/beacon/confirm.png");
-    private static final Identifier CROSS_MARKER_TEXTURE = Identifier.parse("textures/gui/sprites/container/beacon/cancel.png");
+    private static final ResourceLocation CHECK_MARKER_TEXTURE = new ResourceLocation("textures/gui/sprites/container/beacon/confirm.png");
+    private static final ResourceLocation CROSS_MARKER_TEXTURE = new ResourceLocation("textures/gui/sprites/container/beacon/cancel.png");
 
     private static int elapsedTicks;
 
@@ -45,7 +45,7 @@ public final class VoxelConstants {
     public static boolean isRealmServer() {
         ClientPacketListener playNetworkHandler = getMinecraft().getConnection();
         ServerData serverInfo = playNetworkHandler != null ? getMinecraft().getConnection().getServerData() : null;
-        return serverInfo != null && serverInfo.isRealm();
+        return serverInfo != null && getMinecraft().isConnectedToRealms();
     }
 
     public static String getModVersion() {
@@ -91,11 +91,11 @@ public final class VoxelConstants {
 
     static { elapsedTicks = 0; }
 
-    public static Identifier getCheckMarkerTexture() {
+    public static ResourceLocation getCheckMarkerTexture() {
         return CHECK_MARKER_TEXTURE;
     }
 
-    public static Identifier getCrossMarkerTexture() {
+    public static ResourceLocation getCrossMarkerTexture() {
         return CROSS_MARKER_TEXTURE;
     }
 
@@ -104,7 +104,7 @@ public final class VoxelConstants {
 
     }
 
-    public static void renderOverlay(GuiGraphicsExtractor graphics) {
+    public static void renderOverlay(GuiGraphics graphics) {
         try {
             VoxelConstants.getVoxelMapInstance().onTickInGame(graphics);
         } catch (RuntimeException e) {
@@ -152,7 +152,7 @@ public final class VoxelConstants {
 
     public static Screen openConfigScreen(Screen parentGui) {
         Screen screen = new GuiMinimapOptions(parentGui);
-        VoxelConstants.getMinecraft().gui.setScreen(screen);
+        VoxelConstants.getMinecraft().setScreen(screen);
         return screen;
     }
 

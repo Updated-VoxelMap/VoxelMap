@@ -11,7 +11,7 @@ import com.mamiyaotaru.voxelmap.textures.Sprite;
 import com.mamiyaotaru.voxelmap.textures.TextureAtlas;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import org.joml.Matrix4fStack;
 
@@ -49,10 +49,10 @@ final class MinimapOverlays {
                         float bz = (float) (t[i + 3] - centerZ);
                         float cx = (float) (t[i + 4] - centerX);
                         float cz = (float) (t[i + 5] - centerZ);
-                        buffer.addVertex(pose, ax, az, depth).setColor(fill);
-                        buffer.addVertex(pose, cx, cz, depth).setColor(fill);
-                        buffer.addVertex(pose, bx, bz, depth).setColor(fill);
-                        buffer.addVertex(pose, bx, bz, depth).setColor(fill);
+                        buffer.vertex(pose.pose(), ax, az, depth).color(fill).endVertex();
+                        buffer.vertex(pose.pose(), cx, cz, depth).color(fill).endVertex();
+                        buffer.vertex(pose.pose(), bx, bz, depth).color(fill).endVertex();
+                        buffer.vertex(pose.pose(), bx, bz, depth).color(fill).endVertex();
                     }
                 }
                 if ((stroke >>> 24) != 0) {
@@ -67,10 +67,10 @@ final class MinimapOverlays {
                         }
                         float nx = -(bz - az) / length * half;
                         float nz = (bx - ax) / length * half;
-                        buffer.addVertex(pose, ax + nx, az + nz, depth).setColor(stroke);
-                        buffer.addVertex(pose, bx + nx, bz + nz, depth).setColor(stroke);
-                        buffer.addVertex(pose, bx - nx, bz - nz, depth).setColor(stroke);
-                        buffer.addVertex(pose, ax - nx, az - nz, depth).setColor(stroke);
+                        buffer.vertex(pose.pose(), ax + nx, az + nz, depth).color(stroke).endVertex();
+                        buffer.vertex(pose.pose(), bx + nx, bz + nz, depth).color(stroke).endVertex();
+                        buffer.vertex(pose.pose(), bx - nx, bz - nz, depth).color(stroke).endVertex();
+                        buffer.vertex(pose.pose(), ax - nx, az - nz, depth).color(stroke).endVertex();
                     }
                 }
             });
@@ -96,7 +96,7 @@ final class MinimapOverlays {
             if (square ? Math.abs(px) > limit || Math.abs(py) > limit : px * px + py * py >= limit * limit) {
                 continue;
             }
-            Identifier icon = marker.iconHash().isEmpty() ? null : OverlayIcons.get(marker.iconHash());
+            ResourceLocation icon = marker.iconHash().isEmpty() ? null : OverlayIcons.get(marker.iconHash());
             if (icon != null) {
                 pass.setRenderType(VoxelMapRenderTypes.GUI_TEXTURED_GEQUAL_DEPTH.apply(icon));
                 pass.submitQuad(matrixStack, x + px - ICON_SIZE / 2.0F, y + py - ICON_SIZE / 2.0F, depth, ICON_SIZE, ICON_SIZE, 0xFFFFFFFF);

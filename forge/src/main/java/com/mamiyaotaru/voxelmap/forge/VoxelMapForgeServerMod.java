@@ -9,12 +9,11 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStartingEvent;
 import net.minecraftforge.fml.loading.FMLPaths;
-import net.minecraftforge.network.PacketDistributor;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -25,11 +24,11 @@ public final class VoxelMapForgeServerMod {
     private boolean configLoaded;
 
     public void init() {
-        ServerStartingEvent.BUS.addListener(this::onServerStarting);
-        RegisterCommandsEvent.BUS.addListener(this::onRegisterCommands);
-        PlayerEvent.PlayerLoggedInEvent.BUS.addListener(this::onPlayerLoggedIn);
-        PlayerEvent.PlayerChangedDimensionEvent.BUS.addListener(this::onPlayerChangedDimension);
-        PlayerEvent.PlayerRespawnEvent.BUS.addListener(this::onPlayerRespawn);
+        MinecraftForge.EVENT_BUS.addListener(this::onServerStarting);
+        MinecraftForge.EVENT_BUS.addListener(this::onRegisterCommands);
+        MinecraftForge.EVENT_BUS.addListener(this::onPlayerLoggedIn);
+        MinecraftForge.EVENT_BUS.addListener(this::onPlayerChangedDimension);
+        MinecraftForge.EVENT_BUS.addListener(this::onPlayerRespawn);
     }
 
     private void onServerStarting(ServerStartingEvent event) {
@@ -38,7 +37,7 @@ public final class VoxelMapForgeServerMod {
 
     private void onRegisterCommands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("voxelmap")
-                .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("reload").executes(this::reloadCommand)));
     }
 
@@ -118,14 +117,12 @@ public final class VoxelMapForgeServerMod {
             return false;
         }
 
-        if (ForgePacketHandler.settingsChannel() == null || !ForgePacketHandler.settingsChannel().isRemotePresent(player.connection.getConnection())) {
+        String worldId = player.level().dimension().location().toString();
+        String settingsJson = getConfigManager().createSettingsJson(worldId);
+        if (!ForgePacketHandler.sendToPlayer(ForgePacketHandler.settingsChannel(), player, VoxelMapSettingsPayload.PACKET_ID.id(), VoxelMapSettingsPayload.PACKET_CODEC, new VoxelMapSettingsPayload(settingsJson))) {
             LOGGER.debug("Skipping VoxelMap settings send for " + player.getName().getString() + " (" + event + "): client cannot receive settings packet");
             return false;
         }
-
-        String worldId = player.level().dimension().identifier().toString();
-        String settingsJson = getConfigManager().createSettingsJson(worldId);
-        ForgePacketHandler.settingsChannel().send(new VoxelMapSettingsPayload(settingsJson), PacketDistributor.PLAYER.with(player));
         LOGGER.debug("Sent VoxelMap settings to " + player.getName().getString() + " (" + event + ") for world " + worldId);
         return true;
     }

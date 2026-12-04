@@ -10,16 +10,16 @@ public class ForgePacketBridge implements PacketBridge {
     @Override
     public void sendWorldIDPacket(String worldId) {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
-        if (connection != null && ForgePacketHandler.worldIdChannel().isRemotePresent(connection.getConnection())) {
-            ForgePacketHandler.worldIdChannel().send(new VoxelMapWorldIdPayload(worldId), connection.getConnection());
+        if (connection != null) {
+            ForgePacketHandler.sendToServer(ForgePacketHandler.worldIdChannel(), connection.getConnection(), VoxelMapWorldIdPayload.PACKET_ID.id(), VoxelMapWorldIdPayload.PACKET_CODEC, new VoxelMapWorldIdPayload(worldId));
         }
     }
 
     @Override
     public void sendIconRequest(byte[] data) {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
-        if (connection != null && ForgePacketHandler.iconRequestChannel().isRemotePresent(connection.getConnection())) {
-            ForgePacketHandler.iconRequestChannel().send(new VoxelMapIconRequestPayload(data), connection.getConnection());
+        if (connection != null) {
+            ForgePacketHandler.sendToServer(ForgePacketHandler.iconRequestChannel(), connection.getConnection(), VoxelMapIconRequestPayload.PACKET_ID.id(), VoxelMapIconRequestPayload.PACKET_CODEC, new VoxelMapIconRequestPayload(data));
         }
     }
 }

@@ -4,7 +4,7 @@ import com.mamiyaotaru.voxelmap.map3d.ObliqueMapView;
 import com.mamiyaotaru.voxelmap.rendering.VoxelMapGuiGraphics;
 import java.util.ArrayDeque;
 import java.util.Deque;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
 import org.joml.Vector2d;
 
@@ -42,7 +42,7 @@ public final class PathTrail {
         level = null;
     }
 
-    static void draw(GuiGraphicsExtractor graphics, float width, ObliqueMapView oblique) {
+    static void draw(GuiGraphics graphics, float width, ObliqueMapView oblique) {
         Vector2d previous = null;
         float[] last = null;
         int index = 0;

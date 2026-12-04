@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.map3d;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.ImmutableMap;
 import com.github.bsideup.jabel.Desugar;
@@ -36,9 +37,9 @@ import com.mamiyaotaru.voxelmap.legacy.Window;
 import net.minecraft.block.BlockLiquid;
 import net.minecraft.block.BlockLog;
 import net.minecraft.block.material.Material;
-import net.minecraft.block.state.IBlockState;
+import com.mamiyaotaru.voxelmap.legacy.IBlockState;
 import net.minecraft.client.multiplayer.WorldClient;
-import net.minecraft.util.EnumFacing;
+import com.mamiyaotaru.voxelmap.legacy.EnumFacing;
 import net.minecraft.util.MathHelper;
 import net.minecraftforge.fluids.IFluidBlock;
 import org.joml.Matrix4d;
@@ -70,7 +71,7 @@ public final class ObliqueMapView implements AutoCloseable {
     private final MapSettingsManager options = VoxelConstants.getVoxelMapInstance().getMapOptions();
     private final PersistentMap persistentMap = VoxelConstants.getVoxelMapInstance().getPersistentMap();
     private final ColumnStore store = this.persistentMap.getColumnStore();
-    private final int ceilingCutY = ceilingCutY(this.minecraft.theWorld, this.minecraft.thePlayer == null ? Double.NaN : this.minecraft.thePlayer.posY);
+    private final int ceilingCutY = ceilingCutY(this.minecraft.theWorld, this.minecraft.thePlayer == null ? Double.NaN : this.minecraft.thePlayer.boundingBox.minY);
     private Map3DRenderer renderer;
     private double centerX;
     private double centerZ;
@@ -120,7 +121,7 @@ public final class ObliqueMapView implements AutoCloseable {
     }
 
     private static int ceilingCutY(WorldClient level, double playerY) {
-        if (level == null || !level.provider.doesWaterVaporize()) {
+        if (level == null || !level.provider.isHellWorld) {
             return Integer.MAX_VALUE;
         }
         int y = Double.isNaN(playerY) ? level.provider.getActualHeight() / 2 : MathHelper.floor_double(playerY) + 1;
@@ -350,12 +351,12 @@ public final class ObliqueMapView implements AutoCloseable {
         if (RenderSystem.isOnRenderThread()) {
             TILES.clear();
         } else {
-            Minecraft.getMinecraft().addScheduledTask(TILES::clear);
+            Legacy.addScheduledTask(TILES::clear);
         }
     }
 
     public void drawCompass(GuiGraphics graphics, int cx, int cy) {
-        FontRenderer font = this.minecraft.fontRendererObj;
+        FontRenderer font = this.minecraft.fontRenderer;
         Vector2d origin = this.worldToScreen(this.centerX, this.focusY, this.centerZ);
         for (int i = 0; i < 4; i++) {
             double dx = i == 1 ? 1 : i == 3 ? -1 : 0;
@@ -430,7 +431,7 @@ public final class ObliqueMapView implements AutoCloseable {
         if (!Double.isNaN(top)) {
             return (float) top;
         }
-        return this.minecraft.thePlayer != null ? (float) this.minecraft.thePlayer.posY : 64.0F;
+        return this.minecraft.thePlayer != null ? (float) this.minecraft.thePlayer.boundingBox.minY : 64.0F;
     }
 
     static int cellFor(double pixelsPerBlock) {
@@ -645,7 +646,7 @@ public final class ObliqueMapView implements AutoCloseable {
         int originZ = TILES.anchorZ();
         boolean cave = spec.cutY != Integer.MAX_VALUE;
         WorldClient level = this.minecraft.theWorld;
-        int wallFloorY = cave ? spec.cutY - 48 : level != null ? level.getSeaLevel() - 24 : 39;
+        int wallFloorY = cave ? spec.cutY - 48 : level != null ? 63 - 24 : 39;
         boolean added = this.queue.add(new Map3DTileQueue.Job(key, coarse, () -> this.cancelled(build, key, spec, coarse), () -> {
             ByteBufferBuilder bytes = null;
             MeshData mesh = null;
@@ -675,7 +676,7 @@ public final class ObliqueMapView implements AutoCloseable {
             Set<Long> missing = mesher == null ? ImmutableSet.of() : ImmutableSet.copyOf(mesher.missingRegions());
             boolean handedOff = false;
             try {
-                this.minecraft.addScheduledTask(() -> {
+                Legacy.addScheduledTask(() -> {
                     try {
                         this.finish(build, epoch, key, spec, id, coarse, result, failedBuild, skipped, resultQuads, solidQuads, missing, startedAt);
                     } finally {

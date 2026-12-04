@@ -5,7 +5,7 @@ import com.mamiyaotaru.voxelmap.util.BiomeRepository;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.world.biome.BiomeGenBase;
-import net.minecraft.block.state.IBlockState;
+import com.mamiyaotaru.voxelmap.legacy.IBlockState;
 
 public abstract class AbstractMapData {
     protected int width;
@@ -324,7 +324,7 @@ public abstract class AbstractMapData {
         }
 
         public void morphologicallyErode(boolean horizontalBias) {
-            float labelWidth = (VoxelConstants.getMinecraft().fontRendererObj.getStringWidth(this.name) + 8);
+            float labelWidth = (VoxelConstants.getMinecraft().fontRenderer.getStringWidth(this.name) + 8);
             float multi = (AbstractMapData.this.width / 32f);
             float shellWidth = 2.0F;
             float labelPadding = labelWidth / 16.0F * multi / shellWidth;

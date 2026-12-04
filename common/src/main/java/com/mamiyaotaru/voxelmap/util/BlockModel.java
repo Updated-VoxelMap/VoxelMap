@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.IntStream;
-import net.minecraft.client.renderer.block.model.BakedQuad;
+import com.mamiyaotaru.voxelmap.legacy.BakedQuad;
 
 public class BlockModel {
     final ArrayList<BlockFace> faces;

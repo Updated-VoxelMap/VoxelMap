@@ -9,7 +9,7 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockDoor;
 import net.minecraft.block.BlockPistonMoving;
 import net.minecraft.block.BlockSign;
-import net.minecraft.block.state.IBlockState;
+import com.mamiyaotaru.voxelmap.legacy.IBlockState;
 import net.minecraft.init.Blocks;
 
 public class BlockRepository {
@@ -55,7 +55,7 @@ public class BlockRepository {
 
     public static void getBlocks() {
         air = Blocks.air;
-        airID = getStateId(air.getDefaultState());
+        airID = getStateId(IBlockState.defaultState(air));
         voidAir = Blocks.air;
         voidAirID = airID;
         caveAir = Blocks.air;
@@ -83,13 +83,14 @@ public class BlockRepository {
         piston = Blocks.piston;
         redstone = Blocks.redstone_wire;
         ladder = Blocks.ladder;
-        barrier = Blocks.barrier;
+        barrier = Blocks.air;
         biomeBlocksArray = new Block[]{grassBlock, oakLeaves, spruceLeaves, birchLeaves, jungleLeaves, acaciaLeaves, darkOakLeaves, grass, fern, tallGrass, largeFern, reeds, vine, lilypad, tallFlower, water};
         biomeBlocks = new HashSet<>(Arrays.asList(biomeBlocksArray));
         shapedBlocksArray = new Block[]{ladder, vine};
         shapedBlocks = new HashSet<>(Arrays.asList(shapedBlocksArray));
 
-        for (Block block : Block.blockRegistry) {
+        for (Object entry : Block.blockRegistry) {
+            Block block = (Block) entry;
             if (block instanceof BlockDoor || block instanceof BlockSign) {
                 shapedBlocks.add(block);
             }
@@ -119,7 +120,7 @@ public class BlockRepository {
     }
 
     static {
-        IBlockState airBlockState = Blocks.air.getDefaultState();
+        IBlockState airBlockState = IBlockState.defaultState(Blocks.air);
         stateToInt.put(airBlockState, 0);
         blockStates.add(airBlockState);
     }

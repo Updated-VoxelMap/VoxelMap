@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.map3d;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import com.mamiyaotaru.voxelmap.rendering.JomlMath;
 import com.mamiyaotaru.voxelmap.rendering.CachedProjectionMatrixBuffer;
 import com.mamiyaotaru.voxelmap.rendering.GpuSampler;
@@ -130,7 +131,7 @@ public final class Map3DRenderer implements AutoCloseable {
             this.target.destroyBuffers();
             this.target = null;
         }
-        this.minecraft.getTextureManager().deleteTexture(WHITE);
-        this.minecraft.getTextureManager().deleteTexture(LIGHTMAP);
+        Legacy.deleteTexture(this.minecraft.getTextureManager(), WHITE);
+        Legacy.deleteTexture(this.minecraft.getTextureManager(), LIGHTMAP);
     }
 }

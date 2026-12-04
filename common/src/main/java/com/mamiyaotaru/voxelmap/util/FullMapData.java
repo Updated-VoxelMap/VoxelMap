@@ -3,7 +3,7 @@ package com.mamiyaotaru.voxelmap.util;
 import com.mamiyaotaru.voxelmap.interfaces.AbstractMapData;
 import java.util.Arrays;
 import net.minecraft.world.biome.BiomeGenBase;
-import net.minecraft.block.state.IBlockState;
+import com.mamiyaotaru.voxelmap.legacy.IBlockState;
 
 public class FullMapData extends AbstractMapData {
     private final static int LAYERS = 17;

@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import com.github.bsideup.jabel.Desugar;
 import java.util.Arrays;
 import net.minecraft.util.MathHelper;
@@ -20,7 +21,7 @@ import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.ResourceLocation;
 import com.mamiyaotaru.voxelmap.util.ARGB;
-import net.minecraft.block.state.IBlockState;
+import com.mamiyaotaru.voxelmap.legacy.IBlockState;
 
 final class CaveSlice {
     private final Map<Long, Entry> textures = new HashMap<>();
@@ -60,7 +61,7 @@ final class CaveSlice {
         }
         NativeImage result = image;
         NativeImage fogMask = mask;
-        Minecraft.getMinecraft().addScheduledTask(() -> {
+        Legacy.addScheduledTask(() -> {
             this.pending.remove(key);
             if (result == null) {
                 this.textures.put(key, new Entry(y, null, null, true));
@@ -75,7 +76,7 @@ final class CaveSlice {
             }
             ResourceLocation id = new ResourceLocation(VoxelConstants.MOD_ID, "cave_slice/" + regionX + "_" + regionZ);
             ConfiguredDynamicTexture texture = new ConfiguredDynamicTexture(() -> "VoxelMap cave slice", result);
-            Minecraft.getMinecraft().getTextureManager().deleteTexture(id);
+            Legacy.deleteTexture(Minecraft.getMinecraft().getTextureManager(), id);
             Minecraft.getMinecraft().getTextureManager().loadTexture(id, texture);
             this.registered.put(key, id);
             ResourceLocation fogId = new ResourceLocation(VoxelConstants.MOD_ID, "cave_slice_fog/" + regionX + "_" + regionZ);
@@ -152,11 +153,11 @@ final class CaveSlice {
         this.closed = true;
         for (Entry entry : this.textures.values()) {
             if (entry.fog != null) {
-                Minecraft.getMinecraft().getTextureManager().deleteTexture(entry.fog);
+                Legacy.deleteTexture(Minecraft.getMinecraft().getTextureManager(), entry.fog);
             }
         }
         for (ResourceLocation id : this.registered.values()) {
-            Minecraft.getMinecraft().getTextureManager().deleteTexture(id);
+            Legacy.deleteTexture(Minecraft.getMinecraft().getTextureManager(), id);
         }
         this.registered.clear();
         this.textures.clear();

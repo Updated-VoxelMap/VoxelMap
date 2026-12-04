@@ -24,7 +24,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.world.biome.BiomeGenBase;
-import net.minecraft.block.state.IBlockState;
+import com.mamiyaotaru.voxelmap.legacy.IBlockState;
 import net.minecraft.world.chunk.Chunk;
 import com.mamiyaotaru.voxelmap.legacy.DimensionType;
 
@@ -57,7 +57,7 @@ public class ComparisonCachedRegion {
         }
         String dimensionName = VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(world).getStorageName();
         this.dimensionNamePathPart = TextUtils.scrubNameFile(dimensionName);
-        this.underground = DimensionType.of(world.provider) != DimensionType.THE_END && world.provider.getHasNoSky() || world.provider.doesWaterVaporize();
+        this.underground = DimensionType.of(world.provider) != DimensionType.THE_END && world.provider.hasNoSky || world.provider.isHellWorld;
         this.x = x;
         this.z = z;
     }

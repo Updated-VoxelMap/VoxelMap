@@ -29,7 +29,7 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
-import net.minecraft.block.state.IBlockState;
+import com.mamiyaotaru.voxelmap.legacy.IBlockState;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.client.multiplayer.WorldClient;
 import com.mamiyaotaru.voxelmap.legacy.DimensionType;
@@ -104,7 +104,7 @@ public class CachedRegion {
     }
 
     static boolean isUnderground(WorldClient world, String dimensionName) {
-        return DimensionType.of(world.provider) != DimensionType.THE_END && world.provider.getHasNoSky() || world.provider.doesWaterVaporize() || dimensionName.toLowerCase().contains("erebus");
+        return DimensionType.of(world.provider) != DimensionType.THE_END && world.provider.hasNoSky || world.provider.isHellWorld || dimensionName.toLowerCase().contains("erebus");
     }
 
     public void renameSubworld(String oldName, String newName) {
@@ -220,7 +220,7 @@ public class CachedRegion {
     private void doLoadChunkData(Chunk chunk, int chunkX, int chunkZ) {
         for (int t = 0; t < CHUNK_BLOCKS; ++t) {
             for (int s = 0; s < CHUNK_BLOCKS; ++s) {
-                this.persistentMap.getAndStoreData(this.data, chunk.getWorld(), chunk, this.blockPos, this.underground, this.x * REGION_WIDTH, this.z * REGION_WIDTH, chunkX * CHUNK_BLOCKS + t, chunkZ * CHUNK_BLOCKS + s);
+                this.persistentMap.getAndStoreData(this.data, chunk.worldObj, chunk, this.blockPos, this.underground, this.x * REGION_WIDTH, this.z * REGION_WIDTH, chunkX * CHUNK_BLOCKS + t, chunkZ * CHUNK_BLOCKS + s);
             }
         }
         if (this.data.takeChanged()) {
@@ -237,7 +237,7 @@ public class CachedRegion {
     }
 
     private boolean isChunkEmpty(Chunk chunk) {
-        return this.closed || chunk.isEmpty() || !chunk.isLoaded();
+        return this.closed || chunk.isEmpty() || !chunk.isChunkLoaded;
     }
 
     public boolean isSurroundedByLoaded(Chunk chunk) {

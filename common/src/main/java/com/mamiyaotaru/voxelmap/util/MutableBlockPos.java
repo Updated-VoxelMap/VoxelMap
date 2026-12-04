@@ -1,6 +1,6 @@
 package com.mamiyaotaru.voxelmap.util;
 
-import net.minecraft.util.BlockPos;
+import com.mamiyaotaru.voxelmap.legacy.BlockPos;
 
 public class MutableBlockPos extends BlockPos {
     public int x;

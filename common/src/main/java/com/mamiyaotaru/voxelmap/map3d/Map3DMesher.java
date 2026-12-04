@@ -40,13 +40,13 @@ import java.util.function.BooleanSupplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
 import com.mamiyaotaru.voxelmap.legacy.LightTexture;
-import net.minecraft.client.renderer.BlockModelShapes;
-import net.minecraft.client.renderer.block.model.BakedQuad;
+import com.mamiyaotaru.voxelmap.legacy.BlockModelShapes;
+import com.mamiyaotaru.voxelmap.legacy.BakedQuad;
 import com.mamiyaotaru.voxelmap.legacy.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.model.IBakedModel;
-import net.minecraft.util.BlockPos;
-import net.minecraft.util.EnumFacing;
+import com.mamiyaotaru.voxelmap.legacy.IBakedModel;
+import com.mamiyaotaru.voxelmap.legacy.BlockPos;
+import com.mamiyaotaru.voxelmap.legacy.EnumFacing;
 import net.minecraft.block.material.Material;
 import com.mamiyaotaru.voxelmap.util.ARGB;
 import net.minecraft.util.MathHelper;
@@ -54,8 +54,8 @@ import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 import net.minecraft.block.BlockLiquid;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.world.WorldType;
+import com.mamiyaotaru.voxelmap.legacy.IBlockState;
+import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.IFluidBlock;
 
 public final class Map3DMesher {
@@ -66,8 +66,8 @@ public final class Map3DMesher {
     private static final EnumFacing[] WEST_EAST = {EnumFacing.WEST, EnumFacing.EAST};
     private static final int OPEN_SKY = LightTexture.pack(0, 15);
     private static final ThreadLocal<ArrayDeque<Dense>> SPARE = ThreadLocal.withInitial(ArrayDeque::new);
-    private static final IBlockState AIR = BlockRepository.air.getDefaultState();
-    private static final IBlockState SOLID = Blocks.stone.getDefaultState();
+    private static final IBlockState AIR = IBlockState.defaultState(BlockRepository.air);
+    private static final IBlockState SOLID = IBlockState.defaultState(Blocks.stone);
     private static final int CANOPY = 4;
 
     private static final Set<Block> failedBlocks = ConcurrentHashMap.newKeySet();
@@ -103,7 +103,7 @@ public final class Map3DMesher {
     private final Map<IBlockState, Map<BiomeGenBase, Integer>> biomeColorCache = new IdentityHashMap<>();
     private final BlockModelShapes models;
     private final FaceGetter faceGetter = new FaceGetter();
-    private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+    private final MutableBlockPos pos = new MutableBlockPos(0, 0, 0);
     private final MutableBlockPos colorPos = new MutableBlockPos(0, 0, 0);
     private int quads;
     private int solidQuads = Integer.MAX_VALUE;
@@ -121,7 +121,7 @@ public final class Map3DMesher {
         this.surfaceOnly = cutY == Integer.MAX_VALUE;
         this.cancelled = cancelled;
         Minecraft minecraft = Minecraft.getMinecraft();
-        this.models = minecraft.getBlockRendererDispatcher().getBlockModelShapes();
+        this.models = BlockModelShapes.INSTANCE;
     }
 
     public int quads() {
@@ -224,7 +224,7 @@ public final class Map3DMesher {
                         }
                         continue;
                     }
-                    if (isFluid(state) || state.getBlock().getRenderType() != 3) {
+                    if (isFluid(state) || !Legacy.isModel(state.getBlock())) {
                         continue;
                     }
                     try {
@@ -413,7 +413,7 @@ public final class Map3DMesher {
 
     private TextureAtlasSprite whiteSprite() {
         if (this.whiteSprite == null) {
-            this.whiteSprite = this.models.getTexture(Blocks.snow.getDefaultState());
+            this.whiteSprite = this.models.getTexture(IBlockState.defaultState(Blocks.snow));
         }
         return this.whiteSprite;
     }
@@ -442,7 +442,7 @@ public final class Map3DMesher {
             return;
         }
         this.pos.set(x, y, z);
-        long seed = MathHelper.getPositionRandom(this.pos);
+        long seed = 0L;
         IBakedModel model = this.models.getModelForState(state);
         int color = this.textured ? -1 : this.tintedFlatColor(state, x, y, z);
         this.tintIndex = Integer.MIN_VALUE;
@@ -754,43 +754,62 @@ public final class Map3DMesher {
     }
 
     private static final class FaceGetter implements IBlockAccess {
-        private IBlockState state = Blocks.air.getDefaultState();
-        private IBlockState neighbor = Blocks.air.getDefaultState();
-        private BlockPos neighborPos = BlockPos.ORIGIN;
+        private IBlockState state = IBlockState.defaultState(Blocks.air);
+        private IBlockState neighbor = IBlockState.defaultState(Blocks.air);
+        private EnumFacing direction = EnumFacing.UP;
 
         private boolean shouldRenderFace(IBlockState state, IBlockState neighbor, EnumFacing direction) {
             this.state = state;
             this.neighbor = neighbor;
-            this.neighborPos = BlockPos.ORIGIN.offset(direction);
-            return state.getBlock().shouldSideBeRendered(this, this.neighborPos, direction);
+            this.direction = direction;
+            return state.getBlock().shouldSideBeRendered(this, direction.getFrontOffsetX(), direction.getFrontOffsetY(), direction.getFrontOffsetZ(), direction.getIndex());
+        }
+
+        private IBlockState at(int x, int y, int z) {
+            if (x == 0 && y == 0 && z == 0) {
+                return this.state;
+            }
+            return x == this.direction.getFrontOffsetX() && y == this.direction.getFrontOffsetY() && z == this.direction.getFrontOffsetZ() ? this.neighbor : IBlockState.defaultState(Blocks.air);
         }
 
         @Override
-        public TileEntity getTileEntity(BlockPos pos) {
+        public Block getBlock(int x, int y, int z) {
+            return this.at(x, y, z).getBlock();
+        }
+
+        @Override
+        public TileEntity getTileEntity(int x, int y, int z) {
             return null;
         }
 
         @Override
-        public int getCombinedLight(BlockPos pos, int lightValue) {
+        public int getLightBrightnessForSkyBlocks(int x, int y, int z, int lightValue) {
             return 15 << 20 | 15 << 4;
         }
 
         @Override
-        public IBlockState getBlockState(BlockPos pos) {
-            if (pos.equals(BlockPos.ORIGIN)) {
-                return this.state;
-            }
-            return pos.equals(this.neighborPos) ? this.neighbor : Blocks.air.getDefaultState();
+        public int getBlockMetadata(int x, int y, int z) {
+            return this.at(x, y, z).getMeta();
         }
 
         @Override
-        public boolean isAirBlock(BlockPos pos) {
-            return this.getBlockState(pos).getBlock().getMaterial() == Material.air;
+        public int isBlockProvidingPowerTo(int x, int y, int z, int direction) {
+            return 0;
         }
 
         @Override
-        public BiomeGenBase getBiomeGenForCoords(BlockPos pos) {
+        public boolean isAirBlock(int x, int y, int z) {
+            return this.at(x, y, z).getBlock().getMaterial() == Material.air;
+        }
+
+        @Override
+        public BiomeGenBase getBiomeGenForCoords(int x, int z) {
             return BiomeGenBase.plains;
+        }
+
+        @Override
+        public int getHeight() {
+            return 256;
         }
 
         @Override
@@ -799,18 +818,8 @@ public final class Map3DMesher {
         }
 
         @Override
-        public int getStrongPower(BlockPos pos, EnumFacing direction) {
-            return 0;
-        }
-
-        @Override
-        public WorldType getWorldType() {
-            return WorldType.DEFAULT;
-        }
-
-        @Override
-        public boolean isSideSolid(BlockPos pos, EnumFacing side, boolean _default) {
-            return this.getBlockState(pos).getBlock().isSideSolid(this, pos, side);
+        public boolean isSideSolid(int x, int y, int z, ForgeDirection side, boolean _default) {
+            return this.at(x, y, z).getBlock().isSideSolid(this, x, y, z, side);
         }
     }
 }

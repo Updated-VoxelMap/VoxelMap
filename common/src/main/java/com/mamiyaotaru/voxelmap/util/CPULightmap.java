@@ -38,8 +38,8 @@ public class CPULightmap {
 
     public void setup() {
         world = MINECRAFT.theWorld;
-        brightnessTable = world.provider.getLightBrightnessTable();
-        lightning = world.getLastLightningBolt() > 0;
+        brightnessTable = world.provider.lightBrightnessTable;
+        lightning = world.lastLightningBolt > 0;
         end = DimensionType.of(world.provider).getId() == 1;
 
         float g = world.getSunBrightness(1.0F);

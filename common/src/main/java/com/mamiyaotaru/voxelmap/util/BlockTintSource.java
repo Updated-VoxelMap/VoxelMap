@@ -6,10 +6,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockRedstoneWire;
-import net.minecraft.block.state.IBlockState;
+import com.mamiyaotaru.voxelmap.legacy.IBlockState;
 import net.minecraft.init.Blocks;
-import net.minecraft.util.BlockPos;
+import com.mamiyaotaru.voxelmap.legacy.BlockPos;
 import net.minecraft.world.IBlockAccess;
 
 @Desugar
@@ -25,7 +24,7 @@ public record BlockTintSource(BlockColor blockColor, int tintIndex) {
         for (Class<?> c = type; c != null && c != Block.class; c = c.getSuperclass()) {
             for (Method method : c.getDeclaredMethods()) {
                 Class<?>[] params = method.getParameterTypes();
-                if (method.getReturnType() == int.class && params.length == 3 && params[0] == IBlockAccess.class && params[1] == BlockPos.class && params[2] == int.class) {
+                if (method.getReturnType() == int.class && params.length == 4 && params[0] == IBlockAccess.class && params[1] == int.class && params[2] == int.class && params[3] == int.class) {
                     return true;
                 }
             }
@@ -42,9 +41,9 @@ public record BlockTintSource(BlockColor blockColor, int tintIndex) {
             return new BlockTintSource(TERRAIN_PARTICLES_ONLY, tintIndex);
         }
         if (block == Blocks.redstone_wire) {
-            return new BlockTintSource((blockState, level, pos, index) -> Legacy.redstoneColor(blockState.getValue(BlockRedstoneWire.POWER)), tintIndex);
+            return new BlockTintSource((blockState, level, pos, index) -> Legacy.redstoneColor(blockState.getMeta()), tintIndex);
         }
-        return new BlockTintSource((blockState, level, pos, index) -> level == null || pos == null ? blockState.getBlock().getRenderColor(blockState) : blockState.getBlock().colorMultiplier(level, pos, index), tintIndex);
+        return new BlockTintSource((blockState, level, pos, index) -> level == null || pos == null ? blockState.getBlock().getRenderColor(blockState.getMeta()) : blockState.getBlock().colorMultiplier(level, pos.getX(), pos.getY(), pos.getZ()), tintIndex);
     }
 
     public int color(IBlockState state) {

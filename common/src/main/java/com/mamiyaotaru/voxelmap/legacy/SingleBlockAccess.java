@@ -1,13 +1,11 @@
 package com.mamiyaotaru.voxelmap.legacy;
 
-import net.minecraft.block.state.IBlockState;
+import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.BlockPos;
-import net.minecraft.util.EnumFacing;
 import net.minecraft.world.IBlockAccess;
-import net.minecraft.world.WorldType;
 import net.minecraft.world.biome.BiomeGenBase;
+import net.minecraftforge.common.util.ForgeDirection;
 
 public final class SingleBlockAccess implements IBlockAccess {
     private final IBlockState state;
@@ -17,32 +15,51 @@ public final class SingleBlockAccess implements IBlockAccess {
     }
 
     public static boolean isSideSolid(IBlockState state, EnumFacing side) {
-        return state.getBlock().isSideSolid(new SingleBlockAccess(state), BlockPos.ORIGIN, side);
+        return state.getBlock().isSideSolid(new SingleBlockAccess(state), 0, 0, 0, ForgeDirection.getOrientation(side.getIndex()));
+    }
+
+    private boolean origin(int x, int y, int z) {
+        return x == 0 && y == 0 && z == 0;
     }
 
     @Override
-    public TileEntity getTileEntity(BlockPos pos) {
+    public Block getBlock(int x, int y, int z) {
+        return this.origin(x, y, z) ? this.state.getBlock() : Blocks.air;
+    }
+
+    @Override
+    public TileEntity getTileEntity(int x, int y, int z) {
         return null;
     }
 
     @Override
-    public int getCombinedLight(BlockPos pos, int lightValue) {
+    public int getLightBrightnessForSkyBlocks(int x, int y, int z, int lightValue) {
         return 15 << 20 | 15 << 4;
     }
 
     @Override
-    public IBlockState getBlockState(BlockPos pos) {
-        return pos.equals(BlockPos.ORIGIN) ? this.state : Blocks.air.getDefaultState();
+    public int getBlockMetadata(int x, int y, int z) {
+        return this.origin(x, y, z) ? this.state.getMeta() : 0;
     }
 
     @Override
-    public boolean isAirBlock(BlockPos pos) {
-        return this.getBlockState(pos).getBlock().isAir(this, pos);
+    public int isBlockProvidingPowerTo(int x, int y, int z, int direction) {
+        return 0;
     }
 
     @Override
-    public BiomeGenBase getBiomeGenForCoords(BlockPos pos) {
+    public boolean isAirBlock(int x, int y, int z) {
+        return this.getBlock(x, y, z).isAir(this, x, y, z);
+    }
+
+    @Override
+    public BiomeGenBase getBiomeGenForCoords(int x, int z) {
         return BiomeGenBase.plains;
+    }
+
+    @Override
+    public int getHeight() {
+        return 256;
     }
 
     @Override
@@ -51,17 +68,7 @@ public final class SingleBlockAccess implements IBlockAccess {
     }
 
     @Override
-    public int getStrongPower(BlockPos pos, EnumFacing direction) {
-        return 0;
-    }
-
-    @Override
-    public WorldType getWorldType() {
-        return WorldType.DEFAULT;
-    }
-
-    @Override
-    public boolean isSideSolid(BlockPos pos, EnumFacing side, boolean _default) {
-        return this.getBlockState(pos).getBlock().isSideSolid(this, pos, side);
+    public boolean isSideSolid(int x, int y, int z, ForgeDirection side, boolean _default) {
+        return this.getBlock(x, y, z).isSideSolid(this, x, y, z, side);
     }
 }

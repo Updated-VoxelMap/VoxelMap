@@ -3,7 +3,7 @@ package com.mamiyaotaru.voxelmap.util;
 import com.mamiyaotaru.voxelmap.DebugRenderState;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.interfaces.IChangeObserver;
-import net.minecraft.util.BlockPos;
+import com.mamiyaotaru.voxelmap.legacy.BlockPos;
 import net.minecraft.world.chunk.Chunk;
 
 public class MapChunkCache {
@@ -26,7 +26,7 @@ public class MapChunkCache {
     }
 
     public void centerChunks(BlockPos blockPos) {
-        Chunk currentChunk = VoxelConstants.getPlayer().worldObj.getChunkFromBlockCoords(blockPos);
+        Chunk currentChunk = VoxelConstants.getPlayer().worldObj.getChunkFromBlockCoords(blockPos.getX(), blockPos.getZ());
         if (currentChunk != this.lastCenterChunk) {
             if (this.lastCenterChunk == null) {
                 this.fillAllChunks(blockPos);
@@ -38,7 +38,7 @@ public class MapChunkCache {
             int middleZ = this.height / 2;
             int movedX = currentChunk.getChunkCoordIntPair().chunkXPos - this.lastCenterChunk.getChunkCoordIntPair().chunkXPos;
             int movedZ = currentChunk.getChunkCoordIntPair().chunkZPos - this.lastCenterChunk.getChunkCoordIntPair().chunkZPos;
-            if (Math.abs(movedX) < this.width && Math.abs(movedZ) < this.height && currentChunk.getWorld().equals(this.lastCenterChunk.getWorld())) {
+            if (Math.abs(movedX) < this.width && Math.abs(movedZ) < this.height && currentChunk.worldObj.equals(this.lastCenterChunk.worldObj)) {
                 this.moveX(movedX);
                 this.moveZ(movedZ);
 
@@ -67,7 +67,7 @@ public class MapChunkCache {
     }
 
     private void fillAllChunks(BlockPos blockPos) {
-        Chunk currentChunk = VoxelConstants.getPlayer().worldObj.getChunkFromBlockCoords(blockPos);
+        Chunk currentChunk = VoxelConstants.getPlayer().worldObj.getChunkFromBlockCoords(blockPos.getX(), blockPos.getZ());
         int middleX = this.width / 2;
         int middleZ = this.height / 2;
 

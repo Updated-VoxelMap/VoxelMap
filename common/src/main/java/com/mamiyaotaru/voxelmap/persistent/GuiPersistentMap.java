@@ -83,9 +83,7 @@ import net.minecraft.util.IChatComponent;
 import net.minecraft.util.ResourceLocation;
 import com.mamiyaotaru.voxelmap.util.ARGB;
 import net.minecraft.util.MathHelper;
-import net.minecraft.entity.player.EnumPlayerModelParts;
 import net.minecraft.world.biome.BiomeGenBase;
-import net.minecraft.world.border.WorldBorder;
 import org.joml.Vector2d;
 import org.joml.Vector2f;
 import org.joml.Vector4f;
@@ -238,7 +236,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
 
         gotSkin = true;
 
-        boolean showHat = VoxelConstants.getPlayer().isWearing(EnumPlayerModelParts.HAT);
+        boolean showHat = true;
         if (showHat) {
             skinImage = ImageUtils.addImages(ImageUtils.loadImage(skinImage, 8, 8, 8, 8), ImageUtils.loadImage(skinImage, 40, 8, 8, 8), 0.0F, 0.0F, 8, 8);
         } else {
@@ -321,7 +319,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         this.layoutToolbar();
         this.centerX = this.getWidth() / 2;
         this.centerY = (this.bottom - this.top) / 2;
-        this.scScale = (float) new ScaledResolution(minecraft).getScaleFactor();
+        this.scScale = (float) new ScaledResolution(minecraft, minecraft.displayWidth, minecraft.displayHeight).getScaleFactor();
         this.mapPixelsX = minecraft.displayWidth;
         this.mapPixelsY = minecraft.displayHeight;
         this.persistentMap.setLightMapArray(VoxelConstants.getVoxelMapInstance().getMap().getLightmapArray());
@@ -604,7 +602,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
                 worldName.set("Singleplayer World");
             }
         } else {
-            ServerData info = minecraft.getCurrentServerData();
+            ServerData info = minecraft.func_147104_D();
 
             if (info != null) {
                 worldName.set(info.serverName);
@@ -1379,22 +1377,6 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
             }
             this.drawFogFringes(graphics, drawn, bottom - top + 3);
 
-            if (mapOptions.worldBorder) {
-                WorldBorder worldBorder = minecraft.theWorld.getWorldBorder();
-                float scale = 1.0f / (float) new ScaledResolution(minecraft).getScaleFactor() / mapToGui;
-
-                float x1 = (float) (worldBorder.minX());
-                float z1 = (float) (worldBorder.minZ());
-                float x2 = (float) (worldBorder.maxX());
-                float z2 = (float) (worldBorder.maxZ());
-
-                VoxelMapGuiGraphics.fillGradient(graphics, x1 - scale, z1 - scale, x2 + scale, z1 + scale, 0xffff0000, 0xffff0000, 0xffff0000, 0xffff0000);
-                VoxelMapGuiGraphics.fillGradient(graphics, x1 - scale, z2 - scale, x2 + scale, z2 + scale, 0xffff0000, 0xffff0000, 0xffff0000, 0xffff0000);
-
-                VoxelMapGuiGraphics.fillGradient(graphics, x1 - scale, z1 - scale, x1 + scale, z2 + scale, 0xffff0000, 0xffff0000, 0xffff0000, 0xffff0000);
-                VoxelMapGuiGraphics.fillGradient(graphics, x2 - scale, z1 - scale, x2 + scale, z2 + scale, 0xffff0000, 0xffff0000, 0xffff0000, 0xffff0000);
-            }
-
             if (this.options.showGrid) {
                 WorldMapOverlays.drawGrid(graphics, this.overlayView());
             }
@@ -1675,8 +1657,8 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         }
 
         if (System.currentTimeMillis() - this.timeOfLastKBInput < 2000L) {
-            int scWidth = new ScaledResolution(minecraft).getScaledWidth();
-            int scHeight = new ScaledResolution(minecraft).getScaledHeight();
+            int scWidth = new ScaledResolution(minecraft, minecraft.displayWidth, minecraft.displayHeight).getScaledWidth();
+            int scHeight = new ScaledResolution(minecraft, minecraft.displayWidth, minecraft.displayHeight).getScaledHeight();
             VoxelMapGuiGraphics.blit(graphics, RenderPipelines.CROSSHAIR, crosshairResource, scWidth / 2 - 8, scHeight / 2 - 8, 0, 0, 15, 15, 15, 15);
         } else {
             this.switchToMouseInput();
@@ -2066,13 +2048,13 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
             case 3 -> {
                 if (selectedWaypoint == null) {
                     if (y < 0) {
-                        y = (!(VoxelConstants.getPlayer().worldObj.provider.doesWaterVaporize()) ? (VoxelConstants.getPlayer().worldObj.getHeight() - 1) : 64);
+                        y = (!(VoxelConstants.getPlayer().worldObj.provider.isHellWorld) ? (VoxelConstants.getPlayer().worldObj.getHeight() - 1) : 64);
                     }
                     VoxelConstants.playerRunTeleportCommand(x, y, z);
                     break;
                 }
 
-                y = selectedWaypoint.getY() > 0 ? selectedWaypoint.getY() : (!(VoxelConstants.getPlayer().worldObj.provider.doesWaterVaporize()) ? (VoxelConstants.getPlayer().worldObj.getHeight() - 1) : 64);
+                y = selectedWaypoint.getY() > 0 ? selectedWaypoint.getY() : (!(VoxelConstants.getPlayer().worldObj.provider.isHellWorld) ? (VoxelConstants.getPlayer().worldObj.getHeight() - 1) : 64);
                 VoxelConstants.playerRunTeleportCommand(selectedWaypoint.getX(), y, selectedWaypoint.getZ());
             }
             case 4 -> {
@@ -2130,11 +2112,11 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
     }
 
     private int textWidth(String string) {
-        return minecraft.fontRendererObj.getStringWidth(string);
+        return minecraft.fontRenderer.getStringWidth(string);
     }
 
     private int textWidth(IChatComponent text) {
-        return minecraft.fontRendererObj.getStringWidth(text.getFormattedText());
+        return minecraft.fontRenderer.getStringWidth(text.getFormattedText());
     }
 
     private static boolean matches(KeyBinding key, int keyCode) {
@@ -2146,7 +2128,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
     }
 
     private void write(GuiGraphics graphics, IChatComponent text, float x, float y, int color, boolean shadow) {
-        graphics.drawString(minecraft.fontRendererObj, text, (int) x, (int) y, color, shadow);
+        graphics.drawString(minecraft.fontRenderer, text, (int) x, (int) y, color, shadow);
     }
 
     private void writeCentered(GuiGraphics graphics, String text, float x, float y, int color, boolean shadow) {
@@ -2154,6 +2136,6 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
     }
 
     private void writeCentered(GuiGraphics graphics, IChatComponent text, float x, float y, int color, boolean shadow) {
-        graphics.drawString(minecraft.fontRendererObj, text, (int) x - (textWidth(text) / 2), (int) y, color, shadow);
+        graphics.drawString(minecraft.fontRenderer, text, (int) x - (textWidth(text) / 2), (int) y, color, shadow);
     }
 }

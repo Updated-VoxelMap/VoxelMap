@@ -270,8 +270,8 @@ final class WorldMapOverlays {
             }
             ResourceLocation skin = LivePlayers.skinTexture(player.id());
             graphics.fill((int) Math.floor(x - size / 2.0F - 1), (int) Math.floor(y - size / 2.0F - 1), (int) Math.ceil(x + size / 2.0F + 1), (int) Math.ceil(y + size / 2.0F + 1), 0xFF000000);
-            VoxelMapGuiGraphics.blitFloat(graphics, RenderPipelines.GUI_TEXTURED, skin, x - size / 2.0F, y - size / 2.0F, size, size, 8.0F / 64.0F, 16.0F / 64.0F, 8.0F / 64.0F, 16.0F / 64.0F, 0xFFFFFFFF);
-            VoxelMapGuiGraphics.blitFloat(graphics, RenderPipelines.GUI_TEXTURED, skin, x - size / 2.0F, y - size / 2.0F, size, size, 40.0F / 64.0F, 48.0F / 64.0F, 8.0F / 64.0F, 16.0F / 64.0F, 0xFFFFFFFF);
+            VoxelMapGuiGraphics.blitFloat(graphics, RenderPipelines.GUI_TEXTURED, skin, x - size / 2.0F, y - size / 2.0F, size, size, 8.0F / 64.0F, 16.0F / 64.0F, 8.0F / 32.0F, 16.0F / 32.0F, 0xFFFFFFFF);
+            VoxelMapGuiGraphics.blitFloat(graphics, RenderPipelines.GUI_TEXTURED, skin, x - size / 2.0F, y - size / 2.0F, size, size, 40.0F / 64.0F, 48.0F / 64.0F, 8.0F / 32.0F, 16.0F / 32.0F, 0xFFFFFFFF);
             if (Math.abs(mouseX - x) <= size / 2.0F + 1 && Math.abs(mouseY - y) <= size / 2.0F + 1) {
                 hovered = player;
             }

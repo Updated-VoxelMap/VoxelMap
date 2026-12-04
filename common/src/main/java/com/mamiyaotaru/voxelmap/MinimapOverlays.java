@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import com.mamiyaotaru.voxelmap.util.ARGB;
 import com.mamiyaotaru.voxelmap.overlay.LivePlayers;
 import com.mamiyaotaru.voxelmap.overlay.OverlayIcons;
@@ -124,7 +125,7 @@ final class MinimapOverlays {
         float sin = MathHelper.sin(rotation * ((float) Math.PI / 180.0F));
         float size = ICON_SIZE;
         for (LivePlayers.Entry player : players) {
-            if (radarPlayers && Minecraft.getMinecraft().theWorld != null && Minecraft.getMinecraft().theWorld.getPlayerEntityByUUID(player.id()) != null) {
+            if (radarPlayers && Minecraft.getMinecraft().theWorld != null && Legacy.playerByUUID(Minecraft.getMinecraft().theWorld, player.id()) != null) {
                 continue;
             }
             float dx = (float) (player.x(now) + 0.5 - centerX) * blockScale;
@@ -135,8 +136,8 @@ final class MinimapOverlays {
                 continue;
             }
             pass.setRenderType(VoxelMapRenderTypes.GUI_TEXTURED_GEQUAL_DEPTH.apply(LivePlayers.skinTexture(player.id())));
-            pass.submitQuad(matrixStack, x + px - size / 2.0F, y + py - size / 2.0F, depth, size, size, 8.0F / 64.0F, 16.0F / 64.0F, 8.0F / 64.0F, 16.0F / 64.0F, 0xFFFFFFFF);
-            pass.submitQuad(matrixStack, x + px - size / 2.0F, y + py - size / 2.0F, depth, size, size, 40.0F / 64.0F, 48.0F / 64.0F, 8.0F / 64.0F, 16.0F / 64.0F, 0xFFFFFFFF);
+            pass.submitQuad(matrixStack, x + px - size / 2.0F, y + py - size / 2.0F, depth, size, size, 8.0F / 64.0F, 16.0F / 64.0F, 8.0F / 32.0F, 16.0F / 32.0F, 0xFFFFFFFF);
+            pass.submitQuad(matrixStack, x + px - size / 2.0F, y + py - size / 2.0F, depth, size, size, 40.0F / 64.0F, 48.0F / 64.0F, 8.0F / 32.0F, 16.0F / 32.0F, 0xFFFFFFFF);
             pass.nextDraw();
         }
     }

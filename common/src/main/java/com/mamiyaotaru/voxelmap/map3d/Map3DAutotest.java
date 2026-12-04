@@ -273,7 +273,7 @@ public final class Map3DAutotest {
             return;
         }
         long wait = 1500;
-        log("POS step=" + scenStep + " dim=" + DimensionManager.identifier(minecraft.theWorld) + " " + minecraft.thePlayer.getPositionVector() + " chunks=" + minecraft.theWorld.getChunkProvider().makeString());
+        log("POS step=" + scenStep + " dim=" + DimensionManager.identifier(minecraft.theWorld) + " " + (minecraft.thePlayer.posX + "," + minecraft.thePlayer.boundingBox.minY + "," + minecraft.thePlayer.posZ) + " chunks=" + minecraft.theWorld.getChunkProvider().makeString());
         try {
             switch (scenStep) {
                 case 0 -> { listing("start"); openMap(minecraft, false); wait = 6000; }

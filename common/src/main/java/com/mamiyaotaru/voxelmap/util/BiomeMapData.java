@@ -2,7 +2,7 @@ package com.mamiyaotaru.voxelmap.util;
 
 import com.mamiyaotaru.voxelmap.interfaces.AbstractMapData;
 import net.minecraft.world.biome.BiomeGenBase;
-import net.minecraft.block.state.IBlockState;
+import com.mamiyaotaru.voxelmap.legacy.IBlockState;
 
 public class BiomeMapData extends AbstractMapData {
     private BiomeGenBase[] data;

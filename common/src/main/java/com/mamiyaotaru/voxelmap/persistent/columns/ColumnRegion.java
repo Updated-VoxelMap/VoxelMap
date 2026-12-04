@@ -17,7 +17,7 @@ import java.util.zip.DataFormatException;
 import java.util.zip.Deflater;
 import java.util.zip.Inflater;
 import net.minecraft.init.Blocks;
-import net.minecraft.block.state.IBlockState;
+import com.mamiyaotaru.voxelmap.legacy.IBlockState;
 
 public final class ColumnRegion {
     public static final byte[] MAGIC = { 'V', 'M', '3', 'D' };
@@ -56,7 +56,7 @@ public final class ColumnRegion {
 
     public synchronized IBlockState blockState(int id) {
         if (id <= 0 || id >= this.palette.size()) {
-            return Blocks.air.getDefaultState();
+            return IBlockState.defaultState(Blocks.air);
         }
         if (id >= this.blockStates.length) {
             this.blockStates = Arrays.copyOf(this.blockStates, this.palette.size());
@@ -67,7 +67,7 @@ public final class ColumnRegion {
             BlockStateParser.parseLine(id + " " + this.palette.name(id), parsed);
             state = parsed.inverse().get(id);
             if (state == null) {
-                state = Blocks.air.getDefaultState();
+                state = IBlockState.defaultState(Blocks.air);
             }
             this.blockStates[id] = state;
         }

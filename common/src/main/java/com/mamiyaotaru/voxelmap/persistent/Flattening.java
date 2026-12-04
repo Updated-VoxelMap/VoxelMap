@@ -44,7 +44,9 @@ public final class Flattening {
     private Flattening() {
     }
 
-    private static final int LAST_VANILLA_ID = 255;
+    private static boolean vanillaId(int id) {
+        return id >= 0 && id <= 164 || id >= 170 && id <= 175;
+    }
 
     private static synchronized void load() {
         if (toModern != null) {
@@ -58,7 +60,7 @@ public final class Flattening {
             int colon = line.indexOf(':');
             int id = Integer.parseInt(line.substring(0, colon));
             int meta = Integer.parseInt(line.substring(colon + 1, eq));
-            if (id > LAST_VANILLA_ID) {
+            if (!vanillaId(id)) {
                 continue;
             }
             String state = line.substring(eq + 1);
@@ -164,7 +166,7 @@ public final class Flattening {
         int bracket = text.indexOf('[', Math.max(0, close));
         String props = bracket >= 0 ? text.substring(bracket) : "";
         if (props.startsWith("[meta=")) {
-            Object block = Block.blockRegistry.getObject(new net.minecraft.util.ResourceLocation(name));
+            Object block = Block.blockRegistry.getObject(name);
             if (block instanceof Block b && b != net.minecraft.init.Blocks.air) {
                 int meta = 0;
                 try {
@@ -182,7 +184,7 @@ public final class Flattening {
             state = null;
         }
         if (state == null) {
-            Object block = Block.blockRegistry.getObject(new net.minecraft.util.ResourceLocation(name));
+            Object block = Block.blockRegistry.getObject(name);
             if (block instanceof Block b && b != net.minecraft.init.Blocks.air) {
                 return Block.getIdFromBlock(b) << 4;
             }

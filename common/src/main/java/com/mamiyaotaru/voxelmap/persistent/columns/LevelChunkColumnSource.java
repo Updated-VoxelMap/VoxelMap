@@ -1,5 +1,7 @@
 package com.mamiyaotaru.voxelmap.persistent.columns;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
+import com.mamiyaotaru.voxelmap.util.MutableBlockPos;
 import com.google.common.collect.ImmutableSet;
 import com.mamiyaotaru.voxelmap.util.BlockStateParser;
 import java.util.Arrays;
@@ -9,8 +11,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import net.minecraft.block.material.Material;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.util.BlockPos;
+import com.mamiyaotaru.voxelmap.legacy.IBlockState;
+import com.mamiyaotaru.voxelmap.legacy.BlockPos;
 import com.mamiyaotaru.voxelmap.legacy.DimensionType;
 import net.minecraft.world.EnumSkyBlock;
 import net.minecraft.world.World;
@@ -26,13 +28,13 @@ public final class LevelChunkColumnSource implements ColumnSource {
     private final RegionPalette palette;
     private final Map<IBlockState, Integer> ids = new IdentityHashMap<>();
     private final BitSet opaque = new BitSet();
-    private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+    private final MutableBlockPos pos = new MutableBlockPos(0, 0, 0);
 
     public LevelChunkColumnSource(World level, Chunk chunk, NeighbourLookup neighbours, RegionPalette palette) {
         this.level = level;
         this.palette = palette;
-        this.baseX = chunk.getChunkCoordIntPair().getXStart();
-        this.baseZ = chunk.getChunkCoordIntPair().getZStart();
+        this.baseX = chunk.xPosition << 4;
+        this.baseZ = chunk.zPosition << 4;
         int chunkX = chunk.getChunkCoordIntPair().chunkXPos;
         int chunkZ = chunk.getChunkCoordIntPair().chunkZPos;
         this.chunks[0] = chunk;
@@ -86,7 +88,7 @@ public final class LevelChunkColumnSource implements ColumnSource {
         if (chunk == null) {
             return MISSING;
         }
-        IBlockState state = chunk.getBlockState(this.pos.set(this.baseX + localX, y, this.baseZ + localZ));
+        IBlockState state = Legacy.getBlockState(chunk, this.pos.set(this.baseX + localX, y, this.baseZ + localZ));
         Integer id = this.ids.get(state);
         if (id == null) {
             id = state.getBlock().getMaterial() == Material.air ? 0 : this.palette.idFor(stateName(state));
@@ -106,8 +108,8 @@ public final class LevelChunkColumnSource implements ColumnSource {
     @Override
     public int light(int localX, int y, int localZ) {
         this.pos.set(this.baseX + localX, y, this.baseZ + localZ);
-        int sky = this.level.getLightFor(EnumSkyBlock.SKY, this.pos);
-        int block = this.level.getLightFor(EnumSkyBlock.BLOCK, this.pos);
+        int sky = Legacy.getLight(this.level, EnumSkyBlock.Sky, this.pos);
+        int block = Legacy.getLight(this.level, EnumSkyBlock.Block, this.pos);
         return (sky & 0xF) << 4 | (block & 0xF);
     }
 

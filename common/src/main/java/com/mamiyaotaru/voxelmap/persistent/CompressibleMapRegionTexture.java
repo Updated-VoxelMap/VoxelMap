@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import com.mamiyaotaru.voxelmap.util.ARGB;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
@@ -78,10 +79,10 @@ public class CompressibleMapRegionTexture extends AbstractTexture {
             return;
         }
         if (this.allocated) {
-            Minecraft.getMinecraft().getTextureManager().deleteTexture(location);
+            Legacy.deleteTexture(Minecraft.getMinecraft().getTextureManager(), location);
             this.allocated = false;
         }
-        Minecraft.getMinecraft().getTextureManager().deleteTexture(fogLocation);
+        Legacy.deleteTexture(Minecraft.getMinecraft().getTextureManager(), fogLocation);
         this.fogTexture = null;
         close();
     }
@@ -199,7 +200,7 @@ public class CompressibleMapRegionTexture extends AbstractTexture {
     }
 
     public void bind() {
-        net.minecraft.client.renderer.GlStateManager.bindTexture(this.getId());
+        com.mamiyaotaru.voxelmap.legacy.GlStateManager.bindTexture(this.getId());
     }
 
     public synchronized void close() {

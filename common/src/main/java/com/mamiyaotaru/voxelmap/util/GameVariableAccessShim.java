@@ -12,30 +12,31 @@ public class GameVariableAccessShim {
     }
 
     public static int xCoord() {
-        return MathHelper.floor_double(Minecraft.getMinecraft().getRenderViewEntity().posX);
+        return MathHelper.floor_double(Minecraft.getMinecraft().renderViewEntity.posX);
     }
 
     public static int zCoord() {
-        return MathHelper.floor_double(Minecraft.getMinecraft().getRenderViewEntity().posZ);
+        return MathHelper.floor_double(Minecraft.getMinecraft().renderViewEntity.posZ);
     }
 
     public static int yCoord() {
-        return MathHelper.floor_double(Minecraft.getMinecraft().getRenderViewEntity().posY);
+        return MathHelper.floor_double(Minecraft.getMinecraft().renderViewEntity.boundingBox.minY);
     }
 
     public static double xCoordDouble() {
-        return VoxelConstants.getMinecraft().currentScreen != null && VoxelConstants.getMinecraft().currentScreen.doesGuiPauseGame() ? VoxelConstants.getMinecraft().getRenderViewEntity().posX : VoxelConstants.getMinecraft().getRenderViewEntity().prevPosX + (VoxelConstants.getMinecraft().getRenderViewEntity().posX - VoxelConstants.getMinecraft().getRenderViewEntity().prevPosX) * Legacy.partialTicks();
+        return VoxelConstants.getMinecraft().currentScreen != null && VoxelConstants.getMinecraft().currentScreen.doesGuiPauseGame() ? VoxelConstants.getMinecraft().renderViewEntity.posX : VoxelConstants.getMinecraft().renderViewEntity.prevPosX + (VoxelConstants.getMinecraft().renderViewEntity.posX - VoxelConstants.getMinecraft().renderViewEntity.prevPosX) * Legacy.partialTicks();
     }
 
     public static double zCoordDouble() {
-        return VoxelConstants.getMinecraft().currentScreen != null && VoxelConstants.getMinecraft().currentScreen.doesGuiPauseGame() ? VoxelConstants.getMinecraft().getRenderViewEntity().posZ : VoxelConstants.getMinecraft().getRenderViewEntity().prevPosZ + (VoxelConstants.getMinecraft().getRenderViewEntity().posZ - VoxelConstants.getMinecraft().getRenderViewEntity().prevPosZ) * Legacy.partialTicks();
+        return VoxelConstants.getMinecraft().currentScreen != null && VoxelConstants.getMinecraft().currentScreen.doesGuiPauseGame() ? VoxelConstants.getMinecraft().renderViewEntity.posZ : VoxelConstants.getMinecraft().renderViewEntity.prevPosZ + (VoxelConstants.getMinecraft().renderViewEntity.posZ - VoxelConstants.getMinecraft().renderViewEntity.prevPosZ) * Legacy.partialTicks();
     }
 
     public static double yCoordDouble() {
-        return VoxelConstants.getMinecraft().currentScreen != null && VoxelConstants.getMinecraft().currentScreen.doesGuiPauseGame() ? VoxelConstants.getMinecraft().getRenderViewEntity().posY : VoxelConstants.getMinecraft().getRenderViewEntity().prevPosY + (VoxelConstants.getMinecraft().getRenderViewEntity().posY - VoxelConstants.getMinecraft().getRenderViewEntity().prevPosY) * Legacy.partialTicks();
+        double yOffset = VoxelConstants.getMinecraft().renderViewEntity.yOffset;
+        return (VoxelConstants.getMinecraft().currentScreen != null && VoxelConstants.getMinecraft().currentScreen.doesGuiPauseGame() ? VoxelConstants.getMinecraft().renderViewEntity.posY : VoxelConstants.getMinecraft().renderViewEntity.prevPosY + (VoxelConstants.getMinecraft().renderViewEntity.posY - VoxelConstants.getMinecraft().renderViewEntity.prevPosY) * Legacy.partialTicks()) - yOffset;
     }
 
     public static float rotationYaw() {
-        return VoxelConstants.getMinecraft().getRenderViewEntity().prevRotationYaw + (VoxelConstants.getMinecraft().getRenderViewEntity().rotationYaw - VoxelConstants.getMinecraft().getRenderViewEntity().prevRotationYaw) * Legacy.partialTicks();
+        return VoxelConstants.getMinecraft().renderViewEntity.prevRotationYaw + (VoxelConstants.getMinecraft().renderViewEntity.rotationYaw - VoxelConstants.getMinecraft().renderViewEntity.prevRotationYaw) * Legacy.partialTicks();
     }
 }

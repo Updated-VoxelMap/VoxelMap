@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import com.github.bsideup.jabel.Desugar;
 import com.mamiyaotaru.voxelmap.rendering.VoxelMapGuiGraphics;
 
@@ -254,14 +255,14 @@ final class WorldMapLod {
 
     private void release(Tile tile) {
         this.resident.remove(tile.key());
-        Minecraft.getMinecraft().getTextureManager().deleteTexture(tile.id());
+        Legacy.deleteTexture(Minecraft.getMinecraft().getTextureManager(), tile.id());
     }
 
     void close() {
         this.closed = true;
         this.loads.clear();
         for (Tile tile : new ArrayList<>(this.textures.values())) {
-            Minecraft.getMinecraft().getTextureManager().deleteTexture(tile.id());
+            Legacy.deleteTexture(Minecraft.getMinecraft().getTextureManager(), tile.id());
         }
         this.textures.clear();
         this.resident.clear();

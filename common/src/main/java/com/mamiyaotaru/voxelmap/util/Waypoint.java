@@ -82,7 +82,7 @@ public class Waypoint implements Serializable, Comparable<Waypoint> {
 
     public double getDistanceSqToEntity(Entity par1Entity) {
         double var2 = this.getX() + 0.5 - par1Entity.posX;
-        double var4 = this.getY() + 0.5 - par1Entity.posY;
+        double var4 = this.getY() + 0.5 - (par1Entity.posY - par1Entity.yOffset);
         double var6 = this.getZ() + 0.5 - par1Entity.posZ;
         return var2 * var2 + var4 * var4 + var6 * var6;
     }

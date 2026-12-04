@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.util.BlockPos;
+import com.mamiyaotaru.voxelmap.legacy.BlockPos;
 import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.IWorldAccess;
 
@@ -43,27 +43,22 @@ public class WorldUpdateListener implements IWorldAccess {
     }
 
     @Override
-    public void markBlockForUpdate(BlockPos pos) {
-        this.notifyBlockArea(pos);
+    public void markBlockForUpdate(int x, int y, int z) {
+        this.notifyBlockArea(new BlockPos(x, y, z));
     }
 
     @Override
-    public void notifyLightSet(BlockPos pos) {
+    public void markBlockForRenderUpdate(int x, int y, int z) {
         int tick = VoxelConstants.getElapsedTicks();
         if (tick != this.lightNotifiedTick) {
             this.lightNotifiedTick = tick;
             this.lightNotified.clear();
         }
 
-        int minSectionX = (pos.getX() - 1) >> 4;
-        int maxSectionX = (pos.getX() + 1) >> 4;
-        int minSectionZ = (pos.getZ() - 1) >> 4;
-        int maxSectionZ = (pos.getZ() + 1) >> 4;
-
-        for (int x = minSectionX; x <= maxSectionX; ++x) {
-            for (int z = minSectionZ; z <= maxSectionZ; ++z) {
-                if (this.lightNotified.add(ChunkCoordIntPair.chunkXZ2Int(x, z))) {
-                    this.notifyObservers(x, z);
+        for (int cx = (x - 1) >> 4; cx <= (x + 1) >> 4; ++cx) {
+            for (int cz = (z - 1) >> 4; cz <= (z + 1) >> 4; ++cz) {
+                if (this.lightNotified.add(ChunkCoordIntPair.chunkXZ2Int(cx, cz))) {
+                    this.notifyObservers(cx, cz);
                 }
             }
         }
@@ -87,30 +82,34 @@ public class WorldUpdateListener implements IWorldAccess {
     }
 
     @Override
-    public void playRecord(String sound, BlockPos pos) {
+    public void spawnParticle(String particle, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
     }
 
     @Override
-    public void spawnParticle(int particleID, boolean ignoreRange, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, int... parameters) {
+    public void onEntityCreate(Entity entity) {
     }
 
     @Override
-    public void onEntityAdded(Entity entity) {
+    public void onEntityDestroy(Entity entity) {
     }
 
     @Override
-    public void onEntityRemoved(Entity entity) {
+    public void playRecord(String sound, int x, int y, int z) {
     }
 
     @Override
-    public void broadcastSound(int soundID, BlockPos pos, int data) {
+    public void broadcastSound(int soundID, int x, int y, int z, int data) {
     }
 
     @Override
-    public void playAuxSFX(EntityPlayer player, int type, BlockPos pos, int data) {
+    public void playAuxSFX(EntityPlayer player, int type, int x, int y, int z, int data) {
     }
 
     @Override
-    public void sendBlockBreakProgress(int breakerId, BlockPos pos, int progress) {
+    public void destroyBlockPartially(int breakerId, int x, int y, int z, int progress) {
+    }
+
+    @Override
+    public void onStaticEntitiesChanged() {
     }
 }

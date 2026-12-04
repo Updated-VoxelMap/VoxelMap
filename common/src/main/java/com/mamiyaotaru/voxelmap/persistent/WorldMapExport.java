@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import com.github.bsideup.jabel.Desugar;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.overlay.OverlayMarker;
@@ -195,11 +196,11 @@ final class WorldMapExport {
             try {
                 Files.createDirectories(job.output().getParentFile().toPath());
                 render(map, job);
-                Minecraft.getMinecraft().addScheduledTask(() -> MessageUtils.chatInfo(I18n.format("worldmap.export.done", job.output().getPath())));
+                Legacy.addScheduledTask(() -> MessageUtils.chatInfo(I18n.format("worldmap.export.done", job.output().getPath())));
             } catch (Exception | OutOfMemoryError e) {
                 VoxelConstants.getLogger().error("Map export failed", e);
                 job.output().delete();
-                Minecraft.getMinecraft().addScheduledTask(() -> MessageUtils.chatInfo(I18n.format("worldmap.export.failed", String.valueOf(e.getMessage()))));
+                Legacy.addScheduledTask(() -> MessageUtils.chatInfo(I18n.format("worldmap.export.failed", String.valueOf(e.getMessage()))));
             } finally {
                 running.set(false);
             }

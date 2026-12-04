@@ -21,7 +21,7 @@ public final class DimensionType {
     }
 
     public static DimensionType of(WorldProvider provider) {
-        int id = provider.getDimensionId();
+        int id = provider.dimensionId;
         int providerType = id == 0 || id == -1 || id == 1 ? id : providerType(id);
         if (providerType == 0) {
             return OVERWORLD;
@@ -37,7 +37,7 @@ public final class DimensionType {
 
     public static String path(WorldProvider provider) {
         DimensionType type = of(provider);
-        int id = provider.getDimensionId();
+        int id = provider.dimensionId;
         if (id == 0 || id == -1 || id == 1) {
             return type.name;
         }

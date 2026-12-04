@@ -4,7 +4,7 @@ import com.google.common.collect.BiMap;
 import com.mamiyaotaru.voxelmap.persistent.Flattening;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.block.Block;
-import net.minecraft.block.state.IBlockState;
+import com.mamiyaotaru.voxelmap.legacy.IBlockState;
 import net.minecraft.init.Blocks;
 import org.jetbrains.annotations.Nullable;
 
@@ -25,12 +25,7 @@ public final class BlockStateParser {
 
     public static String stateString(IBlockState state) {
         Block block = state.getBlock();
-        int meta;
-        try {
-            meta = block.getMetaFromState(state);
-        } catch (RuntimeException e) {
-            meta = 0;
-        }
+        int meta = state.getMeta();
         return Flattening.stateKey(Block.getIdFromBlock(block) << 4 | meta & 15);
     }
 
@@ -73,10 +68,6 @@ public final class BlockStateParser {
         if (block == null || block == Blocks.air && legacy != 0) {
             return null;
         }
-        try {
-            return block.getStateFromMeta(legacy & 15);
-        } catch (RuntimeException e) {
-            return block.getDefaultState();
-        }
+        return IBlockState.of(block, legacy & 15);
     }
 }

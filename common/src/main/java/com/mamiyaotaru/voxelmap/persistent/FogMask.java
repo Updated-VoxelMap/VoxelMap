@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import com.mamiyaotaru.voxelmap.util.ARGB;
 
 import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
@@ -88,12 +89,12 @@ final class FogMask {
 
     static ResourceLocation register(ResourceLocation id, NativeImage mask) {
         if (mask == null) {
-            Minecraft.getMinecraft().getTextureManager().deleteTexture(id);
+            Legacy.deleteTexture(Minecraft.getMinecraft().getTextureManager(), id);
             return null;
         }
         ConfiguredDynamicTexture texture = new ConfiguredDynamicTexture(() -> "VoxelMap fog mask", mask);
         texture.setSampler(RenderUtils.getSampler(true, false));
-        Minecraft.getMinecraft().getTextureManager().deleteTexture(id);
+        Legacy.deleteTexture(Minecraft.getMinecraft().getTextureManager(), id);
         Minecraft.getMinecraft().getTextureManager().loadTexture(id, texture);
         return id;
     }

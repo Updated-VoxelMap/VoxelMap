@@ -6,9 +6,6 @@ import com.mamiyaotaru.voxelmap.entityrender.armors.ArmorVariantDataFactory;
 import com.mamiyaotaru.voxelmap.entityrender.variants.EnderDragonVariantDataFactory;
 import com.mamiyaotaru.voxelmap.entityrender.variants.EntityVariantData;
 import com.mamiyaotaru.voxelmap.entityrender.variants.EntityVariantDataFactory;
-import com.mamiyaotaru.voxelmap.entityrender.variants.HorseVariantDataFactory;
-import com.mamiyaotaru.voxelmap.entityrender.variants.TropicalFishVariantDataFactory;
-import com.mamiyaotaru.voxelmap.entityrender.variants.VillagerVariantDataFactory;
 import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
 import com.mamiyaotaru.voxelmap.rendering.VoxelMapPipelines;
 import com.mamiyaotaru.voxelmap.textures.Sprite;
@@ -24,34 +21,34 @@ import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ForkJoinPool;
 import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.core.Registry;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.entity.AbstractClientPlayer;
+import net.minecraft.client.renderer.entity.Render;
+import net.minecraft.util.ResourceLocation;
 import com.mamiyaotaru.voxelmap.util.Resource;
-import net.minecraft.Util;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.animal.Pufferfish;
-import net.minecraft.world.item.ArmorItem;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.monster.EntityEnderman;
+import net.minecraft.entity.boss.EntityDragon;
+import net.minecraft.init.Items;
+import net.minecraft.inventory.EntityEquipmentSlot;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemArmor;
+import net.minecraft.item.ItemStack;
+import net.minecraftforge.fml.common.registry.ForgeRegistries;
 
 public class EntityMapImageManager {
     public static final ResourceLocation resourceTextureAtlasMarker = new ResourceLocation(VoxelConstants.MOD_ID, "atlas/mobs");
-    private final Minecraft minecraft = Minecraft.getInstance();
+    private final Minecraft minecraft = Minecraft.getMinecraft();
     private final TextureAtlas textureAtlas;
     private final StringBuilder stringBuilder = new StringBuilder();
 
-    private final HashMap<EntityType<?>, EntityVariantDataFactory> entityVariantDataFactories = new HashMap<>();
+    private final HashMap<Class<? extends Entity>, EntityVariantDataFactory> entityVariantDataFactories = new HashMap<>();
     private final HashMap<Item, ArmorVariantDataFactory> armorVariantDataFactories = new HashMap<>();
-    private final HashMap<EntityType<?>, Properties> customMobProperties = new HashMap<>();
-    private final Set<EntityType<?>> failedIconTypes = new HashSet<>();
+    private final HashMap<Class<? extends Entity>, Properties> customMobProperties = new HashMap<>();
+    private final Set<Class<? extends Entity>> failedIconTypes = new HashSet<>();
 
     private final EntityMeshBuilder meshBuilder = new EntityMeshBuilder();
     private final EntityMeshRenderer meshRenderer = new EntityMeshRenderer();
@@ -80,19 +77,14 @@ public class EntityMapImageManager {
         customMobProperties.clear();
         failedIconTypes.clear();
 
-        addVariantDataFactory(new EntityVariantDataFactory(EntityType.DROWNED, new ResourceLocation("textures/entity/zombie/drowned_outer_layer.png"), 0xFFFFFFFF));
-        addVariantDataFactory(new EntityVariantDataFactory(EntityType.ENDERMAN, new ResourceLocation("textures/entity/enderman/enderman_eyes.png"), 0xFFFFFFFF));
-        addVariantDataFactory(new EnderDragonVariantDataFactory(EntityType.ENDER_DRAGON));
-        addVariantDataFactory(new HorseVariantDataFactory(EntityType.HORSE));
-        addVariantDataFactory(new TropicalFishVariantDataFactory(EntityType.TROPICAL_FISH));
-        addVariantDataFactory(new VillagerVariantDataFactory(EntityType.VILLAGER));
-        addVariantDataFactory(new VillagerVariantDataFactory(EntityType.ZOMBIE_VILLAGER));
+        addVariantDataFactory(new EntityVariantDataFactory(EntityEnderman.class, new ResourceLocation("textures/entity/enderman/enderman_eyes.png"), 0xFFFFFFFF));
+        addVariantDataFactory(new EnderDragonVariantDataFactory(EntityDragon.class));
 
         addVariantDataFactory(new ArmorVariantDataFactory(Items.LEATHER_HELMET, new ResourceLocation("textures/models/armor/leather_layer_1_overlay.png"), 0xFFFFFFFF));
 
         if (VoxelConstants.DEBUG) {
             VoxelConstants.getLogger().info("EntityMapImageManager: Resetting");
-            Registry.ENTITY_TYPE.forEach(t -> requestImageForMobType(t, true));
+            ForgeRegistries.ENTITIES.getValuesCollection().forEach(t -> requestImageForMobType(t.getEntityClass(), true));
         }
     }
 
@@ -107,12 +99,7 @@ public class EntityMapImageManager {
 
         // Common state
         stringBuilder.append(",scale:").append(getUniqueMobScale(entity));
-        stringBuilder.append(",isBaby:").append(entity instanceof LivingEntity le && le.isBaby());
-
-        // Unique state
-        if (entity instanceof Pufferfish pufferfish) {
-            stringBuilder.append(",puffState:").append(pufferfish.getPuffState());
-        }
+        stringBuilder.append(",isBaby:").append(entity instanceof EntityLivingBase le && le.isChild());
 
         return stringBuilder.deleteCharAt(0).toString();
     }
@@ -122,14 +109,14 @@ public class EntityMapImageManager {
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
-    private VariantDataHolder getOrCreateVariantData(Entity entity, EntityRenderer renderer, boolean addBorder) {
+    private VariantDataHolder getOrCreateVariantData(Entity entity, Render renderer, boolean addBorder) {
         if (entity instanceof AbstractClientPlayer player) {
-            return new EntityVariantData(entity.getType(), "", player.getSkinTextureLocation(), 0xFFFFFFFF, addBorder);
+            return new EntityVariantData(EntityTypes.of(entity), "", player.getLocationSkin(), 0xFFFFFFFF, addBorder);
         }
 
         String id = getMobIdentifier(entity);
 
-        EntityVariantDataFactory factory = entityVariantDataFactories.get(entity.getType());
+        EntityVariantDataFactory factory = entityVariantDataFactories.get(EntityTypes.of(entity));
         if (factory != null) {
             EntityVariantData data = factory.create(entity, renderer, id, addBorder);
             if (data != null) {
@@ -139,27 +126,27 @@ public class EntityMapImageManager {
         return EntityVariantDataFactory.createSimple(entity, renderer, id, addBorder);
     }
 
-    public Sprite requestImageForMobType(EntityType<?> type, boolean addBorder) {
+    public Sprite requestImageForMobType(Class<? extends Entity> type, boolean addBorder) {
         try {
-            if (minecraft.level != null && type.create(minecraft.level) instanceof LivingEntity entity) {
-                entity.setId(-1);
+            if (minecraft.world != null && EntityTypes.create(type, minecraft.world) instanceof EntityLivingBase entity) {
+                entity.setEntityId(-1);
                 return requestImageForMob(entity, addBorder);
             }
         } catch (Exception e) {
-            VoxelConstants.getLogger().warn("Failed to load entity for icon: {}", type.getDescriptionId());
+            VoxelConstants.getLogger().warn("Failed to load entity for icon: {}", EntityTypes.getDescriptionId(type));
         }
         return null;
     }
 
     public Sprite requestImageForMob(Entity entity, boolean addBorder) {
-        if (failedIconTypes.contains(entity.getType())) {
+        if (failedIconTypes.contains(EntityTypes.of(entity))) {
             return fallbackIcon(entity);
         }
         try {
             return renderImageForMob(entity, addBorder);
         } catch (RuntimeException | LinkageError e) {
-            failedIconTypes.add(entity.getType());
-            VoxelConstants.getLogger().warn("Failed to create the radar icon of {}", entity.getType().getDescriptionId(), e);
+            failedIconTypes.add(EntityTypes.of(entity));
+            VoxelConstants.getLogger().warn("Failed to create the radar icon of {}", EntityTypes.getDescriptionId(EntityTypes.of(entity)), e);
             return fallbackIcon(entity);
         }
     }
@@ -169,12 +156,15 @@ public class EntityMapImageManager {
     }
 
     private Sprite renderImageForMob(Entity entity, boolean addBorder) {
-        Sprite customIcon = tryCustomMobIcon(entity.getType(), addBorder);
+        Sprite customIcon = tryCustomMobIcon(EntityTypes.of(entity), addBorder);
         if (customIcon != null && customIcon.getTextureData() != null && customIcon != textureAtlas.getMissingImage()) {
             return customIcon;
         }
 
-        EntityRenderer<?> baseRenderer = minecraft.getEntityRenderDispatcher().getRenderer(entity);
+        Render<Entity> baseRenderer = minecraft.getRenderManager().getEntityRenderObject(entity);
+        if (baseRenderer == null) {
+            throw new IllegalStateException("No renderer for " + entity.getClass().getName());
+        }
         VariantDataHolder dataHolder = getOrCreateVariantData(entity, baseRenderer, addBorder);
 
         Sprite existing = textureAtlas.getAtlasSpriteIncludingYetToBeStitched(dataHolder);
@@ -187,7 +177,7 @@ public class EntityMapImageManager {
 
         boolean lastShaderRendering = RenderUtils.setShaderRendering(false);
         try {
-            meshRenderer.setupMatrix(1.0F / getUniqueMobScale(entity), getCustomMobProperties(entity.getType()));
+            meshRenderer.setupMatrix(1.0F / getUniqueMobScale(entity), getCustomMobProperties(EntityTypes.of(entity)));
             meshRenderer.beginBatch(VoxelMapPipelines.ENTITY_ICON, dataHolder);
             meshBuilder.buildEntityMeshes(meshRenderer.matrix(), meshRenderer.vertexBuffer(), entity, baseRenderer);
             meshRenderer.endBatch((image) -> postProcessRenderedMobImage(entity, sprite, image, addBorder));
@@ -198,12 +188,12 @@ public class EntityMapImageManager {
         return sprite;
     }
 
-    public Properties getCustomMobProperties(EntityType<?> type) {
+    public Properties getCustomMobProperties(Class<? extends Entity> type) {
         if (customMobProperties.containsKey(type)) {
             return customMobProperties.get(type);
         }
 
-        String entityId = type.getDescriptionId();
+        String entityId = EntityTypes.getDescriptionId(type);
         ResourceLocation filePath = new ResourceLocation(VoxelConstants.MOD_ID, "configs/radar_icon/" + entityId + ".properties");
         Optional<Resource> resource = Resource.get(minecraft.getResourceManager(), filePath);
 
@@ -219,8 +209,8 @@ public class EntityMapImageManager {
         return properties;
     }
 
-    private Sprite tryCustomMobIcon(EntityType<?> type, boolean addBorder) {
-        String entityId = type.getDescriptionId();
+    private Sprite tryCustomMobIcon(Class<? extends Entity> type, boolean addBorder) {
+        String entityId = EntityTypes.getDescriptionId(type);
         String iconId = entityId + "(custom" + (addBorder ? ",outlined)" : ")");
         Sprite existing = textureAtlas.getAtlasSpriteIncludingYetToBeStitched(iconId);
         if (existing != null && existing != textureAtlas.getMissingImage()) {
@@ -249,7 +239,7 @@ public class EntityMapImageManager {
     }
 
     private void postProcessRenderedMobImage(Entity entity, Sprite sprite, BufferedImage image2, boolean addBorder) {
-        Util.backgroundExecutor().execute(() -> {
+        ForkJoinPool.commonPool().execute(() -> {
             BufferedImage image = image2;
 
             image = ImageUtils.trim(image);
@@ -284,7 +274,7 @@ public class EntityMapImageManager {
 
     public Sprite requestImageForArmor(Entity entity, boolean addBorder) {
         ItemStack itemStack;
-        if (!(entity instanceof LivingEntity livingEntity) || (itemStack = livingEntity.getItemBySlot(EquipmentSlot.HEAD)).isEmpty()) {
+        if (!(entity instanceof EntityLivingBase livingEntity) || (itemStack = livingEntity.getItemStackFromSlot(EntityEquipmentSlot.HEAD)).isEmpty()) {
             return null;
         }
 
@@ -296,7 +286,7 @@ public class EntityMapImageManager {
         }
         Sprite sprite = textureAtlas.registerEmptyIcon(dataHolder);
 
-        meshRenderer.setupMatrix(1.0F, getCustomMobProperties(entity.getType()));
+        meshRenderer.setupMatrix(1.0F, getCustomMobProperties(EntityTypes.of(entity)));
         meshRenderer.beginBatch(VoxelMapPipelines.ENTITY_ICON_CULLED, dataHolder);
         meshBuilder.buildArmorMeshes(meshRenderer.matrix(), meshRenderer.vertexBuffer(), itemStack);
         meshRenderer.endBatch((image) ->  postProcessRenderedArmorImage(itemStack, sprite, image, addBorder));
@@ -305,11 +295,11 @@ public class EntityMapImageManager {
     }
 
     private void postProcessRenderedArmorImage(ItemStack itemStack, Sprite sprite, BufferedImage image2, boolean addBorder) {
-        Util.backgroundExecutor().execute(() -> {
+        ForkJoinPool.commonPool().execute(() -> {
             BufferedImage image = image2;
 
             image = ImageUtils.trim(image);
-            boolean isHelmetItem = itemStack.getItem() instanceof ArmorItem;
+            boolean isHelmetItem = itemStack.getItem() instanceof ItemArmor;
             if (isHelmetItem) {
                 // Top align the helmet image
                 BufferedImage canvas = new BufferedImage(image.getWidth(), image.getWidth(), image.getType());

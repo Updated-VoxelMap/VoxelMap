@@ -7,13 +7,13 @@ import com.mamiyaotaru.voxelmap.rendering.VoxelMapRenderTypes;
 import com.mamiyaotaru.voxelmap.textures.Sprite;
 import com.mamiyaotaru.voxelmap.textures.TextureAtlas;
 import com.mamiyaotaru.voxelmap.util.Contact;
-import com.mojang.blaze3d.platform.NativeImage;
+import com.mamiyaotaru.voxelmap.entityrender.EntityTypes;
+import com.mamiyaotaru.voxelmap.legacy.NativeImage;
 import com.mamiyaotaru.voxelmap.rendering.Axis;
 import net.minecraft.client.Minecraft;
 import com.mamiyaotaru.voxelmap.util.TextureContents;
-import net.minecraft.core.Registry;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.client.resources.IResourceManager;
+import net.minecraft.util.ResourceLocation;
 import com.mamiyaotaru.voxelmap.util.ARGB;
 import org.joml.Matrix4fStack;
 
@@ -29,16 +29,16 @@ public class RadarSimple extends AbstractRadar {
     }
 
     @Override
-    public void onResourceManagerReload(ResourceManager resourceManager) {
+    public void onResourceManagerReload(IResourceManager resourceManager) {
         loadTexturePackIcons();
     }
 
     private void loadTexturePackIcons() {
         try {
             textureAtlas.reset();
-            NativeImage contact = TextureContents.load(Minecraft.getInstance().getResourceManager(), new ResourceLocation(VoxelConstants.MOD_ID, "images/radar/contact.png")).image();
+            NativeImage contact = TextureContents.load(Minecraft.getMinecraft().getResourceManager(), new ResourceLocation(VoxelConstants.MOD_ID, "images/radar/contact.png")).image();
             textureAtlas.registerIconForBufferedImage("contact", contact);
-            NativeImage facing = TextureContents.load(Minecraft.getInstance().getResourceManager(), new ResourceLocation(VoxelConstants.MOD_ID, "images/radar/contact_facing.png")).image();
+            NativeImage facing = TextureContents.load(Minecraft.getMinecraft().getResourceManager(), new ResourceLocation(VoxelConstants.MOD_ID, "images/radar/contact_facing.png")).image();
             textureAtlas.registerIconForBufferedImage("facing", facing);
             textureAtlas.stitch();
         } catch (Exception var4) {
@@ -65,7 +65,7 @@ public class RadarSimple extends AbstractRadar {
             try {
                 matrixStack.pushMatrix();
 
-                float facing = contact.entity.getYHeadRot();
+                float facing = contact.entity.getRotationYawHead();
                 if (mapOptions.rotates) {
                     facing -= minimapContext.direction;
                 } else if (mapOptions.oldNorth) {
@@ -92,7 +92,7 @@ public class RadarSimple extends AbstractRadar {
                     pass.submitQuad(matrixStack, facingIcon, x - 4.0F, y - 4.0F, 0.0F, 8.0F, 8.0F, color);
                 }
             } catch (Exception e) {
-                VoxelConstants.getLogger().error("Error rendering mob icon! " + e.getLocalizedMessage() + " contact type " + Registry.ENTITY_TYPE.getKey(contact.entity.getType()), e);
+                VoxelConstants.getLogger().error("Error rendering mob icon! " + e.getLocalizedMessage() + " contact type " + EntityTypes.getKey(EntityTypes.of(contact.entity)), e);
             } finally {
                 matrixStack.popMatrix();
             }

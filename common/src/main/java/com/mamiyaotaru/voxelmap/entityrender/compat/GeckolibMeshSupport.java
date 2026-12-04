@@ -1,94 +1,78 @@
 package com.mamiyaotaru.voxelmap.entityrender.compat;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mamiyaotaru.voxelmap.rendering.Axis;
-import com.mamiyaotaru.voxelmap.rendering.JomlMath;
-import java.lang.reflect.Method;
+import com.mamiyaotaru.voxelmap.legacy.Matrix3f;
+import com.mamiyaotaru.voxelmap.legacy.Matrix4f;
+import com.mamiyaotaru.voxelmap.legacy.PoseStack;
+import com.mamiyaotaru.voxelmap.legacy.Vector3f;
+import com.mamiyaotaru.voxelmap.legacy.VertexConsumer;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.world.entity.Entity;
+import java.util.Optional;
+import javax.vecmath.Tuple3f;
+import net.minecraft.client.renderer.entity.Render;
+import net.minecraft.entity.Entity;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.math.Vec3i;
 import org.jetbrains.annotations.Nullable;
-import software.bernie.geckolib3.core.IAnimatable;
-import software.bernie.geckolib3.core.snapshot.BoneSnapshot;
-import software.bernie.geckolib3.geo.render.built.GeoBone;
-import software.bernie.geckolib3.geo.render.built.GeoModel;
-import software.bernie.geckolib3.model.provider.GeoModelProvider;
-import software.bernie.geckolib3.util.RenderUtils;
 
-/**
- * Touches GeckoLib types directly, so it must only be loaded once GeckoLib is known to be present.
- * Go through {@link GeckolibCompat}, never through this class.
- */
 final class GeckolibMeshSupport {
-    /**
-     * Bone names to try, in order, when looking for something head-shaped. GeckoLib bone names are
-     * chosen by the model author, so this is a convention rather than a guarantee; models that use
-     * none of these fall back to rendering the whole entity.
-     */
     private static final String[] HEAD_BONE_NAMES = {"head", "Head", "head_parts", "neck", "neck1"};
+    private static final String ANIMATABLE_CLASS = "software.bernie.geckolib3.core.IAnimatable";
+    private static final String MODEL_PROVIDER_CLASS = "software.bernie.geckolib3.model.provider.GeoModelProvider";
 
-    private static final int LIGHT = LightTexture.pack(15, 15);
-    private static final int OVERLAY = OverlayTexture.NO_OVERLAY;
+    private static final int LIGHT = 15 << 4 | 15 << 20;
+    private static final int OVERLAY = 10 << 16;
 
-    private static Method getGeoModelProvider;
-    private static Method renderCubesOfBone;
+    private static Class<?> animatable;
+    private static Class<?> modelProvider;
 
     private GeckolibMeshSupport() {
     }
 
     @SuppressWarnings("rawtypes")
-    static boolean isGeoRenderer(EntityRenderer renderer) {
+    static boolean isGeoRenderer(Render renderer) {
         return GeckolibCompat.GEO_RENDERER.isInstance(renderer);
     }
 
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    static boolean buildEntityMeshes(PoseStack matrix, VertexConsumer buffer, Entity entity, EntityRenderer renderer) throws ReflectiveOperationException {
-        if (!(entity instanceof IAnimatable animatable)) {
+    @SuppressWarnings("rawtypes")
+    static boolean buildEntityMeshes(PoseStack matrix, VertexConsumer buffer, Entity entity, Render renderer) throws ReflectiveOperationException {
+        if (animatable == null) {
+            animatable = Class.forName(ANIMATABLE_CLASS, false, GeckolibMeshSupport.class.getClassLoader());
+            modelProvider = Class.forName(MODEL_PROVIDER_CLASS, false, GeckolibMeshSupport.class.getClassLoader());
+        }
+        if (!animatable.isInstance(entity)) {
             return false;
         }
 
-        if (getGeoModelProvider == null) {
-            getGeoModelProvider = GeckolibCompat.GEO_RENDERER.getMethod("getGeoModelProvider");
-            renderCubesOfBone = GeckolibCompat.GEO_RENDERER.getMethod("renderCubesOfBone", GeoBone.class, PoseStack.class, VertexConsumer.class, int.class, int.class, float.class, float.class, float.class, float.class);
-        }
-        Object geoRenderer = renderer;
-        GeoModelProvider geoModel = (GeoModelProvider) getGeoModelProvider.invoke(geoRenderer);
-        GeoModel model = geoModel.getModel(geoModel.getModelLocation(animatable));
+        Object geoModel = GeckolibCompat.GEO_RENDERER.getMethod("getGeoModelProvider").invoke(renderer);
+        Object location = modelProvider.getMethod("getModelLocation", Object.class).invoke(geoModel, entity);
+        Object model = modelProvider.getMethod("getModel", ResourceLocation.class).invoke(geoModel, location);
         if (model == null) {
             return false;
         }
 
         List<BonePose> savedPoses = new ArrayList<>();
-        for (GeoBone bone : model.topLevelBones) {
+        for (Object bone : bones(model, "topLevelBones")) {
             applyBindPose(bone, savedPoses);
         }
 
         matrix.pushPose();
         try {
-            // GeckoLib geometry is drawn upside down without this. Normally GeoRenderer#preRender
-            // and the entity renderer get there first, but they also apply the entity's yaw, pitch
-            // and death angle, which an icon must not have - so apply just the flip by hand.
-            matrix.mulPose(JomlMath.toMojang(Axis.ZP.rotationDegrees(180.0F)));
+            matrix.mulPose(Vector3f.ZP.rotationDegrees(180.0F));
 
-            // The bones are reset to their bind pose above. That matches what the vanilla path does,
-            // which zeroes out the head part's rotations before drawing it.
-            GeoBone head = findHeadBone(model);
+            Object head = findHeadBone(model);
             if (head != null) {
-                List<GeoBone> parents = new ArrayList<>();
-                for (GeoBone parent = head.getParent(); parent != null; parent = parent.getParent()) {
+                List<Object> parents = new ArrayList<>();
+                for (Object parent = get(head, "parent"); parent != null; parent = get(parent, "parent")) {
                     parents.add(0, parent);
                 }
-                for (GeoBone parent : parents) {
+                for (Object parent : parents) {
                     prepMatrixForBone(matrix, parent);
                 }
-                renderBone(geoRenderer, matrix, buffer, head);
+                renderBone(matrix, buffer, head);
             } else {
-                for (GeoBone bone : model.topLevelBones) {
-                    renderBone(geoRenderer, matrix, buffer, bone);
+                for (Object bone : bones(model, "topLevelBones")) {
+                    renderBone(matrix, buffer, bone);
                 }
             }
         } finally {
@@ -101,80 +85,145 @@ final class GeckolibMeshSupport {
         return true;
     }
 
-    @SuppressWarnings("rawtypes")
-    private static void renderBone(Object geoRenderer, PoseStack matrix, VertexConsumer buffer, GeoBone bone) throws ReflectiveOperationException {
+    private static void renderBone(PoseStack matrix, VertexConsumer buffer, Object bone) throws ReflectiveOperationException {
         matrix.pushPose();
         prepMatrixForBone(matrix, bone);
-        renderCubesOfBone.invoke(geoRenderer, bone, matrix, buffer, LIGHT, OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
-        if (!bone.childBonesAreHiddenToo()) {
-            for (GeoBone child : bone.childBones) {
-                renderBone(geoRenderer, matrix, buffer, child);
+        if (!(Boolean) call(bone, "isHidden")) {
+            for (Object cube : (List<?>) get(bone, "childCubes")) {
+                matrix.pushPose();
+                renderCube(matrix, buffer, cube);
+                matrix.popPose();
+            }
+        }
+        if (!(Boolean) call(bone, "childBonesAreHiddenToo")) {
+            for (Object child : bones(bone, "childBones")) {
+                renderBone(matrix, buffer, child);
             }
         }
         matrix.popPose();
     }
 
-    private static void prepMatrixForBone(PoseStack matrix, GeoBone bone) {
-        RenderUtils.translate(bone, matrix);
-        RenderUtils.moveToPivot(bone, matrix);
-        RenderUtils.rotate(bone, matrix);
-        RenderUtils.scale(bone, matrix);
-        RenderUtils.moveBackFromPivot(bone, matrix);
+    private static void renderCube(PoseStack matrix, VertexConsumer buffer, Object cube) throws ReflectiveOperationException {
+        Tuple3f pivot = (Tuple3f) get(cube, "pivot");
+        Tuple3f rotation = (Tuple3f) get(cube, "rotation");
+        matrix.translate(pivot.x / 16.0F, pivot.y / 16.0F, pivot.z / 16.0F);
+        matrix.mulPose(Vector3f.ZP.rotation(rotation.z));
+        matrix.mulPose(Vector3f.YP.rotation(rotation.y));
+        matrix.mulPose(Vector3f.XP.rotation(rotation.x));
+        matrix.translate(-pivot.x / 16.0F, -pivot.y / 16.0F, -pivot.z / 16.0F);
+
+        Matrix4f pose = matrix.last().pose();
+        Matrix3f normalMatrix = matrix.last().normal();
+        for (Object quad : (Object[]) get(cube, "quads")) {
+            if (quad == null) {
+                continue;
+            }
+            Vec3i normal = (Vec3i) get(quad, "normal");
+            for (Object vertex : (Object[]) get(quad, "vertices")) {
+                Tuple3f position = (Tuple3f) get(vertex, "position");
+                buffer.vertex(pose, position.x, position.y, position.z)
+                        .color(1.0F, 1.0F, 1.0F, 1.0F)
+                        .uv((Float) get(vertex, "textureU"), (Float) get(vertex, "textureV"))
+                        .overlayCoords(OVERLAY)
+                        .uv2(LIGHT)
+                        .normal(normalMatrix, normal.getX(), normal.getY(), normal.getZ())
+                        .endVertex();
+            }
+        }
     }
 
-    private static void applyBindPose(GeoBone bone, List<BonePose> savedPoses) {
-        savedPoses.add(new BonePose(bone));
-        BoneSnapshot initial = bone.getInitialSnapshot();
-        if (initial != null) {
-            bone.setRotation(initial.rotationValueX, initial.rotationValueY, initial.rotationValueZ);
-            bone.setPosition(initial.positionOffsetX, initial.positionOffsetY, initial.positionOffsetZ);
-            bone.setScale(initial.scaleValueX, initial.scaleValueY, initial.scaleValueZ);
+    private static void prepMatrixForBone(PoseStack matrix, Object bone) throws ReflectiveOperationException {
+        matrix.translate(-floatCall(bone, "getPositionX") / 16.0F, floatCall(bone, "getPositionY") / 16.0F, floatCall(bone, "getPositionZ") / 16.0F);
+        float pivotX = (Float) get(bone, "rotationPointX") / 16.0F;
+        float pivotY = (Float) get(bone, "rotationPointY") / 16.0F;
+        float pivotZ = (Float) get(bone, "rotationPointZ") / 16.0F;
+        matrix.translate(pivotX, pivotY, pivotZ);
+        float rotZ = floatCall(bone, "getRotationZ");
+        float rotY = floatCall(bone, "getRotationY");
+        float rotX = floatCall(bone, "getRotationX");
+        if (rotZ != 0.0F) {
+            matrix.mulPose(Vector3f.ZP.rotation(rotZ));
         }
-        for (GeoBone child : bone.childBones) {
+        if (rotY != 0.0F) {
+            matrix.mulPose(Vector3f.YP.rotation(rotY));
+        }
+        if (rotX != 0.0F) {
+            matrix.mulPose(Vector3f.XP.rotation(rotX));
+        }
+        matrix.scale(floatCall(bone, "getScaleX"), floatCall(bone, "getScaleY"), floatCall(bone, "getScaleZ"));
+        matrix.translate(-pivotX, -pivotY, -pivotZ);
+    }
+
+    private static void applyBindPose(Object bone, List<BonePose> savedPoses) throws ReflectiveOperationException {
+        savedPoses.add(new BonePose(bone));
+        Object initial = call(bone, "getInitialSnapshot");
+        if (initial != null) {
+            set(bone, "setRotationX", (Float) get(initial, "rotationValueX"));
+            set(bone, "setRotationY", (Float) get(initial, "rotationValueY"));
+            set(bone, "setRotationZ", (Float) get(initial, "rotationValueZ"));
+            set(bone, "setPositionX", (Float) get(initial, "positionOffsetX"));
+            set(bone, "setPositionY", (Float) get(initial, "positionOffsetY"));
+            set(bone, "setPositionZ", (Float) get(initial, "positionOffsetZ"));
+            set(bone, "setScaleX", (Float) get(initial, "scaleValueX"));
+            set(bone, "setScaleY", (Float) get(initial, "scaleValueY"));
+            set(bone, "setScaleZ", (Float) get(initial, "scaleValueZ"));
+        }
+        for (Object child : bones(bone, "childBones")) {
             applyBindPose(child, savedPoses);
         }
     }
 
     @Nullable
-    private static GeoBone findHeadBone(GeoModel model) {
+    private static Object findHeadBone(Object model) throws ReflectiveOperationException {
         for (String name : HEAD_BONE_NAMES) {
-            GeoBone bone = model.getBone(name).orElse(null);
-            if (bone != null) {
-                return bone;
+            Optional<?> bone = (Optional<?>) model.getClass().getMethod("getBone", String.class).invoke(model, name);
+            if (bone.isPresent()) {
+                return bone.get();
             }
         }
         return null;
     }
 
-    private static final class BonePose {
-        private final GeoBone bone;
-        private final float rotX;
-        private final float rotY;
-        private final float rotZ;
-        private final float posX;
-        private final float posY;
-        private final float posZ;
-        private final float scaleX;
-        private final float scaleY;
-        private final float scaleZ;
+    private static List<?> bones(Object owner, String field) throws ReflectiveOperationException {
+        return (List<?>) get(owner, field);
+    }
 
-        private BonePose(GeoBone bone) {
+    private static Object get(Object owner, String field) throws ReflectiveOperationException {
+        return owner.getClass().getField(field).get(owner);
+    }
+
+    private static Object call(Object owner, String method) throws ReflectiveOperationException {
+        return owner.getClass().getMethod(method).invoke(owner);
+    }
+
+    private static float floatCall(Object owner, String method) throws ReflectiveOperationException {
+        return (Float) call(owner, method);
+    }
+
+    private static void set(Object owner, String method, float value) throws ReflectiveOperationException {
+        owner.getClass().getMethod(method, float.class).invoke(owner, value);
+    }
+
+    private static final class BonePose {
+        private static final String[] PROPERTIES = {"RotationX", "RotationY", "RotationZ", "PositionX", "PositionY", "PositionZ", "ScaleX", "ScaleY", "ScaleZ"};
+
+        private final Object bone;
+        private final float[] values = new float[PROPERTIES.length];
+
+        private BonePose(Object bone) throws ReflectiveOperationException {
             this.bone = bone;
-            this.rotX = bone.getRotationX();
-            this.rotY = bone.getRotationY();
-            this.rotZ = bone.getRotationZ();
-            this.posX = bone.getPositionX();
-            this.posY = bone.getPositionY();
-            this.posZ = bone.getPositionZ();
-            this.scaleX = bone.getScaleX();
-            this.scaleY = bone.getScaleY();
-            this.scaleZ = bone.getScaleZ();
+            for (int i = 0; i < PROPERTIES.length; i++) {
+                values[i] = floatCall(bone, "get" + PROPERTIES[i]);
+            }
         }
 
         private void restore() {
-            bone.setRotation(rotX, rotY, rotZ);
-            bone.setPosition(posX, posY, posZ);
-            bone.setScale(scaleX, scaleY, scaleZ);
+            try {
+                for (int i = 0; i < PROPERTIES.length; i++) {
+                    set(bone, "set" + PROPERTIES[i], values[i]);
+                }
+            } catch (ReflectiveOperationException ignored) {
+            }
         }
     }
 }

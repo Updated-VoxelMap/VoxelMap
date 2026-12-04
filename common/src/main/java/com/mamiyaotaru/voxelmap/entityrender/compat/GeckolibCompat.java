@@ -1,10 +1,10 @@
 package com.mamiyaotaru.voxelmap.entityrender.compat;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.world.entity.Entity;
+import com.mamiyaotaru.voxelmap.legacy.PoseStack;
+import com.mamiyaotaru.voxelmap.legacy.VertexConsumer;
+import net.minecraft.client.renderer.entity.Render;
+import net.minecraft.entity.Entity;
 
 /**
  * Entry point for GeckoLib support. GeckoLib is a compile-only dependency, so this class must not
@@ -26,7 +26,7 @@ public final class GeckolibCompat {
 
     /** True if this renderer draws through GeckoLib rather than through vanilla model parts. */
     @SuppressWarnings("rawtypes")
-    public static boolean isGeoRenderer(EntityRenderer renderer) {
+    public static boolean isGeoRenderer(Render renderer) {
         return AVAILABLE && GeckolibMeshSupport.isGeoRenderer(renderer);
     }
 
@@ -35,7 +35,7 @@ public final class GeckolibCompat {
      * into the given buffer. Returns false if nothing was drawn.
      */
     @SuppressWarnings("rawtypes")
-    public static boolean buildEntityMeshes(PoseStack matrix, VertexConsumer buffer, Entity entity, EntityRenderer renderer) {
+    public static boolean buildEntityMeshes(PoseStack matrix, VertexConsumer buffer, Entity entity, Render renderer) {
         if (!isGeoRenderer(renderer)) {
             return false;
         }

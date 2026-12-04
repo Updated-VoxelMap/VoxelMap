@@ -2,6 +2,7 @@ package com.mamiyaotaru.voxelmap;
 
 import com.github.bsideup.jabel.Desugar;
 import com.mamiyaotaru.voxelmap.entityrender.EntityMapImageManager;
+import com.mamiyaotaru.voxelmap.entityrender.EntityTypes;
 import com.mamiyaotaru.voxelmap.interfaces.AbstractRadar;
 import com.mamiyaotaru.voxelmap.rendering.SubmitPass;
 import com.mamiyaotaru.voxelmap.rendering.VoxelMapRenderTypes;
@@ -12,20 +13,21 @@ import com.mamiyaotaru.voxelmap.util.VoxelMapMobCategory;
 import com.mamiyaotaru.voxelmap.rendering.Axis;
 import java.util.HashMap;
 import java.util.Properties;
-import net.minecraft.network.chat.TextColor;
-import net.minecraft.core.Registry;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.client.resources.IResourceManager;
 import com.mamiyaotaru.voxelmap.util.ARGB;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.player.PlayerModelPart;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EnumPlayerModelParts;
+import net.minecraft.scoreboard.Team;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.text.Style;
+import net.minecraft.util.text.TextComponentString;
+import net.minecraft.util.text.TextFormatting;
 import org.joml.Matrix4fStack;
 
 public class Radar extends AbstractRadar {
     private final EntityMapImageManager entityMapImageManager;
-    private final HashMap<EntityType<?>, MobIconConfig> iconConfigs = new HashMap<>();
+    private final HashMap<Class<? extends Entity>, MobIconConfig> iconConfigs = new HashMap<>();
 
     public Radar() {
         super();
@@ -33,7 +35,7 @@ public class Radar extends AbstractRadar {
     }
 
     @Override
-    public void onResourceManagerReload(ResourceManager resourceManager) {
+    public void onResourceManagerReload(IResourceManager resourceManager) {
         entityMapImageManager.reset();
     }
 
@@ -49,12 +51,12 @@ public class Radar extends AbstractRadar {
             contact.name = radarOptions.showFullEntityNames ? contact.entity.getDisplayName() : getSimplifiedName(contact);
         }
 
-        if (contact.entity.getVehicle() != null && isEntityShown(contact.entity.getVehicle())) {
+        if (contact.entity.getRidingEntity() != null && isEntityShown(contact.entity.getRidingEntity())) {
             contact.yFudge = 1;
         }
 
-        String scrubbedName = TextUtils.scrubCodes(contact.entity.getName().getString());
-        if ((scrubbedName.equals("Dinnerbone") || scrubbedName.equals("Grumm")) && (!(contact.entity instanceof Player player) || player.isModelPartShown(PlayerModelPart.CAPE))) {
+        String scrubbedName = TextUtils.scrubCodes(contact.entity.getName());
+        if ((scrubbedName.equals("Dinnerbone") || scrubbedName.equals("Grumm")) && (!(contact.entity instanceof EntityPlayer player) || player.isWearing(EnumPlayerModelParts.CAPE))) {
             contact.rotationFactor += 180;
         }
 
@@ -114,7 +116,7 @@ public class Radar extends AbstractRadar {
 
                 float zOffset = (i % 1000) * 0.1F; // 0.0 - 100.0
                 float yOffset = 0.0F;
-                if (contact.entity.getVehicle() != null && isEntityShown(contact.entity.getVehicle())) {
+                if (contact.entity.getRidingEntity() != null && isEntityShown(contact.entity.getRidingEntity())) {
                     yOffset = -4.0F;
                 }
 
@@ -141,7 +143,7 @@ public class Radar extends AbstractRadar {
                     matrixStack.popMatrix();
                 }
             } catch (Exception e) {
-                VoxelConstants.getLogger().error("Error rendering mob icon! " + e.getLocalizedMessage() + " contact type " + Registry.ENTITY_TYPE.getKey(contact.entity.getType()), e);
+                VoxelConstants.getLogger().error("Error rendering mob icon! " + e.getLocalizedMessage() + " contact type " + EntityTypes.getKey(EntityTypes.of(contact.entity)), e);
             } finally {
                 matrixStack.popMatrix();
             }
@@ -150,15 +152,16 @@ public class Radar extends AbstractRadar {
         matrixStack.popMatrix();
     }
 
-    private Component getSimplifiedName(Contact contact) {
-        MutableComponent copy = contact.entity.getName().copy();
-        copy.withStyle(style -> style.withColor(TextColor.fromRgb(contact.entity.getTeamColor())));
+    private ITextComponent getSimplifiedName(Contact contact) {
+        ITextComponent copy = new TextComponentString(contact.entity.getName());
+        Team team = contact.entity.getTeam();
+        copy.setStyle(new Style().setColor(team != null && team.getColor().isColor() ? team.getColor() : TextFormatting.WHITE));
 
         return copy;
     }
 
     private MobIconConfig getIconConfig(Contact contact) {
-        return iconConfigs.computeIfAbsent(contact.entity.getType(), key -> {
+        return iconConfigs.computeIfAbsent(EntityTypes.of(contact.entity), key -> {
             Properties properties = entityMapImageManager.getCustomMobProperties(key);
             float armorOffset = Float.parseFloat(properties.getProperty("helmetOffset", "0.0"));
 

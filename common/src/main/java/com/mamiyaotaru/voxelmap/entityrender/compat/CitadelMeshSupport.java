@@ -1,16 +1,15 @@
 package com.mamiyaotaru.voxelmap.entityrender.compat;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mamiyaotaru.voxelmap.entityrender.ModelPartAccess;
+import com.mamiyaotaru.voxelmap.legacy.PoseStack;
+import com.mamiyaotaru.voxelmap.legacy.VertexConsumer;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.function.BiConsumer;
-import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.client.renderer.entity.LivingEntityRenderer;
-import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.model.ModelBase;
+import net.minecraft.client.model.ModelRenderer;
+import net.minecraft.client.renderer.entity.Render;
+import net.minecraft.client.renderer.entity.RenderLivingBase;
 import org.jetbrains.annotations.Nullable;
 
 final class CitadelMeshSupport {
@@ -18,8 +17,8 @@ final class CitadelMeshSupport {
     private static final String ADVANCED_ENTITY_MODEL_CLASS = "com.github.alexthe666.citadel.client.model.AdvancedEntityModel";
     private static final String ADVANCED_MODEL_BOX_CLASS = "com.github.alexthe666.citadel.client.model.AdvancedModelBox";
 
-    private static final int LIGHT = LightTexture.pack(15, 15);
-    private static final int OVERLAY = OverlayTexture.NO_OVERLAY;
+    private static final int LIGHT = 15 << 4 | 15 << 20;
+    private static final int OVERLAY = 10 << 16;
 
     private static Class<?> advancedEntityModel;
     private static Method resetToDefaultPose;
@@ -30,7 +29,7 @@ final class CitadelMeshSupport {
     }
 
     @SuppressWarnings("rawtypes")
-    static boolean buildEntityMeshes(PoseStack matrix, VertexConsumer buffer, EntityRenderer renderer) throws ReflectiveOperationException {
+    static boolean buildEntityMeshes(PoseStack matrix, VertexConsumer buffer, Render renderer) throws ReflectiveOperationException {
         if (advancedEntityModel == null) {
             ClassLoader loader = CitadelMeshSupport.class.getClassLoader();
             advancedEntityModel = Class.forName(ADVANCED_ENTITY_MODEL_CLASS, false, loader);
@@ -38,27 +37,27 @@ final class CitadelMeshSupport {
             getAllParts = advancedEntityModel.getMethod("getAllParts");
             boxName = Class.forName(ADVANCED_MODEL_BOX_CLASS, false, loader).getField("boxName");
         }
-        if (!(renderer instanceof LivingEntityRenderer livingRenderer) || !advancedEntityModel.isInstance(livingRenderer.getModel())) {
+        if (!(renderer instanceof RenderLivingBase livingRenderer) || !advancedEntityModel.isInstance(livingRenderer.getMainModel())) {
             return false;
         }
 
-        EntityModel<?> model = livingRenderer.getModel();
+        ModelBase model = livingRenderer.getMainModel();
         resetToDefaultPose.invoke(model);
-        ModelPart headBox = findHeadBox(model);
+        ModelRenderer headBox = findHeadBox(model);
         BiConsumer<PoseStack, VertexConsumer> render = headBox != null
-                ? (pose, consumer) -> headBox.render(pose, consumer, LIGHT, OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F)
-                : (pose, consumer) -> model.renderToBuffer(pose, consumer, LIGHT, OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
+                ? (pose, consumer) -> ModelPartAccess.render(headBox, pose, consumer, LIGHT, OVERLAY)
+                : (pose, consumer) -> ModelPartAccess.rootParts(model).forEach(part -> ModelPartAccess.render(part, pose, consumer, LIGHT, OVERLAY));
 
         return IconBounds.renderScaled(matrix, buffer, render);
     }
 
     @Nullable
-    private static ModelPart findHeadBox(EntityModel<?> model) throws ReflectiveOperationException {
+    private static ModelRenderer findHeadBox(ModelBase model) throws ReflectiveOperationException {
         Iterable<?> parts = (Iterable<?>) getAllParts.invoke(model);
         for (String name : HEAD_BOX_NAMES) {
             for (Object part : parts) {
                 if (name.equalsIgnoreCase((String) boxName.get(part))) {
-                    return (ModelPart) part;
+                    return (ModelRenderer) part;
                 }
             }
         }

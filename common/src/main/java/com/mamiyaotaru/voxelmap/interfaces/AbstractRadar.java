@@ -3,6 +3,7 @@ package com.mamiyaotaru.voxelmap.interfaces;
 import com.mamiyaotaru.voxelmap.MapSettingsManager;
 import com.mamiyaotaru.voxelmap.RadarSettingsManager;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
+import com.mamiyaotaru.voxelmap.entityrender.EntityTypes;
 import com.mamiyaotaru.voxelmap.entityrender.compat.AlexsMobsCompat;
 import com.mamiyaotaru.voxelmap.rendering.SubmitPass;
 import com.mamiyaotaru.voxelmap.util.Contact;
@@ -10,15 +11,14 @@ import com.mamiyaotaru.voxelmap.util.MinimapContext;
 import com.mamiyaotaru.voxelmap.util.VoxelMapMobCategory;
 import java.util.ArrayList;
 import net.minecraft.client.Minecraft;
-import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.client.resources.IResourceManager;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
 import org.joml.Matrix4fStack;
 
 public abstract class AbstractRadar implements IReloadListener {
-    protected final Minecraft minecraft = Minecraft.getInstance();
+    protected final Minecraft minecraft = Minecraft.getMinecraft();
     protected final MapSettingsManager mapOptions;
     protected final RadarSettingsManager radarOptions;
 
@@ -34,7 +34,7 @@ public abstract class AbstractRadar implements IReloadListener {
     }
 
     @Override
-    public abstract void onResourceManagerReload(ResourceManager resourceManager);
+    public abstract void onResourceManagerReload(IResourceManager resourceManager);
 
     public abstract void renderMapMobs(SubmitPass pass, Matrix4fStack matrixStack, Contact.DisplayState displayState, int x, int y, int scScale, float scaleProj);
 
@@ -69,20 +69,20 @@ public abstract class AbstractRadar implements IReloadListener {
         calculateMobsPart = (calculateMobsPart + 1) & 7;
         contacts.removeIf(e -> (e.uuid.getLeastSignificantBits() & 7) == calculateMobsPart);
 
-        Iterable<Entity> entities = VoxelConstants.getClientWorld().entitiesForRendering();
+        Iterable<Entity> entities = VoxelConstants.getClientWorld().loadedEntityList;
 
         for (Entity entity : entities) {
-            if ((entity.getUUID().getLeastSignificantBits() & 7) != calculateMobsPart) {
+            if ((entity.getUniqueID().getLeastSignificantBits() & 7) != calculateMobsPart) {
                 continue;
             }
             try {
-                if (radarOptions.isMobEnabled(entity.getType()) && isEntityShown(entity)) {
-                    double wayX = minimapContext.playerX - entity.getX();
-                    double wayZ = minimapContext.playerZ - entity.getZ();
-                    double wayY = minimapContext.playerY - entity.getY();
+                if (radarOptions.isMobEnabled(EntityTypes.of(entity)) && isEntityShown(entity)) {
+                    double wayX = minimapContext.playerX - entity.posX;
+                    double wayZ = minimapContext.playerZ - entity.posZ;
+                    double wayY = minimapContext.playerY - entity.posY;
 
                     if (isInRange(entity, wayX, wayY, wayZ, 5.0)) {
-                        Contact contact = new Contact((LivingEntity) entity, VoxelMapMobCategory.forEntity(entity));
+                        Contact contact = new Contact((EntityLivingBase) entity, VoxelMapMobCategory.forEntity(entity));
                         initContact(contact);
                         contacts.add(contact);
                     }
@@ -117,8 +117,8 @@ public abstract class AbstractRadar implements IReloadListener {
         double wayY = minimapContext.playerY - contact.y;
 
         if (!isInRange(contact.entity, wayX, wayY, wayZ, 0.0F)
-            || (radarOptions.hideSneakingPlayers && contact.entity instanceof Player player && player.isCrouching())
-            || (radarOptions.hideInvisibleEntities && contact.entity.isInvisibleTo(VoxelConstants.getPlayer()))
+            || (radarOptions.hideSneakingPlayers && contact.entity instanceof EntityPlayer player && player.isSneaking())
+            || (radarOptions.hideInvisibleEntities && contact.entity.isInvisibleToPlayer(VoxelConstants.getPlayer()))
         ) {
             contact.displayState = Contact.DisplayState.HIDDEN;
             return;
@@ -142,7 +142,7 @@ public abstract class AbstractRadar implements IReloadListener {
     }
 
     protected boolean isEntityShown(Entity entity) {
-        if (!(entity instanceof LivingEntity) || entity.equals(VoxelConstants.getPlayer()) || AlexsMobsCompat.isMultipartSegment(entity)) {
+        if (!(entity instanceof EntityLivingBase) || entity.equals(VoxelConstants.getPlayer()) || AlexsMobsCompat.isMultipartSegment(entity)) {
             return false;
         }
 
@@ -157,10 +157,6 @@ public abstract class AbstractRadar implements IReloadListener {
     }
 
     protected float getEntityMaxHeight(Entity entity) {
-        if (entity.getType() == EntityType.PHANTOM) {
-            return 64.0F;
-        }
-
         return 32.0F;
     }
 

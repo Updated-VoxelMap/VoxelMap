@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mamiyaotaru.voxelmap.util.VoxelMapMobCategory;
 import java.util.HashSet;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 class EntityTypeSelectionTest {

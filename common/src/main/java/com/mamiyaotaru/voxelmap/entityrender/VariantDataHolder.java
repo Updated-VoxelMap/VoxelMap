@@ -2,7 +2,7 @@ package com.mamiyaotaru.voxelmap.entityrender;
 
 
 import java.util.Objects;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ResourceLocation;
 
 public class VariantDataHolder {
     private final String name;

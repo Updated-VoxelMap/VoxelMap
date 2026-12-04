@@ -11,34 +11,33 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import net.minecraft.Util;
+import java.util.concurrent.ForkJoinPool;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.client.resources.SkinManager;
-import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ArmorItem;
-import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.DyeableLeatherItem;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.SkullBlock;
-import net.minecraft.world.level.block.entity.SkullBlockEntity;
+import net.minecraft.client.renderer.texture.TextureMap;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Items;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemArmor;
+import net.minecraft.item.ItemBlock;
+import net.minecraft.item.ItemSkull;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTUtil;
+import net.minecraft.tileentity.TileEntitySkull;
+import net.minecraft.util.ResourceLocation;
 
 public class ArmorVariantDataFactory {
     private static final ConcurrentHashMap<UUID, ResourceLocation> SKIN_TEXTURES = new ConcurrentHashMap<>();
 
-    private static final HashMap<SkullBlock.Type, ResourceLocation> SKULL_TEXTURES = Maps.newHashMap(
-            ImmutableMap.<SkullBlock.Type, ResourceLocation>builder()
-                    .put(SkullBlock.Types.SKELETON, new ResourceLocation("textures/entity/skeleton/skeleton.png"))
-                    .put(SkullBlock.Types.WITHER_SKELETON, new ResourceLocation("textures/entity/skeleton/wither_skeleton.png"))
-                    .put(SkullBlock.Types.PLAYER, new ResourceLocation("textures/entity/player/wide/steve.png"))
-                    .put(SkullBlock.Types.ZOMBIE, new ResourceLocation("textures/entity/zombie/zombie.png"))
-                    .put(SkullBlock.Types.CREEPER, new ResourceLocation("textures/entity/creeper.png"))
-                    .put(SkullBlock.Types.DRAGON, new ResourceLocation("textures/entity/enderdragon/dragon.png"))
+    private static final HashMap<Integer, ResourceLocation> SKULL_TEXTURES = Maps.newHashMap(
+            ImmutableMap.<Integer, ResourceLocation>builder()
+                    .put(0, new ResourceLocation("textures/entity/skeleton/skeleton.png"))
+                    .put(1, new ResourceLocation("textures/entity/skeleton/wither_skeleton.png"))
+                    .put(3, new ResourceLocation("textures/entity/steve.png"))
+                    .put(2, new ResourceLocation("textures/entity/zombie/zombie.png"))
+                    .put(4, new ResourceLocation("textures/entity/creeper/creeper.png"))
+                    .put(5, new ResourceLocation("textures/entity/enderdragon/dragon.png"))
                     .build()
     );
 
@@ -118,14 +117,14 @@ public class ArmorVariantDataFactory {
             return loadSkinTexture(profile);
         }
 
-        if (stack.getItem() instanceof BlockItem blockItem) {
-            if (blockItem.getBlock() instanceof SkullBlock skullBlock) {
-                return SKULL_TEXTURES.get(skullBlock.getType());
-            }
-            return TextureAtlas.LOCATION_BLOCKS;
+        if (stack.getItem() instanceof ItemSkull) {
+            return SKULL_TEXTURES.get(stack.getMetadata());
+        }
+        if (stack.getItem() instanceof ItemBlock) {
+            return TextureMap.LOCATION_BLOCKS_TEXTURE;
         }
 
-        if (stack.getItem() instanceof ArmorItem armorItem) {
+        if (stack.getItem() instanceof ItemArmor armorItem) {
             return getArmorTexture(stack, armorItem);
         }
 
@@ -133,20 +132,20 @@ public class ArmorVariantDataFactory {
     }
 
     public static int getBaseColor(ItemStack stack) {
-        if (stack.getItem() instanceof DyeableLeatherItem dyeable && dyeable.hasCustomColor(stack)) {
+        if (stack.getItem() instanceof ItemArmor dyeable && dyeable.hasColor(stack)) {
             return dyeable.getColor(stack) | 0xFF000000;
         }
 
         // I know it's a bit messy, but performance is first.
-        if (stack.getItem() instanceof DyeableLeatherItem) {
+        if (stack.getItem() instanceof ItemArmor armor && armor.getArmorMaterial() == ItemArmor.ArmorMaterial.LEATHER) {
             return 10511680 | 0xFF000000;
         }
 
         return 0xFFFFFFFF;
     }
 
-    private static ResourceLocation getArmorTexture(ItemStack stack, ArmorItem armorItem) {
-        String name = armorItem.getMaterial().getName();
+    private static ResourceLocation getArmorTexture(ItemStack stack, ItemArmor armorItem) {
+        String name = armorItem.getArmorMaterial().getName();
         String namespace = "minecraft";
         int separator = name.indexOf(':');
         if (separator != -1) {
@@ -154,26 +153,26 @@ public class ArmorVariantDataFactory {
             name = name.substring(separator + 1);
         }
         String path = namespace + ":textures/models/armor/" + name + "_layer_1.png";
-        return ResourceLocation.tryParse(MultiLoaderManager.getModApiBridge().getArmorTexture(stack, path));
+        return new ResourceLocation(MultiLoaderManager.getModApiBridge().getArmorTexture(stack, path));
     }
 
     private static GameProfile getSkullProfile(ItemStack stack) {
-        CompoundTag tag = stack.getTag();
-        if (stack.getItem() != Items.PLAYER_HEAD || tag == null) {
+        NBTTagCompound tag = stack.getTagCompound();
+        if (stack.getItem() != Items.SKULL || stack.getMetadata() != 3 || tag == null) {
             return null;
         }
-        if (tag.contains("SkullOwner", 10)) {
-            return NbtUtils.readGameProfile(tag.getCompound("SkullOwner"));
+        if (tag.hasKey("SkullOwner", 10)) {
+            return NBTUtil.readGameProfileFromNBT(tag.getCompoundTag("SkullOwner"));
         }
-        if (tag.contains("SkullOwner", 8) && !tag.getString("SkullOwner").trim().isEmpty()) {
+        if (tag.hasKey("SkullOwner", 8) && !tag.getString("SkullOwner").trim().isEmpty()) {
             String name = tag.getString("SkullOwner");
-            return new GameProfile(Player.createPlayerUUID(name), name);
+            return new GameProfile(EntityPlayer.getOfflineUUID(name), name);
         }
         return null;
     }
 
     private static ResourceLocation loadSkinTexture(GameProfile profile) {
-        UUID uuid = Player.createPlayerUUID(profile);
+        UUID uuid = EntityPlayer.getUUID(profile);
 
         if (SKIN_TEXTURES.containsKey(uuid)) {
             return SKIN_TEXTURES.get(uuid);
@@ -182,13 +181,13 @@ public class ArmorVariantDataFactory {
         ResourceLocation defaultSkin = DefaultPlayerSkin.getDefaultSkin(uuid);
         SKIN_TEXTURES.put(uuid, defaultSkin);
 
-        CompletableFuture.supplyAsync(() -> SkullBlockEntity.updateGameprofile(profile), Util.backgroundExecutor()).thenAcceptAsync(profile2 -> {
+        CompletableFuture.supplyAsync(() -> TileEntitySkull.updateGameProfile(profile), ForkJoinPool.commonPool()).thenAcceptAsync(profile2 -> {
             SkinManager skinManager = VoxelConstants.getMinecraft().getSkinManager();
-            MinecraftProfileTexture texture = skinManager.getInsecureSkinInformation(profile2).get(MinecraftProfileTexture.Type.SKIN);
+            MinecraftProfileTexture texture = VoxelConstants.getMinecraft().getSessionService().getTextures(profile2, false).get(MinecraftProfileTexture.Type.SKIN);
             if (texture != null) {
-                SKIN_TEXTURES.put(uuid, skinManager.registerTexture(texture, MinecraftProfileTexture.Type.SKIN));
+                SKIN_TEXTURES.put(uuid, skinManager.loadSkin(texture, MinecraftProfileTexture.Type.SKIN));
             }
-        }, VoxelConstants.getMinecraft());
+        }, VoxelConstants.getMinecraft()::addScheduledTask);
 
         return defaultSkin;
     }

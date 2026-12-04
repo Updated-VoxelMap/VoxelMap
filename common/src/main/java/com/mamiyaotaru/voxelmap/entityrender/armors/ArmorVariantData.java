@@ -1,8 +1,8 @@
 package com.mamiyaotaru.voxelmap.entityrender.armors;
 
 import com.mamiyaotaru.voxelmap.entityrender.VariantDataHolder;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.Item;
+import net.minecraft.item.Item;
+import net.minecraft.util.ResourceLocation;
 
 public class ArmorVariantData extends VariantDataHolder {
     private final Item type;
@@ -29,7 +29,7 @@ public class ArmorVariantData extends VariantDataHolder {
     }
 
     private static String buildName(Item type, String id, boolean addBorder) {
-        return type.getDescriptionId() + "id: \"" + id + "\", addBorder:" + addBorder;
+        return type.getTranslationKey() + "id: \"" + id + "\", addBorder:" + addBorder;
     }
 
     public Item type() {

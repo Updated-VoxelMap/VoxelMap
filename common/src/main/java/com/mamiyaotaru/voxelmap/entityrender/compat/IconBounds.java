@@ -1,9 +1,9 @@
 package com.mamiyaotaru.voxelmap.entityrender.compat;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mamiyaotaru.voxelmap.legacy.PoseStack;
+import com.mamiyaotaru.voxelmap.legacy.VertexConsumer;
 import java.util.function.BiConsumer;
-import net.minecraft.util.Mth;
+import net.minecraft.util.math.MathHelper;
 
 final class IconBounds {
     private static final float MIN_ICON_SIZE = 6.0F / 16.0F;
@@ -20,7 +20,7 @@ final class IconBounds {
         }
 
         float size = Math.max(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY);
-        float scale = Mth.clamp(size, MIN_ICON_SIZE, MAX_ICON_SIZE) / size;
+        float scale = MathHelper.clamp(size, MIN_ICON_SIZE, MAX_ICON_SIZE) / size;
 
         matrix.pushPose();
         matrix.scale(scale, scale, scale);

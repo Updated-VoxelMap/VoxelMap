@@ -1,10 +1,10 @@
 package com.mamiyaotaru.voxelmap.entityrender.compat;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.world.entity.Entity;
+import com.mamiyaotaru.voxelmap.legacy.PoseStack;
+import com.mamiyaotaru.voxelmap.legacy.VertexConsumer;
+import net.minecraft.client.renderer.entity.Render;
+import net.minecraft.entity.Entity;
 
 public final class AlexsMobsCompat {
     private static final String BASIC_ENTITY_MODEL_CLASS = "com.github.alexthe666.alexsmobs.citadel.client.model.basic.BasicEntityModel";
@@ -31,7 +31,7 @@ public final class AlexsMobsCompat {
     }
 
     @SuppressWarnings("rawtypes")
-    public static boolean buildEntityMeshes(PoseStack matrix, VertexConsumer buffer, EntityRenderer renderer) {
+    public static boolean buildEntityMeshes(PoseStack matrix, VertexConsumer buffer, Render renderer) {
         if (!AVAILABLE && !CITADEL_AVAILABLE) {
             return false;
         }

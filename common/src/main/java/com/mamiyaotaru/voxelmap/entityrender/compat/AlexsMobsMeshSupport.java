@@ -1,9 +1,9 @@
 package com.mamiyaotaru.voxelmap.entityrender.compat;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.world.entity.Entity;
+import com.mamiyaotaru.voxelmap.legacy.PoseStack;
+import com.mamiyaotaru.voxelmap.legacy.VertexConsumer;
+import net.minecraft.client.renderer.entity.Render;
+import net.minecraft.entity.Entity;
 
 final class AlexsMobsMeshSupport {
     private static final String MULTIPART_CLASS = "com.github.alexthe666.alexsmobs.entity.IHurtableMultipart";
@@ -25,7 +25,7 @@ final class AlexsMobsMeshSupport {
     }
 
     @SuppressWarnings("rawtypes")
-    static boolean buildEntityMeshes(PoseStack matrix, VertexConsumer buffer, EntityRenderer renderer) {
+    static boolean buildEntityMeshes(PoseStack matrix, VertexConsumer buffer, Render renderer) {
         return false;
     }
 }

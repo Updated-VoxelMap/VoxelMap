@@ -3,20 +3,23 @@ package com.mamiyaotaru.voxelmap.gui;
 import com.mamiyaotaru.voxelmap.Radar;
 import com.mamiyaotaru.voxelmap.RadarSettingsManager;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
+import com.mamiyaotaru.voxelmap.entityrender.EntityTypes;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiIconButton;
 import com.mamiyaotaru.voxelmap.textures.Sprite;
 import com.mamiyaotaru.voxelmap.util.VoxelMapMobCategory;
 import java.util.ArrayList;
 import java.util.Iterator;
 import net.minecraft.client.gui.chat.NarratorChatListener;
+import net.minecraft.util.text.ChatType;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
 import com.mamiyaotaru.voxelmap.gui.overridden.VoxelMapSelectionList;
-import net.minecraft.core.Registry;
-import net.minecraft.network.chat.TranslatableComponent;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.text.TextComponentString;
+import net.minecraft.util.text.TextComponentTranslation;
+import net.minecraftforge.fml.common.registry.ForgeRegistries;
 import org.apache.logging.log4j.Level;
 
 class GuiListMobs extends VoxelMapSelectionList<GuiListMobs.MobItem> {
@@ -25,10 +28,10 @@ class GuiListMobs extends VoxelMapSelectionList<GuiListMobs.MobItem> {
     private final GuiMobs parentGui;
     private final RadarSettingsManager options;
 
-    static final Component ENABLED = new TranslatableComponent("options.minimap.mobs.enabled");
-    static final Component DISABLED = new TranslatableComponent("options.minimap.mobs.disabled");
-    static final Component TOOLTIP_ENABLE = new TranslatableComponent("options.minimap.mobs.enableTooltip");
-    static final Component TOOLTIP_DISABLE = new TranslatableComponent("options.minimap.mobs.disableTooltip");
+    static final ITextComponent ENABLED = new TextComponentTranslation("options.minimap.mobs.enabled");
+    static final ITextComponent DISABLED = new TextComponentTranslation("options.minimap.mobs.disabled");
+    static final ITextComponent TOOLTIP_ENABLE = new TextComponentTranslation("options.minimap.mobs.enableTooltip");
+    static final ITextComponent TOOLTIP_DISABLE = new TextComponentTranslation("options.minimap.mobs.disableTooltip");
 
     GuiListMobs(GuiMobs parentGui) {
         super(VoxelConstants.getMinecraft(), parentGui.getWidth(), parentGui.getHeight() - 110, 40, 18);
@@ -37,16 +40,16 @@ class GuiListMobs extends VoxelMapSelectionList<GuiListMobs.MobItem> {
         options = parentGui.options;
 
         mobs = new ArrayList<>();
-        Registry.ENTITY_TYPE.entrySet().forEach(entry -> {
+        ForgeRegistries.ENTITIES.getValuesCollection().forEach(entry -> {
             try {
-                if (entry.getValue().create(VoxelConstants.getMinecraft().level) instanceof LivingEntity) {
-                    VoxelMapMobCategory category = VoxelMapMobCategory.forEntityType(entry.getValue());
+                if (EntityTypes.create(entry.getEntityClass(), VoxelConstants.getMinecraft().world) instanceof EntityLivingBase) {
+                    VoxelMapMobCategory category = VoxelMapMobCategory.forEntityType(entry.getEntityClass());
                     if ((category == VoxelMapMobCategory.HOSTILE && options.showHostiles) || (category == VoxelMapMobCategory.NEUTRAL && options.showNeutrals)) {
-                        mobs.add(new MobItem(parentGui, entry.getValue(), entry.getKey().location()));
+                        mobs.add(new MobItem(parentGui, entry.getEntityClass(), EntityTypes.getKey(entry.getEntityClass())));
                     }
                 }
             } catch (Exception e) {
-                VoxelConstants.getLogger().log(Level.WARN, "GuiListMobs: Could not create entity of type " + entry.getKey().location());
+                VoxelConstants.getLogger().log(Level.WARN, "GuiListMobs: Could not create entity of type " + entry.getRegistryName());
             }
         });
 
@@ -66,7 +69,7 @@ class GuiListMobs extends VoxelMapSelectionList<GuiListMobs.MobItem> {
     public void setSelected(MobItem entry) {
         super.setSelected(entry);
         if (getSelected() != null) {
-            NarratorChatListener.INSTANCE.sayNow(new TranslatableComponent("narrator.select", getSelected().name).getString());
+            NarratorChatListener.INSTANCE.say(ChatType.SYSTEM, new TextComponentTranslation("narrator.select", getSelected().name));
         }
 
         parentGui.setSelectedMob(entry.id);
@@ -95,9 +98,9 @@ class GuiListMobs extends VoxelMapSelectionList<GuiListMobs.MobItem> {
 
     public class MobItem extends VoxelMapSelectionList.Entry<MobItem> {
         private final GuiMobs parentGui;
-        private final EntityType<?> type;
+        private final Class<? extends Entity> type;
         private final ResourceLocation id;
-        private final Component name;
+        private final ITextComponent name;
         private final String nameString;
         private final VoxelMapMobCategory category;
         private final GuiIconButton mobIcon;
@@ -105,13 +108,13 @@ class GuiListMobs extends VoxelMapSelectionList<GuiListMobs.MobItem> {
         private Sprite mobIconSprite;
         private boolean mobIconRequestAttempted;
 
-        protected MobItem(GuiMobs mobsScreen, EntityType<?> type, ResourceLocation id) {
+        protected MobItem(GuiMobs mobsScreen, Class<? extends Entity> type, ResourceLocation id) {
             parentGui = mobsScreen;
 
             this.type = type;
             this.id = id;
-            name = type.getDescription();
-            nameString = name.getString();
+            name = new TextComponentString(EntityTypes.getDescription(type));
+            nameString = name.getUnformattedText();
             category = VoxelMapMobCategory.forEntityType(type);
 
             mobIcon = new GuiIconButton(getX() + 2, getY(), 18, 18, (ignored) -> {});

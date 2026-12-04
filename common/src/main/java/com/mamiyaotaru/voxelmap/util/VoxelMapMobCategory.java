@@ -1,14 +1,10 @@
 package com.mamiyaotaru.voxelmap.util;
 
-import com.mamiyaotaru.voxelmap.VoxelConstants;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.MobCategory;
-import net.minecraft.world.entity.NeutralMob;
-import net.minecraft.world.entity.TamableAnimal;
-import net.minecraft.world.entity.animal.Rabbit;
-import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.monster.IMob;
+import net.minecraft.entity.passive.EntityRabbit;
+import net.minecraft.entity.passive.EntityTameable;
+import net.minecraft.entity.player.EntityPlayer;
 
 public enum VoxelMapMobCategory {
     PLAYER,
@@ -26,10 +22,10 @@ public enum VoxelMapMobCategory {
         }
     }
 
-    public static VoxelMapMobCategory forEntityType(EntityType<?> entityType) {
-        if (entityType == EntityType.PLAYER) {
+    public static VoxelMapMobCategory forEntityType(Class<? extends Entity> entityType) {
+        if (EntityPlayer.class.isAssignableFrom(entityType)) {
             return PLAYER;
-        } else if (entityType.getCategory() == MobCategory.MONSTER) {
+        } else if (IMob.class.isAssignableFrom(entityType)) {
             return HOSTILE;
         } else {
             return NEUTRAL;
@@ -37,25 +33,21 @@ public enum VoxelMapMobCategory {
     }
 
     public static boolean isHostile(Entity entity) {
-        if (entity instanceof Enemy) {
+        if (entity instanceof IMob) {
             return true;
-        } else if (entity instanceof Rabbit rabbit) {
+        } else if (entity instanceof EntityRabbit rabbit) {
             return rabbit.getRabbitType() == 99;
-        } else if (entity instanceof NeutralMob neutralMob) {
-            if (neutralMob.getPersistentAngerTarget() != null) {
-                return neutralMob.getPersistentAngerTarget().equals(VoxelConstants.getPlayer().getUUID());
-            }
         }
 
         return false;
     }
 
     public static boolean isOwnable(Entity entity) {
-        return entity instanceof TamableAnimal;
+        return entity instanceof EntityTameable;
     }
 
     public static boolean isPlayer(Entity entity) {
-        return entity instanceof Player;
+        return entity instanceof EntityPlayer;
     }
 
     public static boolean isNeutral(Entity entity) {

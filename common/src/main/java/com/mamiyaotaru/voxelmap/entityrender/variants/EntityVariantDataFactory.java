@@ -1,13 +1,16 @@
 package com.mamiyaotaru.voxelmap.entityrender.variants;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
-import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
+import com.mamiyaotaru.voxelmap.entityrender.EntityTypes;
+import java.lang.reflect.Method;
+import net.minecraft.client.renderer.entity.Render;
+import net.minecraft.entity.Entity;
+import net.minecraft.util.ResourceLocation;
+import net.minecraftforge.fml.common.ObfuscationReflectionHelper;
 
 public class EntityVariantDataFactory {
-    private final EntityType<?> type;
+    private static final Method GET_ENTITY_TEXTURE = ObfuscationReflectionHelper.findMethod(Render.class, "func_110775_a", ResourceLocation.class, Entity.class);
+    private final Class<? extends Entity> type;
     private final ResourceLocation tex1;
     private final int col1;
     private final ResourceLocation tex2;
@@ -15,19 +18,19 @@ public class EntityVariantDataFactory {
     private final ResourceLocation tex3;
     private final int col3;
 
-    public EntityVariantDataFactory(EntityType<?> type) {
+    public EntityVariantDataFactory(Class<? extends Entity> type) {
         this(type, null, -1);
     }
 
-    public EntityVariantDataFactory(EntityType<?> type, ResourceLocation tex1, int col1) {
+    public EntityVariantDataFactory(Class<? extends Entity> type, ResourceLocation tex1, int col1) {
         this(type, tex1, col1, null, -1);
     }
 
-    public EntityVariantDataFactory(EntityType<?> type, ResourceLocation tex1, int col1, ResourceLocation tex2, int col2) {
+    public EntityVariantDataFactory(Class<? extends Entity> type, ResourceLocation tex1, int col1, ResourceLocation tex2, int col2) {
         this(type, tex1, col1, tex2, col2, null, -1);
     }
 
-    public EntityVariantDataFactory(EntityType<?> type, ResourceLocation tex1, int col1, ResourceLocation tex2, int col2, ResourceLocation tex3, int col3) {
+    public EntityVariantDataFactory(Class<? extends Entity> type, ResourceLocation tex1, int col1, ResourceLocation tex2, int col2, ResourceLocation tex3, int col3) {
         this.type = type;
         this.tex1 = tex1;
         this.col1 = col1;
@@ -37,7 +40,7 @@ public class EntityVariantDataFactory {
         this.col3 = col3;
     }
 
-    public EntityType<?> type() {
+    public Class<? extends Entity> type() {
         return type;
     }
 
@@ -66,23 +69,23 @@ public class EntityVariantDataFactory {
     }
 
     @SuppressWarnings("rawtypes")
-    public EntityVariantData create(Entity entity, EntityRenderer renderer, String id, boolean addBorder) {
+    public EntityVariantData create(Entity entity, Render renderer, String id, boolean addBorder) {
         ResourceLocation tex0 = loadBaseTexture(renderer, entity);
-        return new EntityVariantData(entity.getType(), id, tex0, 0xFFFFFFFF, tex1, col1, tex2, col2, tex3, col3, addBorder);
+        return new EntityVariantData(EntityTypes.of(entity), id, tex0, 0xFFFFFFFF, tex1, col1, tex2, col2, tex3, col3, addBorder);
     }
 
     @SuppressWarnings("rawtypes")
-    public static EntityVariantData createSimple(Entity entity, EntityRenderer renderer, String id, boolean addBorder) {
+    public static EntityVariantData createSimple(Entity entity, Render renderer, String id, boolean addBorder) {
         ResourceLocation tex0 = loadBaseTexture(renderer, entity);
-        return new EntityVariantData(entity.getType(), id, tex0, 0xFFFFFFFF, addBorder);
+        return new EntityVariantData(EntityTypes.of(entity), id, tex0, 0xFFFFFFFF, addBorder);
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
-    public static ResourceLocation loadBaseTexture(EntityRenderer renderer, Entity entity) {
+    public static ResourceLocation loadBaseTexture(Render renderer, Entity entity) {
         try {
-            return renderer.getTextureLocation(entity);
-        } catch (RuntimeException | LinkageError e) {
-            VoxelConstants.getLogger().warn("Failed to read the radar icon texture of {}", entity.getType().getDescriptionId(), e);
+            return (ResourceLocation) GET_ENTITY_TEXTURE.invoke(renderer, entity);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            VoxelConstants.getLogger().warn("Failed to read the radar icon texture of {}", EntityTypes.getDescriptionId(EntityTypes.of(entity)), e);
             return null;
         }
     }

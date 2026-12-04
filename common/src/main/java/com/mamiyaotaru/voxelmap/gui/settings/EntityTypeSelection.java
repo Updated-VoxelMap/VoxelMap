@@ -3,7 +3,7 @@ package com.mamiyaotaru.voxelmap.gui.settings;
 import com.mamiyaotaru.voxelmap.util.VoxelMapMobCategory;
 import java.util.Locale;
 import java.util.Set;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ResourceLocation;
 
 public final class EntityTypeSelection {
     private EntityTypeSelection() {

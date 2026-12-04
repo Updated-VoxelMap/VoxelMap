@@ -11,27 +11,26 @@ import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
 import com.mamiyaotaru.voxelmap.rendering.VoxelMapRenderTarget;
 import com.mamiyaotaru.voxelmap.util.ARGB;
 import com.mamiyaotaru.voxelmap.util.ImageUtils;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexBuffer;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mamiyaotaru.voxelmap.legacy.RenderSystem;
+import com.mamiyaotaru.voxelmap.legacy.BufferBuilder;
+import com.mamiyaotaru.voxelmap.legacy.PoseStack;
+import com.mamiyaotaru.voxelmap.legacy.VertexBuffer;
+import com.mamiyaotaru.voxelmap.legacy.VertexConsumer;
 import com.mamiyaotaru.voxelmap.rendering.Axis;
 import java.awt.image.BufferedImage;
 import java.util.Locale;
 import java.util.Properties;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import com.mojang.math.Matrix4f;
-import net.minecraft.Util;
+import com.mamiyaotaru.voxelmap.legacy.Matrix4f;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ResourceLocation;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 
 public class EntityMeshRenderer {
-    private static final Matrix4f IDENTITY = Util.make(new Matrix4f(), Matrix4f::setIdentity);
-    private final Minecraft minecraft = Minecraft.getInstance();
+    private static final Matrix4f IDENTITY = new Matrix4f();
+    private final Minecraft minecraft = Minecraft.getMinecraft();
     private final GuiPoseStack poseStack = new GuiPoseStack();
     private final Vector3f light0;
     private final Vector3f light1;
@@ -45,6 +44,10 @@ public class EntityMeshRenderer {
     private VariantDataHolder variant;
     private BufferBuilder bufferBuilder;
     private VertexConsumer vertexBuffer;
+
+    static {
+        IDENTITY.setIdentity();
+    }
 
     public EntityMeshRenderer() {
         light0 = new Vector3f(1.0F, -1.0F, 1.0F).normalize();

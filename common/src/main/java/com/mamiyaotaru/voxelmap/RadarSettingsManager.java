@@ -8,11 +8,11 @@ import java.io.FileReader;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.HashSet;
-import net.minecraft.client.resources.language.I18n;
-import net.minecraft.core.Registry;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
+import com.mamiyaotaru.voxelmap.entityrender.EntityTypes;
+import net.minecraft.client.resources.I18n;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.util.ResourceLocation;
 
 public class RadarSettingsManager implements ISubSettingsManager {
     private boolean somethingChanged;
@@ -81,9 +81,8 @@ public class RadarSettingsManager implements ISubSettingsManager {
 
         this.hiddenMobs.clear();
         for (String s : mobsToHide) {
-            ResourceLocation location = ResourceLocation.tryParse(s);
-            if (location != null) {
-                this.hiddenMobs.add(location);
+            if (!s.isEmpty()) {
+                this.hiddenMobs.add(new ResourceLocation(s));
             }
         }
     }
@@ -163,18 +162,18 @@ public class RadarSettingsManager implements ISubSettingsManager {
         switch (option) {
             case RADAR_MODE -> {
                 return MapSettingsManager.parseListValue(1, radarMode,
-                        I18n.get("options.minimap.radar.radarMode.simple"),
-                        I18n.get("options.minimap.radar.radarMode.full"));
+                        I18n.format("options.minimap.radar.radarMode.simple"),
+                        I18n.format("options.minimap.radar.radarMode.full"));
             }
             case SHOW_MOBS -> {
                 if (!showHostiles && !showNeutrals) {
-                    return I18n.get("options.off");
+                    return I18n.format("options.off");
                 } else if (showHostiles && !showNeutrals) {
-                    return I18n.get("options.minimap.radar.showMobs.showHostiles");
+                    return I18n.format("options.minimap.radar.showMobs.showHostiles");
                 } else if (!showHostiles) {
-                    return I18n.get("options.minimap.radar.showMobs.showNeutrals");
+                    return I18n.format("options.minimap.radar.showMobs.showNeutrals");
                 } else {
-                    return I18n.get("options.minimap.radar.showMobs.showAll");
+                    return I18n.format("options.minimap.radar.showMobs.showAll");
                 }
             }
 
@@ -230,11 +229,11 @@ public class RadarSettingsManager implements ISubSettingsManager {
         somethingChanged = true;
     }
 
-    public boolean isMobEnabled(LivingEntity entity) {
-        return isMobEnabled(entity.getType());
+    public boolean isMobEnabled(EntityLivingBase entity) {
+        return isMobEnabled(EntityTypes.of(entity));
     }
 
-    public boolean isMobEnabled(EntityType<?> type) {
-        return !hiddenMobs.contains(Registry.ENTITY_TYPE.getKey(type));
+    public boolean isMobEnabled(Class<? extends Entity> type) {
+        return !hiddenMobs.contains(EntityTypes.getKey(type));
     }
 }

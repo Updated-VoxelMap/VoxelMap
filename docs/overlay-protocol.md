@@ -8,7 +8,7 @@ The client shows them on the world map, and optionally on the minimap, and lets 
 | Channel | Direction | Purpose |
 | --- | --- | --- |
 | `voxelmap:overlay` | server to client | Categories, regions, markers, icon manifest and icon data |
-| `voxelmap:icon_request` | client to server | The client asks for icon PNGs it does not have cached |
+| `voxelmap:icons` | client to server | The client asks for icon PNGs it does not have cached |
 | `voxelmap:settings` | server to client | Existing JSON settings. New keys are listed below |
 
 The client registers both channels. A server only sends overlay data to players that are listening on `voxelmap:overlay`.
@@ -84,7 +84,7 @@ Server rules (Paper plugin and Fabric server):
 - The server checks every 5 ticks. A player who stops being visible gets `PLAYER_REMOVE` at that check. Quit, death, world change, cross-world teleport and switching to spectator send `PLAYER_REMOVE` at once.
 - Positions are sent every `livePlayersIntervalTicks` ticks (default 30, range 5 to 1200), rounded up to the 5-tick check.
 
-## `voxelmap:icon_request` payload
+## `voxelmap:icons` payload
 
 ```
 byte    protocolVersion   (= 1)

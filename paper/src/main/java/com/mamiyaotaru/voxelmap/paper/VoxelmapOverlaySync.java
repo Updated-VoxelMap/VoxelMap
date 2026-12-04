@@ -27,7 +27,7 @@ import org.bukkit.plugin.messaging.PluginMessageListener;
 
 final class VoxelmapOverlaySync implements VoxelMapApi, Listener, PluginMessageListener, OverlayStore.Listener {
     static final String OVERLAY_CHANNEL = "voxelmap:overlay";
-    static final String ICON_REQUEST_CHANNEL = "voxelmap:icon_request";
+    static final String ICON_REQUEST_CHANNEL = "voxelmap:icons";
     private static final long ICON_BUDGET_BYTES = 2L * 1024 * 1024;
     private static final long ICON_WINDOW_NANOS = 10_000_000_000L;
 

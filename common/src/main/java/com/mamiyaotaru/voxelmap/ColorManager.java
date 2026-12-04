@@ -66,7 +66,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.LiquidBlock;
-import net.minecraft.world.level.block.RedstoneWireBlock;
+import net.minecraft.world.level.block.RedStoneWireBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -102,7 +102,7 @@ public class ColorManager implements IReloadListener {
     private final ColorResolver foliageColorResolver = (blockState, biome, blockPos) -> biome.getFoliageColor();
     private final ColorResolver dryFoliageColorResolver = (blockState, biome, blockPos) -> biome.getDryFoliageColor();
     private final ColorResolver waterColorResolver = (blockState, biome, blockPos) -> biome.getWaterColor();
-    private final ColorResolver redstoneColorResolver = (blockState, biome, blockPos) -> RedstoneWireBlock.getColorForPower(blockState.getValue(RedstoneWireBlock.POWER));
+    private final ColorResolver redstoneColorResolver = (blockState, biome, blockPos) -> RedStoneWireBlock.getColorForPower(blockState.getValue(RedStoneWireBlock.POWER));
 
     public ColorManager() {
         ++this.sizeOfBiomeArray;

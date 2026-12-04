@@ -23,7 +23,7 @@ import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
-import org.lwjgl.sdl.SDLScancode;
+import org.lwjgl.glfw.GLFW;
 
 public class MapSettingsManager implements ISettingsManager {
     public static final String ERROR_STRING = "§c???";
@@ -588,8 +588,8 @@ public class MapSettingsManager implements ISettingsManager {
     }
 
     static InputConstants.Key sanitizeKey(InputConstants.Key input) {
-        if (input.getType() == InputConstants.Type.KEYBOARD
-                && (input.getValue() < SDLScancode.SDL_SCANCODE_UNKNOWN || input.getValue() >= SDLScancode.SDL_SCANCODE_COUNT)) {
+        if (input.getType() == InputConstants.Type.KEYSYM
+                && (input.getValue() < GLFW.GLFW_KEY_UNKNOWN || input.getValue() > GLFW.GLFW_KEY_LAST)) {
             return InputConstants.UNKNOWN;
         }
 

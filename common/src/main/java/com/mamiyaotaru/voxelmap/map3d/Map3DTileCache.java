@@ -1,6 +1,6 @@
 package com.mamiyaotaru.voxelmap.map3d;
 
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.GpuBuffer;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;

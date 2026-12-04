@@ -2,12 +2,12 @@ package com.mamiyaotaru.voxelmap.rendering;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.textures.AllocatedTexture;
+import com.mojang.blaze3d.GpuFormat;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.textures.AddressMode;
-import com.mojang.renderpearl.api.textures.FilterMode;
-import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.blaze3d.textures.AddressMode;
+import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuSampler;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
@@ -19,7 +19,7 @@ public class VoxelMapRenderTarget extends RenderTarget {
     private AllocatedTexture texture;
 
     public VoxelMapRenderTarget(String name, GpuFormat colorFormat, GpuFormat depthFormat) {
-        super(name, colorFormat, depthFormat);
+        super(name, depthFormat != null, colorFormat);
         textureId = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "render_target/" + UUID.randomUUID());
     }
 

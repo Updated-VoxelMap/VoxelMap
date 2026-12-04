@@ -4,19 +4,19 @@ import com.mamiyaotaru.voxelmap.rendering.CachedProjectionMatrixBuffer;
 import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
 import com.mamiyaotaru.voxelmap.rendering.VoxelMapRenderTarget;
 import com.mamiyaotaru.voxelmap.util.ImageUtils;
+import com.mojang.blaze3d.GpuFormat;
 import com.mojang.blaze3d.ProjectionType;
+import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.systems.ScissorState;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import java.awt.image.BufferedImage;
 import java.nio.ByteBuffer;
 import java.util.Locale;
@@ -76,9 +76,9 @@ public class EntityMeshRenderer {
         parseDoubleArray(rotation, (key, value) -> {
             float f = value.floatValue();
             switch (key.toLowerCase(Locale.ROOT)) {
-                case "x" -> poseStack.rotateDegrees(Axis.XP, f);
-                case "y" -> poseStack.rotateDegrees(Axis.YP, f);
-                case "z" -> poseStack.rotateDegrees(Axis.ZP, f);
+                case "x" -> poseStack.mulPose(Axis.XP.rotationDegrees(f));
+                case "y" -> poseStack.mulPose(Axis.YP.rotationDegrees(f));
+                case "z" -> poseStack.mulPose(Axis.ZP.rotationDegrees(f));
             }
         });
 
@@ -173,31 +173,31 @@ public class EntityMeshRenderer {
 
         try (RenderPass renderPass = RenderUtils.createRenderPass("VoxelMap Entity Render", renderTarget, new Vector4f(0.0F, 0.0F, 0.0F, 0.0F), 0.0)) {
             if (meshInfo != null) {
-                renderPass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+                renderPass.setPipeline(pipeline);
                 RenderSystem.bindDefaultUniforms(renderPass);
                 renderPass.enableScissor(scissorState.x(), scissorState.y(), scissorState.width(), scissorState.height());
-                renderPass.setUniform("Sampler1", minecraft.gameRenderer.overlayTexture().getTextureView(), RenderUtils.getSampler(true, false));
-                renderPass.setUniform("Sampler2", minecraft.gameRenderer.lightmap(), RenderUtils.getSampler(true, false));
+                renderPass.bindTexture("Sampler1", minecraft.gameRenderer.overlayTexture().getTextureView(), RenderUtils.getSampler(true, false));
+                renderPass.bindTexture("Sampler2", minecraft.gameRenderer.lightmap(), RenderUtils.getSampler(true, false));
                 renderPass.setVertexBuffer(0, meshInfo.vertexBuffer().slice());
                 renderPass.setIndexBuffer(meshInfo.indexBuffer(), meshInfo.indexType());
                 if (texture0 != null) {
                     renderPass.setUniform("DynamicTransforms", uniforms0);
-                    renderPass.setUniform("Sampler0", texture0.getTextureView(), texture0.getSampler());
+                    renderPass.bindTexture("Sampler0", texture0.getTextureView(), texture0.getSampler());
                     renderPass.drawIndexed(meshInfo.indexCount(), 1, meshInfo.firstIndex(), meshInfo.baseVertex(), 0);
                 }
                 if (texture1 != null) {
                     renderPass.setUniform("DynamicTransforms", uniforms1);
-                    renderPass.setUniform("Sampler0", texture1.getTextureView(), texture1.getSampler());
+                    renderPass.bindTexture("Sampler0", texture1.getTextureView(), texture1.getSampler());
                     renderPass.drawIndexed(meshInfo.indexCount(), 1, meshInfo.firstIndex(), meshInfo.baseVertex(), 0);
                 }
                 if (texture2 != null) {
                     renderPass.setUniform("DynamicTransforms", uniforms2);
-                    renderPass.setUniform("Sampler0", texture2.getTextureView(), texture2.getSampler());
+                    renderPass.bindTexture("Sampler0", texture2.getTextureView(), texture2.getSampler());
                     renderPass.drawIndexed(meshInfo.indexCount(), 1, meshInfo.firstIndex(), meshInfo.baseVertex(), 0);
                 }
                 if (texture3 != null) {
                     renderPass.setUniform("DynamicTransforms", uniforms3);
-                    renderPass.setUniform("Sampler0", texture3.getTextureView(), texture3.getSampler());
+                    renderPass.bindTexture("Sampler0", texture3.getTextureView(), texture3.getSampler());
                     renderPass.drawIndexed(meshInfo.indexCount(), 1, meshInfo.firstIndex(), meshInfo.baseVertex(), 0);
                 }
             }

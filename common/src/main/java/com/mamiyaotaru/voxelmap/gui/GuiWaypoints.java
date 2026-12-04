@@ -296,7 +296,7 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
             editWaypoint(selectedWaypoint);
             return true;
         }
-        if (keyEvent.shortcutKey() == InputConstants.KEYCODE_F && keyEvent.hasControlDownWithQuirk()) {
+        if (keyEvent.key() == InputConstants.KEY_F && keyEvent.hasControlDownWithQuirk()) {
             setFocused(filter);
             return true;
         }

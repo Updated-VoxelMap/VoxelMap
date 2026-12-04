@@ -69,7 +69,7 @@ final class GeckolibMeshSupport {
         // GeckoLib geometry is drawn upside down without this. Normally GeoRenderer#adjustRenderPose
         // gets there first and ends with the same flip, but that also applies the entity's yaw, pitch
         // and death angle, which an icon must not have - so apply just the flip by hand.
-        matrix.rotateDegrees(Axis.ZP, 180.0F);
+        matrix.mulPose(Axis.ZP.rotationDegrees(180.0F));
 
         // No animations are applied, so the model renders in its bind pose. That matches what the
         // vanilla path does, which zeroes out the head part's rotations before drawing it.

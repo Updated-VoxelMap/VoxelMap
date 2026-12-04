@@ -14,7 +14,7 @@ dependencies {
     compileOnly("org.spigotmc:spigot-api:${spigotApiVersion}") {
         isTransitive = false
     }
-    compileOnly("com.google.guava:guava:21.0")
+    compileOnly("com.google.guava:guava:17.0")
     implementation(project(":server-common"))
     implementation("com.google.code.gson:gson:2.8.0")
 }

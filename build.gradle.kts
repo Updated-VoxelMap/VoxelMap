@@ -5,15 +5,15 @@ plugins {
     id("com.gradleup.shadow") version ("8.3.9") apply (false)
 }
 
-val minecraftVersion by extra { "1.12.2" }
-val forgeVersion by extra { "14.23.5.2847" }
-val mcpMappings by extra { "39-1.12" }
-val spigotApiVersion by extra { "1.12.2-R0.1-SNAPSHOT" }
+val minecraftVersion by extra { "1.8.9" }
+val forgeVersion by extra { "11.15.1.2318-1.8.9" }
+val mcpMappings by extra { "22-1.8.9" }
+val spigotApiVersion by extra { "1.8.8-R0.1-SNAPSHOT" }
 val voxelConfigVersion by extra { "1.0.2" }
 val jomlVersion by extra { "1.10.5" }
 val voxelMapVersion by extra { "1.17.0" }
 
-val fullVersion by extra { "1.12.2-${voxelMapVersion}" }
+val fullVersion by extra { "1.8.9-${voxelMapVersion}" }
 
 allprojects {
     apply(plugin = "java")

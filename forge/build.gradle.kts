@@ -45,7 +45,7 @@ dependencies {
     mappings("de.oceanlabs.mcp:mcp_stable:${mcpMappings}")
     forge("net.minecraftforge:forge:${minecraftVersion}-${forgeVersion}")
 
-    shade("de.voxelmap:voxelconfig-mc1.12.2:${voxelConfigVersion}")
+    shade("de.voxelmap:voxelconfig-mc1.8.9:${voxelConfigVersion}")
     shade("org.joml:joml:${jomlVersion}")
 
     testImplementation(platform("org.junit:junit-bom:5.10.3"))
@@ -80,7 +80,7 @@ val convertLang by tasks.registering {
         source.listFiles { f -> f.name.endsWith(".json") }!!.forEach { file ->
             @Suppress("UNCHECKED_CAST")
             val entries = JsonSlurper().parse(file, "UTF-8") as Map<String, Any?>
-            val name = file.name.removeSuffix(".json")
+            val name = file.name.removeSuffix(".json").split("_", limit = 2).let { if (it.size == 2) it[0] + "_" + it[1].uppercase() else it[0] }
             val text = entries.entries.joinToString("\n", postfix = "\n") { (key, value) ->
                 key + "=" + value.toString().replace("\n", "\\n")
             }

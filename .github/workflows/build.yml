@@ -20,7 +20,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Updated-VoxelMap/VoxelConfig
-          ref: backport/1.12.2
+          ref: backport/1.8.9
           path: VoxelConfig
 
       - name: Set up Temurin JDK 17 and 21

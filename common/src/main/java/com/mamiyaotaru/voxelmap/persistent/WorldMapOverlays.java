@@ -1,0 +1,278 @@
+package com.mamiyaotaru.voxelmap.persistent;
+
+import com.mamiyaotaru.voxelmap.MapSettingsManager;
+import com.mamiyaotaru.voxelmap.VoxelConstants;
+import com.mamiyaotaru.voxelmap.WaypointManager;
+import com.mamiyaotaru.voxelmap.map3d.ObliqueMapView;
+import com.mamiyaotaru.voxelmap.overlay.LivePlayers;
+import com.mamiyaotaru.voxelmap.overlay.OverlayIcons;
+import com.mamiyaotaru.voxelmap.overlay.OverlayManager;
+import com.mamiyaotaru.voxelmap.overlay.OverlayMarker;
+import com.mamiyaotaru.voxelmap.overlay.OverlayRegion;
+import com.mamiyaotaru.voxelmap.rendering.VoxelMapGuiGraphics;
+import com.mamiyaotaru.voxelmap.textures.Sprite;
+import com.mamiyaotaru.voxelmap.textures.TextureAtlas;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
+import org.joml.Vector2d;
+
+final class WorldMapOverlays {
+    private static final int ICON_SIZE = 16;
+
+    private WorldMapOverlays() {
+    }
+
+    record View(boolean oldNorth, float mapCenterX, float mapCenterZ, float mapToGui, float screenCenterX, float screenCenterY, int top, int bottom, int width, ObliqueMapView oblique) {
+        Vector2d point(double x, double y, double z) {
+            return this.oblique != null ? this.oblique.worldToScreen(x, y, z) : new Vector2d(this.screenX(x, z), this.screenY(x, z));
+        }
+
+        Vector2d ground(double x, double z) {
+            if (this.oblique == null) {
+                return new Vector2d(this.screenX(x, z), this.screenY(x, z));
+            }
+            double y = this.oblique.groundY(x, z);
+            for (int i = 0; i < 4; i++) {
+                y = Math.max(y, this.oblique.groundY(x + (i == 0 ? 2 : i == 1 ? -2 : 0), z + (i == 2 ? 2 : i == 3 ? -2 : 0)));
+            }
+            return this.oblique.worldToScreen(x, y, z);
+        }
+
+        float screenX(double x, double z) {
+            return this.oldNorth ? this.screenCenterX + (float) ((-z - this.mapCenterX) * this.mapToGui) : this.screenCenterX + (float) ((x - this.mapCenterX) * this.mapToGui);
+        }
+
+        float screenY(double x, double z) {
+            return this.oldNorth ? this.screenCenterY + (float) ((x - this.mapCenterZ) * this.mapToGui) : this.screenCenterY + (float) ((z - this.mapCenterZ) * this.mapToGui);
+        }
+
+        float worldCenterX() {
+            return this.oldNorth ? this.mapCenterZ : this.mapCenterX;
+        }
+
+        float worldCenterZ() {
+            return this.oldNorth ? -this.mapCenterX : this.mapCenterZ;
+        }
+
+        float worldRadius() {
+            if (this.oblique != null) {
+                return (float) Math.hypot(this.width / 2.0, (this.bottom - this.top) / 2.0 / Math.sin(Math.toRadians(60.0))) / this.mapToGui + 1.0F;
+            }
+            return Math.max(this.width / 2.0F, (this.bottom - this.top) / 2.0F) / this.mapToGui + 1.0F;
+        }
+    }
+
+    static void drawGrid(GuiGraphicsExtractor graphics, View view) {
+        float radius = view.worldRadius();
+        float minX = view.worldCenterX() - radius;
+        float maxX = view.worldCenterX() + radius;
+        float minZ = view.worldCenterZ() - radius;
+        float maxZ = view.worldCenterZ() + radius;
+        float width = 1.0F / view.mapToGui();
+        if (16.0F * view.mapToGui() >= 8.0F) {
+            drawGridLines(graphics, minX, maxX, minZ, maxZ, 16, width, 0x30FFFFFF);
+        }
+        if (512.0F * view.mapToGui() >= 8.0F) {
+            drawGridLines(graphics, minX, maxX, minZ, maxZ, 512, width, 0x70FFFFFF);
+        }
+    }
+
+    private static void drawGridLines(GuiGraphicsExtractor graphics, float minX, float maxX, float minZ, float maxZ, int step, float width, int color) {
+        float half = width / 2.0F;
+        for (float x = (float) Math.floor(minX / step) * step; x <= maxX; x += step) {
+            VoxelMapGuiGraphics.fillGradient(graphics, x - half, minZ, x + half, maxZ, color, color, color, color);
+        }
+        for (float z = (float) Math.floor(minZ / step) * step; z <= maxZ; z += step) {
+            VoxelMapGuiGraphics.fillGradient(graphics, minX, z - half, maxX, z + half, color, color, color, color);
+        }
+    }
+
+    static void drawRegions(GuiGraphicsExtractor graphics, View view, MapSettingsManager options) {
+        if (!options.regionsShown()) {
+            return;
+        }
+        float radius = view.worldRadius();
+        float minX = view.worldCenterX() - radius;
+        float maxX = view.worldCenterX() + radius;
+        float minZ = view.worldCenterZ() - radius;
+        float maxZ = view.worldCenterZ() + radius;
+        float strokeWidth = view.oblique() != null ? 1.5F : 1.5F / view.mapToGui();
+        float step = Math.max(2.0F, 12.0F / view.mapToGui());
+        for (OverlayRegion region : OverlayManager.regions()) {
+            if (!OverlayManager.isVisible(region.categoryId()) || !region.intersects(minX, minZ, maxX, maxZ)) {
+                continue;
+            }
+            float[] t = region.triangles();
+            int depth = view.oblique() == null ? 0 : subdivisions(t, step);
+            if ((region.fillColor() >>> 24) != 0) {
+                for (int i = 0; i + 5 < t.length; i += 6) {
+                    if (view.oblique() != null) {
+                        drapedTriangle(graphics, view, t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 4], t[i + 5], depth, region.fillColor());
+                    } else {
+                        VoxelMapGuiGraphics.triangle(graphics, t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 4], t[i + 5], region.fillColor());
+                    }
+                }
+            }
+            if ((region.strokeColor() >>> 24) != 0) {
+                float[] xs = region.xs();
+                float[] zs = region.zs();
+                for (int i = 0, j = xs.length - 1; i < xs.length; j = i++) {
+                    if (view.oblique() != null) {
+                        drapedLine(graphics, view, xs[j], zs[j], xs[i], zs[i], 1 << depth, strokeWidth, region.strokeColor());
+                    } else {
+                        VoxelMapGuiGraphics.line(graphics, xs[j], zs[j], xs[i], zs[i], strokeWidth, region.strokeColor());
+                    }
+                }
+            }
+        }
+    }
+
+    private static int subdivisions(float[] t, float step) {
+        double longest = 0.0;
+        for (int i = 0; i + 5 < t.length; i += 6) {
+            longest = Math.max(longest, Math.max(Math.hypot(t[i + 2] - t[i], t[i + 3] - t[i + 1]), Math.max(Math.hypot(t[i + 4] - t[i + 2], t[i + 5] - t[i + 3]), Math.hypot(t[i] - t[i + 4], t[i + 1] - t[i + 5]))));
+        }
+        return Math.clamp((int) Math.ceil(Math.log(Math.max(1.0, longest / step)) / Math.log(2.0)), 0, 7);
+    }
+
+    private static void drapedLine(GuiGraphicsExtractor graphics, View view, float x0, float z0, float x1, float z1, int segments, float width, int color) {
+        Vector2d previous = view.ground(x0, z0);
+        for (int i = 1; i <= segments; i++) {
+            float t = (float) i / segments;
+            Vector2d next = view.ground(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t);
+            if (onScreen(view, previous) || onScreen(view, next)) {
+                VoxelMapGuiGraphics.line(graphics, (float) previous.x, (float) previous.y, (float) next.x, (float) next.y, width, color);
+            }
+            previous = next;
+        }
+    }
+
+    private static void drapedTriangle(GuiGraphicsExtractor graphics, View view, float ax, float az, float bx, float bz, float cx, float cz, int depth, int color) {
+        float radius = view.worldRadius();
+        if (Math.max(ax, Math.max(bx, cx)) < view.worldCenterX() - radius || Math.min(ax, Math.min(bx, cx)) > view.worldCenterX() + radius
+                || Math.max(az, Math.max(bz, cz)) < view.worldCenterZ() - radius || Math.min(az, Math.min(bz, cz)) > view.worldCenterZ() + radius) {
+            return;
+        }
+        if (depth > 0) {
+            float abx = (ax + bx) / 2.0F;
+            float abz = (az + bz) / 2.0F;
+            float bcx = (bx + cx) / 2.0F;
+            float bcz = (bz + cz) / 2.0F;
+            float cax = (cx + ax) / 2.0F;
+            float caz = (cz + az) / 2.0F;
+            drapedTriangle(graphics, view, ax, az, abx, abz, cax, caz, depth - 1, color);
+            drapedTriangle(graphics, view, abx, abz, bx, bz, bcx, bcz, depth - 1, color);
+            drapedTriangle(graphics, view, cax, caz, bcx, bcz, cx, cz, depth - 1, color);
+            drapedTriangle(graphics, view, abx, abz, bcx, bcz, cax, caz, depth - 1, color);
+            return;
+        }
+        Vector2d a = view.ground(ax, az);
+        Vector2d b = view.ground(bx, bz);
+        Vector2d c = view.ground(cx, cz);
+        if (onScreen(view, a) || onScreen(view, b) || onScreen(view, c)) {
+            VoxelMapGuiGraphics.triangle(graphics, (float) a.x, (float) a.y, (float) b.x, (float) b.y, (float) c.x, (float) c.y, color);
+        }
+    }
+
+    private static boolean onScreen(View view, Vector2d point) {
+        return point.x >= -64 && point.x <= view.width() + 64 && point.y >= view.top() - 64 && point.y <= view.bottom() + 64;
+    }
+
+    static OverlayRegion hoveredRegion(MapSettingsManager options, double x, double z) {
+        if (!options.regionsShown()) {
+            return null;
+        }
+        OverlayRegion hovered = null;
+        for (OverlayRegion region : OverlayManager.regions()) {
+            if (OverlayManager.isVisible(region.categoryId()) && region.contains(x, z)) {
+                hovered = region;
+            }
+        }
+        return hovered;
+    }
+
+    static void drawRegionLabels(GuiGraphicsExtractor graphics, Font font, View view, MapSettingsManager options) {
+        if (!options.regionsShown()) {
+            return;
+        }
+        for (OverlayRegion region : OverlayManager.regions()) {
+            if (region.label().isEmpty() || !OverlayManager.isVisible(region.categoryId())) {
+                continue;
+            }
+            float sizeX = (region.maxX() - region.minX()) * view.mapToGui();
+            float sizeZ = (region.maxZ() - region.minZ()) * view.mapToGui();
+            int textWidth = font.width(region.label());
+            if (Math.max(sizeX, sizeZ) < textWidth + 8 || Math.min(sizeX, sizeZ) < 12) {
+                continue;
+            }
+            Vector2d label = view.ground(region.labelX(), region.labelZ());
+            float x = (float) label.x;
+            float y = (float) label.y;
+            if (y < view.top() + 4 || y > view.bottom() - 12 || x < -textWidth || x > view.width() + textWidth) {
+                continue;
+            }
+            graphics.text(font, region.label(), (int) (x - textWidth / 2.0F), (int) (y - 4), 0xFFFFFFFF, true);
+        }
+    }
+
+    static OverlayMarker drawMarkers(GuiGraphicsExtractor graphics, Font font, View view, MapSettingsManager options, boolean showNames, int mouseX, int mouseY) {
+        if (!options.markersShown()) {
+            return null;
+        }
+        TextureAtlas atlas = VoxelConstants.getVoxelMapInstance().getWaypointManager().getTextureAtlas();
+        Sprite fallback = atlas.getAtlasSprite(WaypointManager.fallbackIconLocation);
+        OverlayMarker hovered = null;
+        for (OverlayMarker marker : OverlayManager.markers()) {
+            if (!OverlayManager.isVisible(marker.categoryId())) {
+                continue;
+            }
+            Vector2d point = view.point(marker.x() + 0.5, marker.y() + 1.0, marker.z() + 0.5);
+            float x = (float) point.x;
+            float y = (float) point.y;
+            if (y < view.top() || y > view.bottom() || x < -ICON_SIZE || x > view.width() + ICON_SIZE) {
+                continue;
+            }
+            Identifier icon = marker.iconHash().isEmpty() ? null : OverlayIcons.get(marker.iconHash());
+            if (icon != null) {
+                VoxelMapGuiGraphics.blitFloat(graphics, RenderPipelines.GUI_TEXTURED, icon, x - ICON_SIZE / 2.0F, y - ICON_SIZE / 2.0F, ICON_SIZE, ICON_SIZE, 0, 1, 0, 1, 0xFFFFFFFF);
+            } else {
+                fallback.blit(graphics, RenderPipelines.GUI_TEXTURED, x - ICON_SIZE / 2.0F, y - ICON_SIZE / 2.0F, ICON_SIZE, ICON_SIZE, marker.color() | 0xFF000000);
+            }
+            if (showNames && !marker.label().isEmpty() && y + ICON_SIZE < view.bottom()) {
+                int textWidth = font.width(marker.label());
+                graphics.text(font, marker.label(), (int) (x - textWidth / 2.0F), (int) (y + ICON_SIZE / 2.0F), 0xFFFFFFFF, true);
+            }
+            if (Math.abs(mouseX - x) <= ICON_SIZE / 2.0F && Math.abs(mouseY - y) <= ICON_SIZE / 2.0F) {
+                hovered = marker;
+            }
+        }
+        return hovered;
+    }
+
+    static LivePlayers.Entry drawLivePlayers(GuiGraphicsExtractor graphics, View view, MapSettingsManager options, int mouseX, int mouseY) {
+        if (!options.showLivePlayers) {
+            return null;
+        }
+        long now = System.currentTimeMillis();
+        float size = ICON_SIZE * 0.75F;
+        LivePlayers.Entry hovered = null;
+        for (LivePlayers.Entry player : LivePlayers.current(now)) {
+            Vector2d point = view.point(player.x(now) + 0.5, player.y(now) + 1.0, player.z(now) + 0.5);
+            float x = (float) point.x;
+            float y = (float) point.y;
+            if (y < view.top() || y > view.bottom() || x < -ICON_SIZE || x > view.width() + ICON_SIZE) {
+                continue;
+            }
+            Identifier skin = LivePlayers.skinTexture(player.id());
+            graphics.fill((int) Math.floor(x - size / 2.0F - 1), (int) Math.floor(y - size / 2.0F - 1), (int) Math.ceil(x + size / 2.0F + 1), (int) Math.ceil(y + size / 2.0F + 1), 0xFF000000);
+            VoxelMapGuiGraphics.blitFloat(graphics, RenderPipelines.GUI_TEXTURED, skin, x - size / 2.0F, y - size / 2.0F, size, size, 8.0F / 64.0F, 16.0F / 64.0F, 8.0F / 64.0F, 16.0F / 64.0F, 0xFFFFFFFF);
+            VoxelMapGuiGraphics.blitFloat(graphics, RenderPipelines.GUI_TEXTURED, skin, x - size / 2.0F, y - size / 2.0F, size, size, 40.0F / 64.0F, 48.0F / 64.0F, 8.0F / 64.0F, 16.0F / 64.0F, 0xFFFFFFFF);
+            if (Math.abs(mouseX - x) <= size / 2.0F + 1 && Math.abs(mouseY - y) <= size / 2.0F + 1) {
+                hovered = player;
+            }
+        }
+        return hovered;
+    }
+}

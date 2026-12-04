@@ -9,17 +9,15 @@ import java.util.Comparator;
 import java.util.HashMap;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractSelectionList;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
+import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
+import com.mamiyaotaru.voxelmap.gui.overridden.VoxelMapSelectionList;
+import com.mamiyaotaru.voxelmap.gui.overridden.Button;
+import com.mamiyaotaru.voxelmap.gui.overridden.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
-public class GuiListKeys extends AbstractSelectionList<GuiListKeys.RowItem> {
+public class GuiListKeys extends VoxelMapSelectionList<GuiListKeys.RowItem> {
     private final MapSettingsManager options;
     private final GuiMinimapControls parentGui;
     private final ArrayList<RowItem> rowItems = new ArrayList<>();
@@ -54,35 +52,35 @@ public class GuiListKeys extends AbstractSelectionList<GuiListKeys.RowItem> {
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean doubleClick) {
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (this.keyEditing()) {
-            this.options.setKeyBinding(this.keyForEdit, InputConstants.Type.MOUSE.getOrCreate(mouseButtonEvent.button()));
+            this.options.setKeyBinding(this.keyForEdit, InputConstants.Type.MOUSE.getOrCreate(button));
             this.keyForEdit = null;
             this.checkDuplicateKeys();
             KeyMapping.resetMapping();
             return true;
         } else {
-            return super.mouseClicked(mouseButtonEvent, doubleClick);
+            return super.mouseClicked(mouseX, mouseY, button);
         }
     }
 
     @Override
-    public boolean keyPressed(KeyEvent keyEvent) {
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (this.keyEditing()) {
-            if (keyEvent.key() == InputConstants.KEY_ESCAPE) {
+            if (keyCode == InputConstants.KEY_ESCAPE) {
                 boolean isMenuKey = this.keyForEdit.same(this.options.keyBindMenu);
                 if (!isMenuKey) {
                     this.options.setKeyBinding(this.keyForEdit, InputConstants.UNKNOWN);
                 }
             } else {
-                this.options.setKeyBinding(this.keyForEdit, InputConstants.getKey(keyEvent));
+                this.options.setKeyBinding(this.keyForEdit, InputConstants.getKey(keyCode, scanCode));
             }
             this.keyForEdit = null;
             this.checkDuplicateKeys();
             KeyMapping.resetMapping();
             return true;
         } else {
-            return super.keyPressed(keyEvent);
+            return super.keyPressed(keyCode, scanCode, modifiers);
         }
     }
 
@@ -117,7 +115,7 @@ public class GuiListKeys extends AbstractSelectionList<GuiListKeys.RowItem> {
     protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {
     }
 
-    public class RowItem extends AbstractSelectionList.Entry<RowItem> {
+    public class RowItem extends VoxelMapSelectionList.Entry<RowItem> {
         private final GuiMinimapControls parentGui;
         private final Button button;
         private final Button buttonReset;
@@ -131,9 +129,9 @@ public class GuiListKeys extends AbstractSelectionList<GuiListKeys.RowItem> {
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void renderContent(GuiGraphics graphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
             if (this.button != null && this.buttonReset != null) {
-                graphics.text(this.parentGui.getFont(), Component.translatable(this.keyMapping.getName()), getX() + 5, getY() + 5, 0xFFFFFFFF);
+                graphics.drawString(this.parentGui.getFont(), Component.translatable(this.keyMapping.getName()), getX() + 5, getY() + 5, 0xFFFFFFFF);
 
                 Component tooltip = null;
 
@@ -162,22 +160,22 @@ public class GuiListKeys extends AbstractSelectionList<GuiListKeys.RowItem> {
                 this.button.setMessage(keyText);
                 this.button.setX(getX() + getWidth() - 135);
                 this.button.setY(getY());
-                this.button.extractRenderState(graphics, mouseX, mouseY, tickDelta);
+                this.button.render(graphics, mouseX, mouseY, tickDelta);
 
                 this.buttonReset.active = !this.keyMapping.isDefault();
                 this.buttonReset.setX(getX() + getWidth() - 55);
                 this.buttonReset.setY(getY());
-                this.buttonReset.extractRenderState(graphics, mouseX, mouseY, tickDelta);
+                this.buttonReset.render(graphics, mouseX, mouseY, tickDelta);
             }
         }
 
         @Override
-        public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean doubleClick) {
+        public boolean mouseClicked(double mouseX, double mouseY, int button) {
             GuiListKeys.this.setSelected(this);
             boolean clicked = false;
-            if (this.button != null && this.button.mouseClicked(mouseButtonEvent, doubleClick)) {
+            if (this.button != null && this.button.mouseClicked(mouseX, mouseY, button)) {
                 clicked = true;
-            } else if (this.buttonReset != null && this.buttonReset.mouseClicked(mouseButtonEvent, doubleClick)) {
+            } else if (this.buttonReset != null && this.buttonReset.mouseClicked(mouseX, mouseY, button)) {
                 clicked = true;
             }
             return clicked;

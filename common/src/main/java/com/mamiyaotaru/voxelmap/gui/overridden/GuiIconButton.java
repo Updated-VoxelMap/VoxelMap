@@ -2,15 +2,13 @@ package com.mamiyaotaru.voxelmap.gui.overridden;
 
 import com.mamiyaotaru.voxelmap.rendering.VoxelMapGuiGraphics;
 import com.mamiyaotaru.voxelmap.textures.Sprite;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.renderer.RenderPipelines;
+import com.mamiyaotaru.voxelmap.rendering.RenderPipelines;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
-public class GuiIconButton extends Button.Plain {
-    private Identifier icon;
+public class GuiIconButton extends Button {
+    private ResourceLocation icon;
     private int iconWidth;
     private int iconHeight;
     private float u0 = 0.0F;
@@ -35,19 +33,19 @@ public class GuiIconButton extends Button.Plain {
         setIcon(icon.getIdentifier(), iconWidth, iconHeight, icon.getMinU(), icon.getMaxU(), icon.getMinV(), icon.getMaxV(), color);
     }
 
-    public void setIcon(Identifier icon, int color) {
+    public void setIcon(ResourceLocation icon, int color) {
         setIcon(icon, getWidth(), getHeight(), color);
     }
 
-    public void setIcon(Identifier icon, int iconWidth, int iconHeight, int color) {
+    public void setIcon(ResourceLocation icon, int iconWidth, int iconHeight, int color) {
         setIcon(icon, iconWidth, iconHeight, 0.0F, 1.0F, 0.0F, 1.0F, color);
     }
 
-    public void setIcon(Identifier icon, float u0, float u1, float v0, float v1, int color) {
+    public void setIcon(ResourceLocation icon, float u0, float u1, float v0, float v1, int color) {
         setIcon(icon, getWidth(), getHeight(), u0, u1, v0, v1, color);
     }
 
-    public void setIcon(Identifier icon, int iconWidth, int iconHeight, float u0, float u1, float v0, float v1, int color) {
+    public void setIcon(ResourceLocation icon, int iconWidth, int iconHeight, float u0, float u1, float v0, float v1, int color) {
         this.icon = icon;
         this.u0 = u0;
         this.u1 = u1;
@@ -59,7 +57,7 @@ public class GuiIconButton extends Button.Plain {
     }
 
     @Override
-    protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         if (icon == null) {
             return;
         }

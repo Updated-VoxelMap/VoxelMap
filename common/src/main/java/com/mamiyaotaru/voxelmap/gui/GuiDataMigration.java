@@ -3,8 +3,8 @@ package com.mamiyaotaru.voxelmap.gui;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiScreenMinimap;
 import java.util.function.Consumer;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
+import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
+import com.mamiyaotaru.voxelmap.gui.overridden.Button;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -62,10 +62,10 @@ public class GuiDataMigration extends GuiScreenMinimap {
             if (confirmed) {
                 this.onChoice.accept(Choice.DELETE);
             } else {
-                VoxelConstants.getMinecraft().gui.setScreen(this);
+                VoxelConstants.getMinecraft().setScreen(this);
             }
         }, title, explanation, Component.translatable("selectServer.deleteButton"), Component.translatable("gui.cancel"));
-        VoxelConstants.getMinecraft().gui.setScreen(confirmScreen);
+        VoxelConstants.getMinecraft().setScreen(confirmScreen);
     }
 
     @Override
@@ -83,10 +83,10 @@ public class GuiDataMigration extends GuiScreenMinimap {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         int centerX = this.getWidth() / 2;
-        graphics.centeredText(this.getFont(), this.titleText, centerX, this.getHeight() / 4 - 20, 0xFFFFFFFF);
-        graphics.textWithWordWrap(this.getFont(), this.descriptionText, centerX - 155, this.getHeight() / 4, 310, 0xFFFFFFFF);
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        graphics.drawCenteredString(this.getFont(), this.titleText, centerX, this.getHeight() / 4 - 20, 0xFFFFFFFF);
+        graphics.drawWordWrap(this.getFont(), this.descriptionText, centerX - 155, this.getHeight() / 4, 310, 0xFFFFFFFF);
+        super.render(graphics, mouseX, mouseY, delta);
     }
 }

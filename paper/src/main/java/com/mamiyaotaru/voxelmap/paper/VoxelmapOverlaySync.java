@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiPredicate;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
@@ -22,6 +23,7 @@ import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRegisterChannelEvent;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.plugin.messaging.PluginMessageListener;
 
@@ -32,6 +34,7 @@ final class VoxelmapOverlaySync implements VoxelMapApi, Listener, PluginMessageL
     private static final long ICON_WINDOW_NANOS = 10_000_000_000L;
 
     private final JavaPlugin plugin;
+    private final VoxelmapLivePlayers livePlayers;
     private final OverlayStore store = new OverlayStore();
 
     OverlayStore store() {
@@ -39,8 +42,9 @@ final class VoxelmapOverlaySync implements VoxelMapApi, Listener, PluginMessageL
     }
     private final Map<UUID, IconBudget> iconBudgets = new ConcurrentHashMap<>();
 
-    VoxelmapOverlaySync(JavaPlugin plugin) {
+    VoxelmapOverlaySync(JavaPlugin plugin, VoxelmapLivePlayers livePlayers) {
         this.plugin = plugin;
+        this.livePlayers = livePlayers;
         store.addListener(this);
     }
 
@@ -77,6 +81,26 @@ final class VoxelmapOverlaySync implements VoxelMapApi, Listener, PluginMessageL
     @Override
     public boolean removeMarker(World world, String id) {
         return store.removeMarker(worldId(world), id);
+    }
+
+    @Override
+    public void hidePlayer(Plugin owner, UUID player) {
+        livePlayers.hide(owner, player);
+    }
+
+    @Override
+    public void showPlayer(Plugin owner, UUID player) {
+        livePlayers.show(owner, player);
+    }
+
+    @Override
+    public boolean isPlayerHidden(UUID player) {
+        return livePlayers.isHidden(player);
+    }
+
+    @Override
+    public void setPlayerFilter(Plugin owner, BiPredicate<Player, Player> visible) {
+        livePlayers.setFilter(owner, visible);
     }
 
     @Override

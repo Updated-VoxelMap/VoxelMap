@@ -31,6 +31,7 @@ public final class VoxelmapServerSettings {
     public static final String NETHER_SCALE = "netherScale";
     public static final String LIVE_PLAYERS = "livePlayers";
     public static final String LIVE_PLAYERS_INTERVAL_TICKS = "livePlayersIntervalTicks";
+    public static final String HIDE_SPECTATORS = "hideSpectators";
     public static final int DEFAULT_LIVE_PLAYERS_INTERVAL_TICKS = 30;
 
     private static final List<String> BOOLEAN_KEYS = List.of(
@@ -69,7 +70,8 @@ public final class VoxelmapServerSettings {
             WORLD_DISPLAY_NAME,
             NETHER_SCALE,
             LIVE_PLAYERS,
-            LIVE_PLAYERS_INTERVAL_TICKS
+            LIVE_PLAYERS_INTERVAL_TICKS,
+            HIDE_SPECTATORS
     );
 
     private final Map<String, Boolean> booleanValues;
@@ -84,6 +86,7 @@ public final class VoxelmapServerSettings {
     private final boolean netherScalePresent;
     private final Double netherScale;
     private final Integer livePlayersIntervalTicks;
+    private final Boolean hideSpectators;
 
     private VoxelmapServerSettings(
             Map<String, Boolean> booleanValues,
@@ -97,7 +100,8 @@ public final class VoxelmapServerSettings {
             String worldDisplayName,
             boolean netherScalePresent,
             Double netherScale,
-            Integer livePlayersIntervalTicks
+            Integer livePlayersIntervalTicks,
+            Boolean hideSpectators
     ) {
         this.booleanValues = Collections.unmodifiableMap(new LinkedHashMap<>(booleanValues));
         this.teleportCommandPresent = teleportCommandPresent;
@@ -111,6 +115,7 @@ public final class VoxelmapServerSettings {
         this.netherScalePresent = netherScalePresent;
         this.netherScale = netherScale;
         this.livePlayersIntervalTicks = livePlayersIntervalTicks;
+        this.hideSpectators = hideSpectators;
     }
 
     public static VoxelmapServerSettings defaults() {
@@ -119,7 +124,7 @@ public final class VoxelmapServerSettings {
             booleanValues.put(key, !LIVE_PLAYERS.equals(key));
         }
 
-        return new VoxelmapServerSettings(booleanValues, true, null, true, "", true, null, true, null, true, null, DEFAULT_LIVE_PLAYERS_INTERVAL_TICKS);
+        return new VoxelmapServerSettings(booleanValues, true, null, true, "", true, null, true, null, true, null, DEFAULT_LIVE_PLAYERS_INTERVAL_TICKS, true);
     }
 
     public static VoxelmapServerSettings fromJson(JsonObject json, String context) {
@@ -135,6 +140,7 @@ public final class VoxelmapServerSettings {
         boolean netherScalePresent = false;
         Double netherScale = null;
         Integer livePlayersIntervalTicks = null;
+        Boolean hideSpectators = null;
 
         for (Map.Entry<String, JsonElement> entry : json.entrySet()) {
             String key = entry.getKey();
@@ -162,6 +168,8 @@ public final class VoxelmapServerSettings {
                 netherScale = readNullablePositiveNumber(value, key, context);
             } else if (LIVE_PLAYERS_INTERVAL_TICKS.equals(key)) {
                 livePlayersIntervalTicks = readInt(value, key, context, 5, 1200);
+            } else if (HIDE_SPECTATORS.equals(key)) {
+                hideSpectators = readBoolean(value, key, context);
             }
         }
 
@@ -177,7 +185,8 @@ public final class VoxelmapServerSettings {
                 worldDisplayName,
                 netherScalePresent,
                 netherScale,
-                livePlayersIntervalTicks
+                livePlayersIntervalTicks,
+                hideSpectators
         );
     }
 
@@ -232,7 +241,8 @@ public final class VoxelmapServerSettings {
                 mergedWorldDisplayName,
                 mergedNetherScalePresent,
                 mergedNetherScale,
-                override.livePlayersIntervalTicks != null ? override.livePlayersIntervalTicks : this.livePlayersIntervalTicks
+                override.livePlayersIntervalTicks != null ? override.livePlayersIntervalTicks : this.livePlayersIntervalTicks,
+                override.hideSpectators != null ? override.hideSpectators : this.hideSpectators
         );
     }
 
@@ -268,6 +278,10 @@ public final class VoxelmapServerSettings {
             json.addProperty(LIVE_PLAYERS_INTERVAL_TICKS, livePlayersIntervalTicks);
         }
 
+        if (hideSpectators != null) {
+            json.addProperty(HIDE_SPECTATORS, hideSpectators);
+        }
+
         return json;
     }
 
@@ -291,6 +305,10 @@ public final class VoxelmapServerSettings {
 
     public int getLivePlayersIntervalTicks() {
         return livePlayersIntervalTicks != null ? livePlayersIntervalTicks : DEFAULT_LIVE_PLAYERS_INTERVAL_TICKS;
+    }
+
+    public boolean isHideSpectators() {
+        return !Boolean.FALSE.equals(hideSpectators);
     }
 
     private boolean getRequiredBoolean(String key) {

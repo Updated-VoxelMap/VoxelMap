@@ -23,6 +23,10 @@ VoxelMapApi api = Bukkit.getServicesManager().load(VoxelMapApi.class);
 | `boolean removeRegion(World world, String id)` | Remove a region |
 | `void putMarker(World world, OverlayMarker marker)` | Add or replace a marker in a world |
 | `boolean removeMarker(World world, String id)` | Remove a marker |
+| `void hidePlayer(Plugin owner, UUID player)` | Hide a player from the live player map at once |
+| `void showPlayer(Plugin owner, UUID player)` | Undo your hide (other owners' hides stay) |
+| `boolean isPlayerHidden(UUID player)` | Whether any owner hides the player |
+| `void setPlayerFilter(Plugin owner, BiPredicate<Player, Player> visible)` | Set your `(viewer, target)` visibility filter, `null` removes it |
 
 Invalid input throws `IllegalArgumentException`. Ids are 1 to 128 characters long. A polygon has 3 to 4096 points. A marker's `iconHash` must be `""` for the default icon, or a hash returned by `registerIcon`. A region or marker with an empty or unknown `categoryId` shows up as "uncategorized". The methods are thread-safe.
 

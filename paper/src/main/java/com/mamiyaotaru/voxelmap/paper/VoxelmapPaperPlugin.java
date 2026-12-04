@@ -35,7 +35,11 @@ public final class VoxelmapPaperPlugin extends JavaPlugin implements Listener, C
         getServer().getMessenger().registerOutgoingPluginChannel(this, SETTINGS_CHANNEL);
         getServer().getPluginManager().registerEvents(this, this);
 
-        VoxelmapOverlaySync overlaySync = new VoxelmapOverlaySync(this);
+        VoxelmapLivePlayers livePlayers = new VoxelmapLivePlayers(this, configManager);
+        getServer().getPluginManager().registerEvents(livePlayers, this);
+        livePlayers.start();
+
+        VoxelmapOverlaySync overlaySync = new VoxelmapOverlaySync(this, livePlayers);
         try {
             OverlayConfigLoader.loadInto(overlaySync.store(), getDataFolder().toPath().resolve("overlays.json"), getDataFolder().toPath().resolve("icons"));
         } catch (Exception e) {
@@ -45,10 +49,6 @@ public final class VoxelmapPaperPlugin extends JavaPlugin implements Listener, C
         getServer().getMessenger().registerIncomingPluginChannel(this, VoxelmapOverlaySync.ICON_REQUEST_CHANNEL, overlaySync);
         getServer().getPluginManager().registerEvents(overlaySync, this);
         getServer().getServicesManager().register(VoxelMapApi.class, overlaySync, this, ServicePriority.Normal);
-
-        VoxelmapLivePlayers livePlayers = new VoxelmapLivePlayers(this, configManager);
-        getServer().getPluginManager().registerEvents(livePlayers, this);
-        livePlayers.start();
 
         PluginCommand command = getCommand("voxelmap");
         if (command == null) {

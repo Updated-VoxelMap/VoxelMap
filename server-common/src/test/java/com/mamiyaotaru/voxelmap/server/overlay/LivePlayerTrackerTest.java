@@ -22,6 +22,7 @@ class LivePlayerTrackerTest {
         int x;
         boolean spectator;
         boolean vanished;
+        boolean dead;
         boolean receives = true;
         final Set<UUID> hiddenFrom = new HashSet<>();
 
@@ -31,6 +32,7 @@ class LivePlayerTrackerTest {
     }
 
     private final Map<UUID, List<Object>> received = new HashMap<>();
+    private boolean hideSpectators = true;
     private final LivePlayerTracker.Access<FakePlayer> access = new LivePlayerTracker.Access<>() {
         public UUID id(FakePlayer p) {
             return p.id;
@@ -56,8 +58,20 @@ class LivePlayerTrackerTest {
             return 0;
         }
 
+        public boolean spectator(FakePlayer p) {
+            return p.spectator;
+        }
+
+        public boolean dead(FakePlayer p) {
+            return p.dead;
+        }
+
+        public boolean hideSpectators(FakePlayer p) {
+            return hideSpectators;
+        }
+
         public boolean hidden(FakePlayer p) {
-            return p.spectator || p.vanished;
+            return p.vanished;
         }
 
         public boolean canSee(FakePlayer viewer, FakePlayer target) {
@@ -97,20 +111,20 @@ class LivePlayerTrackerTest {
 
     @Test
     void filterRequiresSameWorldAndVisibility() {
-        assertTrue(LivePlayerTracker.visible(access, alice, bob));
-        assertFalse(LivePlayerTracker.visible(access, alice, alice));
+        assertTrue(tracker.visible(alice, bob));
+        assertFalse(tracker.visible(alice, alice));
         bob.world = "minecraft:the_nether";
-        assertFalse(LivePlayerTracker.visible(access, alice, bob));
+        assertFalse(tracker.visible(alice, bob));
         bob.world = alice.world;
         bob.spectator = true;
-        assertFalse(LivePlayerTracker.visible(access, alice, bob));
+        assertFalse(tracker.visible(alice, bob));
         bob.spectator = false;
         bob.vanished = true;
-        assertFalse(LivePlayerTracker.visible(access, alice, bob));
+        assertFalse(tracker.visible(alice, bob));
         bob.vanished = false;
         bob.hiddenFrom.add(alice.id);
-        assertFalse(LivePlayerTracker.visible(access, alice, bob));
-        assertTrue(LivePlayerTracker.visible(access, bob, alice));
+        assertFalse(tracker.visible(alice, bob));
+        assertTrue(tracker.visible(bob, alice));
     }
 
     @Test
@@ -174,5 +188,62 @@ class LivePlayerTrackerTest {
         tracker.tick(online, 0);
         assertTrue(take(alice).isEmpty());
         assertTrue(take(bob).isEmpty());
+    }
+
+    @Test
+    void spectatorsHiddenUnlessDisabledAndDeadAlwaysHidden() {
+        bob.spectator = true;
+        assertFalse(tracker.visible(alice, bob));
+        hideSpectators = false;
+        assertTrue(tracker.visible(alice, bob));
+        bob.dead = true;
+        assertFalse(tracker.visible(alice, bob));
+    }
+
+    @Test
+    void apiHideRemovesAtOnceAndIsOwnerKeyed() {
+        tracker.tick(online, 0);
+        take(alice);
+        take(bob);
+        tracker.hide("pluginA", bob.id);
+        tracker.remove(bob.id, online);
+        assertEquals(List.of(new OverlayTestDecoder.PlayerRemove(bob.id.toString())), take(alice));
+        tracker.hide("pluginB", bob.id);
+        tracker.remove(bob.id, online);
+        assertTrue(take(alice).isEmpty());
+        tracker.unhide("pluginA", bob.id);
+        assertTrue(tracker.isHidden(bob.id));
+        tracker.tick(online, 20);
+        assertTrue(take(alice).isEmpty());
+        tracker.unhide("pluginB", bob.id);
+        assertFalse(tracker.isHidden(bob.id));
+        tracker.tick(online, 40);
+        assertEquals(1, take(alice).size());
+        tracker.hide("pluginA", bob.id);
+        tracker.remove(bob.id, online);
+        take(alice);
+        tracker.clearOwner("pluginA");
+        assertFalse(tracker.isHidden(bob.id));
+    }
+
+    @Test
+    void filterAppliesAtOnceAndCanBeCleared() {
+        tracker.tick(online, 0);
+        take(alice);
+        take(bob);
+        tracker.setFilter("pluginA", (viewer, target) -> target != bob);
+        tracker.prune(online);
+        assertEquals(List.of(new OverlayTestDecoder.PlayerRemove(bob.id.toString())), take(alice));
+        assertTrue(take(bob).isEmpty());
+        tracker.setFilter("pluginB", (viewer, target) -> {
+            throw new IllegalStateException();
+        });
+        tracker.prune(online);
+        assertEquals(List.of(new OverlayTestDecoder.PlayerRemove(alice.id.toString())), take(bob));
+        tracker.setFilter("pluginA", null);
+        tracker.setFilter("pluginB", null);
+        tracker.tick(online, 20);
+        assertEquals(1, take(alice).size());
+        assertEquals(1, take(bob).size());
     }
 }

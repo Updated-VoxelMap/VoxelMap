@@ -11,6 +11,7 @@ import com.mamiyaotaru.voxelmap.server.overlay.OverlayPayloadEncoder;
 import com.mamiyaotaru.voxelmap.server.overlay.OverlayStore;
 import com.mamiyaotaru.voxelmap.server.overlay.LivePlayerTracker;
 import java.util.UUID;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import java.util.List;
@@ -42,6 +43,9 @@ public class VoxelMapFabricServerMod implements DedicatedServerModInitializer {
     @Override
     public void onInitializeServer() {
         FabricPacketHandler.initServer();
+        VoxelMapServerApi.tracker = livePlayers;
+        ServerLifecycleEvents.SERVER_STARTING.register(server -> VoxelMapServerApi.server = server);
+        ServerLifecycleEvents.SERVER_STOPPED.register(_ -> VoxelMapServerApi.server = null);
         configFile = FabricLoader.getInstance().getConfigDir().resolve("voxelmap.json");
         configManager = new VoxelmapServerConfigManager(configFile);
         loadInitialConfig();
@@ -152,8 +156,23 @@ public class VoxelMapFabricServerMod implements DedicatedServerModInitializer {
         }
 
         @Override
+        public boolean spectator(ServerPlayer player) {
+            return player.isSpectator();
+        }
+
+        @Override
+        public boolean dead(ServerPlayer player) {
+            return !player.isAlive();
+        }
+
+        @Override
+        public boolean hideSpectators(ServerPlayer player) {
+            return configManager.effectiveSettings(world(player)).isHideSpectators();
+        }
+
+        @Override
         public boolean hidden(ServerPlayer player) {
-            return player.isSpectator() || !player.isAlive();
+            return false;
         }
 
         @Override

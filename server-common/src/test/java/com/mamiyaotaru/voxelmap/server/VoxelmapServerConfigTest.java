@@ -206,13 +206,17 @@ class VoxelmapServerConfigTest {
         VoxelmapServerConfig config = parseConfig("""
                 {
                   "defaultConfig": { "livePlayers": true, "livePlayersIntervalTicks": 40 },
-                  "worldOverrides": [ { "worlds": ["minecraft:the_end"], "settings": { "livePlayers": false } } ]
+                  "worldOverrides": [ { "worlds": ["minecraft:the_end"], "settings": { "livePlayers": false, "hideSpectators": false } } ]
                 }
                 """);
         assertTrue(config.effectiveSettings("minecraft:overworld").isLivePlayersEnabled());
         assertEquals(40, config.effectiveSettings("minecraft:overworld").getLivePlayersIntervalTicks());
         assertFalse(config.effectiveSettings("minecraft:the_end").isLivePlayersEnabled());
         assertEquals(40, config.effectiveSettings("minecraft:the_end").getLivePlayersIntervalTicks());
+        assertTrue(VoxelmapServerConfig.defaults().effectiveSettings("minecraft:overworld").isHideSpectators());
+        assertTrue(config.effectiveSettings("minecraft:overworld").isHideSpectators());
+        assertFalse(config.effectiveSettings("minecraft:the_end").isHideSpectators());
+        assertFalse(config.createClientSettingsJson("minecraft:overworld").has("hideSpectators"));
         assertEquals(config.toJson(), VoxelmapServerConfig.fromJson(config.toJson()).toJson());
         JsonObject bad = GSON.fromJson("{\"defaultConfig\": {\"livePlayersIntervalTicks\": 2}}", JsonObject.class);
         assertThrows(IllegalArgumentException.class, () -> VoxelmapServerConfig.fromJson(bad));

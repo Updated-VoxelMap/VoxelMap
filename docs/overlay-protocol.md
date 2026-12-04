@@ -80,9 +80,33 @@ Rules:
 Server rules (Paper plugin and Fabric server):
 
 - A viewer only gets players from the same world. It never gets itself.
-- Players in spectator mode, dead players, vanished players (Paper metadata `vanished`), players the viewer cannot see (`Player#canSee`, for `hidePlayer`), and players with the permission `voxelmap.livemap.hidden` are left out. Fabric has no vanish or permission check.
-- The server checks every 5 ticks. A player who stops being visible gets `PLAYER_REMOVE` at that check. Quit, death, world change, cross-world teleport and switching to spectator send `PLAYER_REMOVE` at once.
+- Dead players and players hidden through the API below are always left out. Players in spectator mode are left out unless `hideSpectators` is `false`.
+- Paper also leaves out vanished players (metadata `vanished`), players the viewer cannot see (`Player#canSee`, for `hidePlayer`), and players with the permission `voxelmap.livemap.hidden`. Fabric has no vanish or permission check.
+- The server checks every 5 ticks. A player who stops being visible gets `PLAYER_REMOVE` at that check. Quit, death, world change, cross-world teleport, switching to spectator (Paper) and an API hide send `PLAYER_REMOVE` at once.
 - Positions are sent every `livePlayersIntervalTicks` ticks (default 30, range 5 to 1200), rounded up to the 5-tick check.
+
+### Server API
+
+Plugins and mods decide themselves who is hidden. Hides are keyed by an owner, so a player stays hidden until every owner that hid them shows them again. A filter is one predicate per owner; a player is sent only if every filter returns `true` for `(viewer, target)`. A filter that throws counts as `false`. Setting a filter or hiding a player removes affected entries at once. Nothing is saved; register again on startup.
+
+Paper, `VoxelMapApi` from the services manager (owner is your plugin; its hides and filter are dropped when it disables):
+
+```java
+VoxelMapApi api = Bukkit.getServicesManager().load(VoxelMapApi.class);
+api.hidePlayer(this, player.getUniqueId());
+api.showPlayer(this, player.getUniqueId());
+api.isPlayerHidden(player.getUniqueId());
+api.setPlayerFilter(this, (viewer, target) -> sameTeam(viewer, target));
+api.setPlayerFilter(this, null);
+```
+
+Fabric server, static `com.mamiyaotaru.voxelmap.fabric.VoxelMapServerApi` (owner is your mod id; call it from `ServerLifecycleEvents.SERVER_STARTING` or later, it throws before VoxelMap is initialized and does nothing on a client; removals are sent on the server thread):
+
+```java
+VoxelMapServerApi.hidePlayer("mymod", player.getUUID());
+VoxelMapServerApi.showPlayer("mymod", player.getUUID());
+VoxelMapServerApi.setPlayerFilter("mymod", (viewer, target) -> viewer.getTeam() == target.getTeam());
+```
 
 ## `voxelmap:icons` payload
 
@@ -109,7 +133,7 @@ The server can only turn features off, never force them on. A missing key means 
 | `livePlayers` | bool | Live player positions are on for this world. Unlike the other keys this one is off by default and must be turned on in the server config |
 | `worldDisplayName` | string or null | Name shown in the top-right corner of the world map instead of the default server/world text. Display only, not used for data keys. `null` keeps the default |
 
-Server config only (not sent to clients): `livePlayersIntervalTicks`, a whole number from 5 to 1200, default 30.
+Server config only (not sent to clients): `livePlayersIntervalTicks`, a whole number from 5 to 1200, default 30; `hideSpectators`, bool, default `true`, read from the target player's world.
 
 Example `voxelmap.json`:
 
@@ -117,7 +141,8 @@ Example `voxelmap.json`:
 {
   "defaultConfig": {
     "livePlayers": true,
-    "livePlayersIntervalTicks": 30
+    "livePlayersIntervalTicks": 30,
+    "hideSpectators": true
   },
   "worldOverrides": [
     {

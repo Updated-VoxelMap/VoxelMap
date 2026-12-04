@@ -1,0 +1,25 @@
+{
+  "package": "com.mamiyaotaru.voxelmap.mixins",
+  "required": true,
+  "minVersion": "0.8",
+  "compatibilityLevel": "JAVA_21",
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "conformVisibility": true
+  },
+  "client": [
+    "APIMixinChatListenerHud",
+    "APIMixinMinecraftClient",
+    "APIMixinNetHandlerPlayClient",
+    "MixinCamera",
+    "MixinClientLevel",
+    "MixinInGameHud",
+    "MixinLevelExtractor",
+    "MixinManageServerScreen",
+    "MixinTutorial",
+    "MixinWorldOpenFlows",
+    "MixinWorldRenderer"
+  ]
+}

@@ -1,9 +1,12 @@
 package com.mamiyaotaru.voxelmap.gui.settings;
 
+import com.github.bsideup.jabel.Desugar;
+
 public final class SettingsValueAdapters {
     private SettingsValueAdapters() {
     }
 
+    @Desugar
     public record WaypointStyle(boolean beacons, boolean signs) {}
 
     public static boolean waypointsVisible(boolean beacons, boolean signs) {

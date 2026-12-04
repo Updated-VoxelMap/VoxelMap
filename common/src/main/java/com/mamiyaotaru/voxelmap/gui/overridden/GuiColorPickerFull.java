@@ -1,21 +1,21 @@
 package com.mamiyaotaru.voxelmap.gui.overridden;
 
+import org.lwjgl.glfw.GLFW;
+import com.mamiyaotaru.voxelmap.rendering.Axis;
+
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.rendering.VoxelMapGuiGraphics;
-import com.mojang.blaze3d.platform.InputConstants;
 import java.awt.Color;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.ARGB;
+import com.mamiyaotaru.voxelmap.rendering.RenderPipelines;
+import net.minecraft.resources.ResourceLocation;
+import com.mamiyaotaru.voxelmap.util.ARGB;
 import net.minecraft.util.Mth;
 
 public class GuiColorPickerFull extends AbstractColorPicker {
     private static final int SLIDER_WIDTH = 14;
-    private final Identifier sliderHandle = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "images/color_picker/slider_handle.png");
-    private final Identifier sliderHandleTint = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "images/color_picker/slider_handle_tint.png");
+    private final ResourceLocation sliderHandle = new ResourceLocation(VoxelConstants.MOD_ID, "images/color_picker/slider_handle.png");
+    private final ResourceLocation sliderHandleTint = new ResourceLocation(VoxelConstants.MOD_ID, "images/color_picker/slider_handle_tint.png");
     private float h;
     private float s;
     private float v;
@@ -42,16 +42,16 @@ public class GuiColorPickerFull extends AbstractColorPicker {
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean doubleClick) {
-        if (mouseButtonEvent.button() != InputConstants.MOUSE_BUTTON_LEFT) {
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             return false;
         }
 
-        pickingHue = isHueWheelHovered(mouseButtonEvent.x(), mouseButtonEvent.y());
-        pickingSat = isSatSliderHovered(mouseButtonEvent.x(), mouseButtonEvent.y());
-        pickingValue = isValueSliderHovered(mouseButtonEvent.x(), mouseButtonEvent.y());
+        pickingHue = isHueWheelHovered(mouseX, mouseY);
+        pickingSat = isSatSliderHovered(mouseX, mouseY);
+        pickingValue = isValueSliderHovered(mouseX, mouseY);
         if (isPicking()) {
-            pickColorAt(mouseButtonEvent.x(), mouseButtonEvent.y());
+            pickColorAt(mouseX, mouseY);
             return true;
         }
 
@@ -59,9 +59,9 @@ public class GuiColorPickerFull extends AbstractColorPicker {
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent mouseButtonEvent, double deltaX, double deltaY) {
-        if (mouseButtonEvent.button() == InputConstants.MOUSE_BUTTON_LEFT && isPicking()) {
-            pickColorAt(mouseButtonEvent.x(), mouseButtonEvent.y());
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && isPicking()) {
+            pickColorAt(mouseX, mouseY);
             return true;
         }
 
@@ -69,8 +69,8 @@ public class GuiColorPickerFull extends AbstractColorPicker {
     }
 
     @Override
-    public boolean mouseReleased(MouseButtonEvent mouseButtonEvent) {
-        if (mouseButtonEvent.button() == InputConstants.MOUSE_BUTTON_LEFT && isPicking()) {
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && isPicking()) {
             pickingHue = false;
             pickingSat = false;
             pickingValue = false;
@@ -81,7 +81,7 @@ public class GuiColorPickerFull extends AbstractColorPicker {
     }
 
     @Override
-    public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         int fullColor = color;
         int wheelRadius = getHueWheelRadius();
 
@@ -108,23 +108,23 @@ public class GuiColorPickerFull extends AbstractColorPicker {
         // render h, s picker
         int wheelX = getHueWheelX();
         int wheelY = getHueWheelY();
-        Identifier colorWheelImage = VoxelConstants.getVoxelMapInstance().getColorManager().getHueColorWheel();
-        graphics.blit(RenderPipelines.GUI_TEXTURED, colorWheelImage, wheelX - wheelRadius, wheelY - wheelRadius, 0.0F, 0.0F, wheelRadius * 2, wheelRadius * 2, wheelRadius * 2, wheelRadius * 2, 0xFFFFFFFF);
+        ResourceLocation colorWheelImage = VoxelConstants.getVoxelMapInstance().getColorManager().getHueColorWheel();
+        VoxelMapGuiGraphics.blit(graphics, RenderPipelines.GUI_TEXTURED, colorWheelImage, wheelX - wheelRadius, wheelY - wheelRadius, 0.0F, 0.0F, wheelRadius * 2, wheelRadius * 2, wheelRadius * 2, wheelRadius * 2, 0xFFFFFFFF);
 
-        float radians = h * 360.0F * Mth.DEG_TO_RAD;
-        graphics.pose().pushMatrix();
-        graphics.pose().translate(wheelX, wheelY);
-        graphics.pose().rotate(radians);
-        graphics.pose().translate(wheelRadius, 0.0F);
+        float radians = h * 360.0F * ((float) Math.PI / 180.0F);
+        graphics.pose().pushPose();
+        graphics.pose().translate(wheelX, wheelY, 0.0F);
+        graphics.pose().mulPose(Axis.ZP.rotation(radians));
+        graphics.pose().translate(wheelRadius, 0.0F, 0.0F);
         VoxelMapGuiGraphics.blitFloat(graphics, RenderPipelines.GUI_TEXTURED, sliderHandle, -SLIDER_WIDTH, -4, 16, 8, 0.0F, 1.0F, 0.0F, 1.0F, 0xFFFFFFFF);
         VoxelMapGuiGraphics.blitFloat(graphics, RenderPipelines.GUI_TEXTURED, sliderHandleTint, -SLIDER_WIDTH, -4, 16, 8, 0.0F, 1.0F, 0.0F, 1.0F, Color.getHSBColor(h, 1.0F, 1.0F).getRGB());
-        graphics.pose().popMatrix();
+        graphics.pose().popPose();
 
         // render texts
         Font font = VoxelConstants.getMinecraft().font;
-        graphics.text(font, "H", wheelX - wheelRadius, wheelY + wheelRadius - 9, 0xFFFFFFFF);
-        graphics.text(font, "S", sSliderX - (SLIDER_WIDTH / 2) - font.width("S") - 4, sSliderY + wheelRadius - 9, 0xFFFFFFFF);
-        graphics.text(font, "V", vSliderX - (SLIDER_WIDTH / 2) - font.width("V") - 4, vSliderY + wheelRadius - 9, 0xFFFFFFFF);
+        graphics.drawString(font, "H", wheelX - wheelRadius, wheelY + wheelRadius - 9, 0xFFFFFFFF);
+        graphics.drawString(font, "S", sSliderX - (SLIDER_WIDTH / 2) - font.width("S") - 4, sSliderY + wheelRadius - 9, 0xFFFFFFFF);
+        graphics.drawString(font, "V", vSliderX - (SLIDER_WIDTH / 2) - font.width("V") - 4, vSliderY + wheelRadius - 9, 0xFFFFFFFF);
 
     }
 

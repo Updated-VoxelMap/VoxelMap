@@ -1,20 +1,20 @@
 package com.mamiyaotaru.voxelmap.gui;
 
+import org.lwjgl.glfw.GLFW;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.WaypointManager;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiScreenMinimap;
-import com.mojang.blaze3d.platform.InputConstants;
 import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import java.util.ArrayList;
 import net.minecraft.client.CameraType;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
+import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
+import com.mamiyaotaru.voxelmap.gui.overridden.Button;
+import com.mamiyaotaru.voxelmap.gui.overridden.EditBox;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.language.I18n;
+import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraft.network.chat.TextComponent;
 import net.minecraft.network.chat.Component;
 
 public class GuiSubworldsSelect extends GuiScreenMinimap implements BooleanConsumer {
@@ -38,14 +38,14 @@ public class GuiSubworldsSelect extends GuiScreenMinimap implements BooleanConsu
     public void init() {
         ArrayList<String> knownSubworldNames = new ArrayList<>(this.waypointManager.getKnownSubworldNames());
         if (!this.multiworld && !this.waypointManager.isMultiworld() && !VoxelConstants.isRealmServer()) {
-            ConfirmScreen confirmScreen = new ConfirmScreen(this, Component.translatable("worldmap.multiworld.isThisMultiworld"), Component.translatable("worldmap.multiworld.explanation"), Component.translatable("gui.yes"), Component.translatable("gui.no"));
-            VoxelConstants.getMinecraft().gui.setScreen(confirmScreen);
+            ConfirmScreen confirmScreen = new ConfirmScreen(this, new TranslatableComponent("worldmap.multiworld.isThisMultiworld"), new TranslatableComponent("worldmap.multiworld.explanation"), new TranslatableComponent("gui.yes"), new TranslatableComponent("gui.no"));
+            VoxelConstants.getMinecraft().setScreen(confirmScreen);
         } else {
             VoxelConstants.getMinecraft().options.setCameraType(CameraType.FIRST_PERSON);
         }
 
-        this.title = Component.translatable("worldmap.multiworld.title");
-        this.select = Component.translatable("worldmap.multiworld.select");
+        this.title = new TranslatableComponent("worldmap.multiworld.title");
+        this.select = new TranslatableComponent("worldmap.multiworld.select");
         this.clearWidgets();
         int centerX = this.width / 2;
         int buttonsPerRow = this.width / 150;
@@ -55,7 +55,7 @@ public class GuiSubworldsSelect extends GuiScreenMinimap implements BooleanConsu
 
         int buttonWidth = this.width / buttonsPerRow - 5;
         int xSpacing = (this.width - buttonsPerRow * buttonWidth) / 2;
-        Button cancelBtn = new Button.Builder(Component.translatable("gui.cancel"), button -> VoxelConstants.getMinecraft().gui.setScreen(null)).bounds(centerX - 100, this.height - 30, 200, 20).build();
+        Button cancelBtn = new Button.Builder(new TranslatableComponent("gui.cancel"), button -> VoxelConstants.getMinecraft().setScreen(null)).bounds(centerX - 100, this.height - 30, 200, 20).build();
         this.addRenderableWidget(cancelBtn);
         knownSubworldNames.sort((name1, name2) -> -String.CASE_INSENSITIVE_ORDER.compare(name1, name2));
         int numKnownSubworlds = knownSubworldNames.size();
@@ -74,8 +74,8 @@ public class GuiSubworldsSelect extends GuiScreenMinimap implements BooleanConsu
             this.worlds[t] = knownSubworldNames.get(t);
             int tt = t;
             int i = (buttonsPerRow - shiftBy - t % buttonsPerRow) * buttonWidth;
-            selectButtons[t] = new Button.Builder(Component.literal(this.worlds[t]), button -> this.worldSelected(this.worlds[tt])).bounds(i + xSpacing, this.height - 60 - t / buttonsPerRow * 21, buttonWidth - 32, 20).build();
-            editButtons[t] = new Button.Builder(Component.literal("⚒"), button -> this.editWorld(this.worlds[tt])).bounds(i + xSpacing + buttonWidth - 32, this.height - 60 - t / buttonsPerRow * 21, 30, 20).build();
+            selectButtons[t] = new Button.Builder(new TextComponent(this.worlds[t]), button -> this.worldSelected(this.worlds[tt])).bounds(i + xSpacing, this.height - 60 - t / buttonsPerRow * 21, buttonWidth - 32, 20).build();
+            editButtons[t] = new Button.Builder(new TextComponent("⚒"), button -> this.editWorld(this.worlds[tt])).bounds(i + xSpacing + buttonWidth - 32, this.height - 60 - t / buttonsPerRow * 21, 30, 20).build();
             this.addRenderableWidget(selectButtons[t]);
             this.addRenderableWidget(editButtons[t]);
         }
@@ -83,10 +83,10 @@ public class GuiSubworldsSelect extends GuiScreenMinimap implements BooleanConsu
         int numButtons = selectButtons.length - 1;
         int i = (buttonsPerRow - 1 - lastRowShiftBy - numButtons % buttonsPerRow) * buttonWidth;
         String previousNewName = this.newNameField == null ? "" : this.newNameField.getValue();
-        this.newNameField = new EditBox(this.getFont(), i + xSpacing + 1, this.height - 60 - numButtons / buttonsPerRow * 21 + 1, buttonWidth - 4, 18, Component.empty());
+        this.newNameField = new EditBox(this.getFont(), i + xSpacing + 1, this.height - 60 - numButtons / buttonsPerRow * 21 + 1, buttonWidth - 4, 18, new TextComponent(""));
         this.newNameField.setValue(previousNewName);
         if (!this.newWorld) {
-            this.newNameButton = new Button.Builder(Component.literal("< " + I18n.get("worldmap.multiworld.newName") + " >"), button -> this.showNewNameField()).bounds(i + xSpacing, this.height - 60 - numButtons / buttonsPerRow * 21, buttonWidth - 2, 20).build();
+            this.newNameButton = new Button.Builder(new TextComponent("< " + I18n.get("worldmap.multiworld.newName") + " >"), button -> this.showNewNameField()).bounds(i + xSpacing, this.height - 60 - numButtons / buttonsPerRow * 21, buttonWidth - 2, 20).build();
             this.addRenderableWidget(this.newNameButton);
         } else {
             this.addRenderableWidget(this.newNameField);
@@ -100,15 +100,15 @@ public class GuiSubworldsSelect extends GuiScreenMinimap implements BooleanConsu
             this.onClose();
         } else {
             this.multiworld = true;
-            VoxelConstants.getMinecraft().gui.setScreen(this);
+            VoxelConstants.getMinecraft().setScreen(this);
         }
 
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean doubleClick) {
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
         boolean wasNewWorld = this.newWorld;
-        boolean clicked = super.mouseClicked(mouseButtonEvent, doubleClick);
+        boolean clicked = super.mouseClicked(mouseX, mouseY, button);
         if (!wasNewWorld && this.newWorld) {
             this.focusNewNameField();
         }
@@ -117,9 +117,8 @@ public class GuiSubworldsSelect extends GuiScreenMinimap implements BooleanConsu
     }
 
     @Override
-    public boolean keyPressed(KeyEvent keyEvent) {
-        int keyCode = keyEvent.key();
-        if (this.newWorld && this.newNameField.isFocused() && (keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER)) {
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (this.newWorld && this.newNameField.isFocused() && (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER)) {
             String newName = this.newNameField.getValue();
             if (newName != null && !newName.isEmpty()) {
                 this.worldSelected(newName);
@@ -127,7 +126,7 @@ public class GuiSubworldsSelect extends GuiScreenMinimap implements BooleanConsu
             }
         }
 
-        return super.keyPressed(keyEvent);
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
@@ -136,23 +135,23 @@ public class GuiSubworldsSelect extends GuiScreenMinimap implements BooleanConsu
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         int titleStringWidth = this.getFont().width(this.title);
         titleStringWidth = Math.max(titleStringWidth, this.getFont().width(this.select));
         graphics.fill(this.width / 2 - titleStringWidth / 2 - 5, 0, this.width / 2 + titleStringWidth / 2 + 5, 27, -1073741824);
-        graphics.text(this.getFont(), this.title, this.width / 2, 5, 0xFFFFFFFF);
-        graphics.text(this.getFont(), this.select, this.width / 2, 15, 0xFFFF0000);
+        graphics.drawString(this.getFont(), this.title, this.width / 2, 5, 0xFFFFFFFF);
+        graphics.drawString(this.getFont(), this.select, this.width / 2, 15, 0xFFFF0000);
 
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        super.render(graphics, mouseX, mouseY, delta);
 
     }
 
     @Override
-    public void extractMenuBackground(GuiGraphicsExtractor graphics) {
+    public void renderMenuBackground(GuiGraphics graphics) {
     }
 
     @Override
-    public void extractBlurredBackground(GuiGraphicsExtractor graphics) {
+    public void renderBlurredBackground(float partialTick) {
     }
 
     @Override
@@ -182,6 +181,6 @@ public class GuiSubworldsSelect extends GuiScreenMinimap implements BooleanConsu
     }
 
     private void editWorld(String subworldNameToEdit) {
-        VoxelConstants.getMinecraft().gui.setScreen(new GuiSubworldEdit(this, subworldNameToEdit));
+        VoxelConstants.getMinecraft().setScreen(new GuiSubworldEdit(this, subworldNameToEdit));
     }
 }

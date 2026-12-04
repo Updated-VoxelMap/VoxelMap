@@ -5,8 +5,9 @@ import com.mamiyaotaru.voxelmap.persistent.VoxelMapMigration;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.network.chat.Component;
-import org.jspecify.annotations.Nullable;
+import org.jetbrains.annotations.Nullable;
 
 public final class VoxelMapMigrationFlow {
 
@@ -26,7 +27,7 @@ public final class VoxelMapMigrationFlow {
 
     public static void start(Screen parent, Component title, Component description, VoxelMapMigration job, boolean showKeepLegacy, Handler handler, @Nullable Runnable onCancel) {
         GuiDataMigration dialog = new GuiDataMigration(parent, title, description, showKeepLegacy, choice -> onChoice(title, job, handler, choice), onCancel);
-        VoxelConstants.getMinecraft().gui.setScreen(dialog);
+        VoxelConstants.getMinecraft().setScreen(dialog);
     }
 
     private static void onChoice(Component title, VoxelMapMigration job, Handler handler, GuiDataMigration.Choice choice) {
@@ -48,7 +49,7 @@ public final class VoxelMapMigrationFlow {
         Minecraft minecraft = VoxelConstants.getMinecraft();
         VoxelMapMigration.Progress progress = new VoxelMapMigration.Progress();
         GuiMigrationProgress progressScreen = new GuiMigrationProgress(title, progress);
-        minecraft.gui.setScreen(progressScreen);
+        minecraft.setScreen(progressScreen);
 
         job.copyAsync(progress, () -> minecraft.execute(() -> {
             if (progress.failed) {
@@ -69,8 +70,8 @@ public final class VoxelMapMigrationFlow {
 
             handler.onMigrated();
             handler.resolved();
-        }, Component.translatable("voxelmap.migration.postCopy.title"), Component.translatable("voxelmap.migration.postCopy.text"),
-                Component.translatable("gui.yes"), Component.translatable("gui.no"));
-        VoxelConstants.getMinecraft().gui.setScreen(prompt);
+        }, new TranslatableComponent("voxelmap.migration.postCopy.title"), new TranslatableComponent("voxelmap.migration.postCopy.text"),
+                new TranslatableComponent("gui.yes"), new TranslatableComponent("gui.no"));
+        VoxelConstants.getMinecraft().setScreen(prompt);
     }
 }

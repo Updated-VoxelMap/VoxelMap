@@ -11,6 +11,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
 import net.minecraft.client.renderer.PostChain;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -82,8 +83,7 @@ public class GuiScreenMinimap extends Screen {
             return;
         }
 
-        Tooltip tooltip = Tooltip.create(text);
-        graphics.renderTooltip(this.getFont(), tooltip.toCharSequence(VoxelConstants.getMinecraft()), x, y);
+        this.setTooltipForNextRenderPass(Tooltip.create(text), DefaultTooltipPositioner.INSTANCE, false);
     }
 
     public Font getFont() { return this.font; }

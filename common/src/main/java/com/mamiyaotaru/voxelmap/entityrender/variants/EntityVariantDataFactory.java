@@ -6,7 +6,7 @@ import java.lang.reflect.Method;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.ResourceLocation;
-import net.minecraftforge.fml.relauncher.ReflectionHelper;
+import cpw.mods.fml.relauncher.ReflectionHelper;
 
 public class EntityVariantDataFactory {
     private static final Method GET_ENTITY_TEXTURE = ReflectionHelper.findMethod(Render.class, null, new String[] {"func_110775_a", "getEntityTexture"}, Entity.class);

@@ -2,7 +2,6 @@ package com.mamiyaotaru.voxelmap.util;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.monster.IMob;
-import net.minecraft.entity.passive.EntityRabbit;
 import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
 
@@ -35,8 +34,6 @@ public enum VoxelMapMobCategory {
     public static boolean isHostile(Entity entity) {
         if (entity instanceof IMob) {
             return true;
-        } else if (entity instanceof EntityRabbit rabbit) {
-            return rabbit.getRabbitType() == 99;
         }
 
         return false;

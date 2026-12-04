@@ -9,7 +9,6 @@ import java.util.Map;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
-import net.minecraft.entity.monster.EntityGuardian;
 import net.minecraft.entity.monster.EntitySkeleton;
 import net.minecraft.entity.monster.EntityZombie;
 import net.minecraft.entity.passive.EntityHorse;
@@ -87,7 +86,6 @@ public final class EntityTypes {
     private static final Map<Class<? extends Entity>, String> VARIANT_IDS = ImmutableMap.<Class<? extends Entity>, String>builder()
             .put(WitherSkeleton.class, "wither_skeleton")
             .put(ZombieVillager.class, "zombie_villager")
-            .put(ElderGuardian.class, "elder_guardian")
             .put(Donkey.class, "donkey")
             .put(Mule.class, "mule")
             .put(ZombieHorse.class, "zombie_horse")
@@ -114,9 +112,6 @@ public final class EntityTypes {
         }
         if (type == EntityZombie.class && ((EntityZombie) entity).isVillager()) {
             return ZombieVillager.class;
-        }
-        if (type == EntityGuardian.class && ((EntityGuardian) entity).isElder()) {
-            return ElderGuardian.class;
         }
         if (type == EntityHorse.class) {
             switch (((EntityHorse) entity).getHorseType()) {
@@ -201,11 +196,6 @@ public final class EntityTypes {
             zombie.setVillager(true);
             return zombie;
         }
-        if (type == ElderGuardian.class) {
-            EntityGuardian guardian = new EntityGuardian(world);
-            guardian.setElder(true);
-            return guardian;
-        }
         int horseType = type == Donkey.class ? 1 : type == Mule.class ? 2 : type == ZombieHorse.class ? 3 : type == SkeletonHorse.class ? 4 : -1;
         if (horseType >= 0) {
             EntityHorse horse = new EntityHorse(world);
@@ -224,12 +214,6 @@ public final class EntityTypes {
 
     public static final class ZombieVillager extends EntityZombie {
         private ZombieVillager(World world) {
-            super(world);
-        }
-    }
-
-    public static final class ElderGuardian extends EntityGuardian {
-        private ElderGuardian(World world) {
             super(world);
         }
     }

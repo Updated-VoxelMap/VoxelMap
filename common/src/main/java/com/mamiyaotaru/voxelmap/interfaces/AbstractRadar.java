@@ -79,7 +79,7 @@ public abstract class AbstractRadar implements IReloadListener {
                 if (radarOptions.isMobEnabled(EntityTypes.of(entity)) && isEntityShown(entity)) {
                     double wayX = minimapContext.playerX - entity.posX;
                     double wayZ = minimapContext.playerZ - entity.posZ;
-                    double wayY = minimapContext.playerY - entity.posY;
+                    double wayY = minimapContext.playerY - (entity.posY - entity.yOffset);
 
                     if (isInRange(entity, wayX, wayY, wayZ, 5.0)) {
                         Contact contact = new Contact((EntityLivingBase) entity, VoxelMapMobCategory.forEntity(entity));

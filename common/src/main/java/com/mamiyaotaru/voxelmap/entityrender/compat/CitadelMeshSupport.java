@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.entityrender.compat;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import com.mamiyaotaru.voxelmap.entityrender.ModelPartAccess;
 import com.mamiyaotaru.voxelmap.legacy.PoseStack;
 import com.mamiyaotaru.voxelmap.legacy.VertexConsumer;
@@ -37,11 +38,11 @@ final class CitadelMeshSupport {
             getAllParts = advancedEntityModel.getMethod("getAllParts");
             boxName = Class.forName(ADVANCED_MODEL_BOX_CLASS, false, loader).getField("boxName");
         }
-        if (!(renderer instanceof RendererLivingEntity livingRenderer) || !advancedEntityModel.isInstance(livingRenderer.getMainModel())) {
+        if (!(renderer instanceof RendererLivingEntity livingRenderer) || !advancedEntityModel.isInstance(Legacy.mainModel(livingRenderer))) {
             return false;
         }
 
-        ModelBase model = livingRenderer.getMainModel();
+        ModelBase model = Legacy.mainModel(livingRenderer);
         resetToDefaultPose.invoke(model);
         ModelRenderer headBox = findHeadBox(model);
         BiConsumer<PoseStack, VertexConsumer> render = headBox != null

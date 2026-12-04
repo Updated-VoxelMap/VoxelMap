@@ -1,5 +1,7 @@
 package com.mamiyaotaru.voxelmap;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
+import net.minecraft.entity.EntityLiving;
 import com.github.bsideup.jabel.Desugar;
 import com.mamiyaotaru.voxelmap.entityrender.EntityMapImageManager;
 import com.mamiyaotaru.voxelmap.entityrender.EntityTypes;
@@ -17,7 +19,6 @@ import net.minecraft.client.resources.IResourceManager;
 import com.mamiyaotaru.voxelmap.util.ARGB;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.EnumPlayerModelParts;
 import net.minecraft.scoreboard.ScorePlayerTeam;
 import net.minecraft.scoreboard.Team;
 import net.minecraft.util.IChatComponent;
@@ -48,16 +49,16 @@ public class Radar extends AbstractRadar {
 
     @Override
     protected void initContact(Contact contact) {
-        if (contact.category == VoxelMapMobCategory.PLAYER || contact.entity.hasCustomName()) {
-            contact.name = radarOptions.showFullEntityNames ? contact.entity.getDisplayName() : getSimplifiedName(contact);
+        if (contact.category == VoxelMapMobCategory.PLAYER || contact.entity instanceof EntityLiving living && living.hasCustomNameTag()) {
+            contact.name = radarOptions.showFullEntityNames ? contact.entity.func_145748_c_() : getSimplifiedName(contact);
         }
 
         if (contact.entity.ridingEntity != null && isEntityShown(contact.entity.ridingEntity)) {
             contact.yFudge = 1;
         }
 
-        String scrubbedName = TextUtils.scrubCodes(contact.entity.getName());
-        if ((scrubbedName.equals("Dinnerbone") || scrubbedName.equals("Grumm")) && (!(contact.entity instanceof EntityPlayer player) || player.isWearing(EnumPlayerModelParts.CAPE))) {
+        String scrubbedName = TextUtils.scrubCodes(contact.entity.getCommandSenderName());
+        if ((scrubbedName.equals("Dinnerbone") || scrubbedName.equals("Grumm"))) {
             contact.rotationFactor += 180;
         }
 
@@ -154,9 +155,9 @@ public class Radar extends AbstractRadar {
     }
 
     private IChatComponent getSimplifiedName(Contact contact) {
-        IChatComponent copy = new ChatComponentText(contact.entity.getName());
+        IChatComponent copy = new ChatComponentText(contact.entity.getCommandSenderName());
         Team team = contact.entity.getTeam();
-        copy.setChatStyle(new ChatStyle().setColor(team instanceof ScorePlayerTeam scoreTeam && scoreTeam.getChatFormat().isColor() ? scoreTeam.getChatFormat() : EnumChatFormatting.WHITE));
+        copy.setChatStyle(new ChatStyle().setColor(Legacy.teamColor(team) != null ? Legacy.teamColor(team) : EnumChatFormatting.WHITE));
 
         return copy;
     }

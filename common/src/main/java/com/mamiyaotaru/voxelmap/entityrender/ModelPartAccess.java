@@ -18,7 +18,7 @@ import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.client.model.PositionTextureVertex;
 import net.minecraft.client.model.TexturedQuad;
 import net.minecraft.util.Vec3;
-import net.minecraftforge.fml.relauncher.ReflectionHelper;
+import cpw.mods.fml.relauncher.ReflectionHelper;
 
 public interface ModelPartAccess {
     Field QUAD_LIST = ReflectionHelper.findField(ModelBox.class, "field_78254_i", "quadList");
@@ -79,8 +79,8 @@ public interface ModelPartAccess {
                 if (quad == null || quad.vertexPositions == null || quad.vertexPositions.length < 4) {
                     continue;
                 }
-                Vec3 edge0 = quad.vertexPositions[1].vector3D.subtractReverse(quad.vertexPositions[0].vector3D);
-                Vec3 edge1 = quad.vertexPositions[1].vector3D.subtractReverse(quad.vertexPositions[2].vector3D);
+                Vec3 edge0 = quad.vertexPositions[1].vector3D.subtract(quad.vertexPositions[0].vector3D);
+                Vec3 edge1 = quad.vertexPositions[1].vector3D.subtract(quad.vertexPositions[2].vector3D);
                 Vec3 faceNormal = edge1.crossProduct(edge0).normalize();
                 for (int i = 0; i < 4; i++) {
                     PositionTextureVertex vertex = quad.vertexPositions[i];

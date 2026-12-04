@@ -41,7 +41,7 @@ public class Contact {
 
     public void updateLocation() {
         this.x = this.entity.prevPosX + (this.entity.posX - this.entity.prevPosX) * Legacy.partialTicks();
-        this.y = this.entity.posY + this.yFudge;
+        this.y = this.entity.posY - this.entity.yOffset + this.yFudge;
         this.z = this.entity.prevPosZ + (this.entity.posZ - this.entity.prevPosZ) * Legacy.partialTicks();
     }
 }

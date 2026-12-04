@@ -12,7 +12,7 @@ import javax.vecmath.Tuple3f;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.Vec3i;
+import com.mamiyaotaru.voxelmap.legacy.Vec3i;
 import org.jetbrains.annotations.Nullable;
 
 final class GeckolibMeshSupport {

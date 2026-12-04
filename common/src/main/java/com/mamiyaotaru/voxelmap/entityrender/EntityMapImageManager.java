@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.entityrender;
 
+import net.minecraft.client.renderer.entity.RenderManager;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.entityrender.armors.ArmorVariantData;
 import com.mamiyaotaru.voxelmap.entityrender.armors.ArmorVariantDataFactory;
@@ -159,7 +160,7 @@ public class EntityMapImageManager {
             return customIcon;
         }
 
-        Render<Entity> baseRenderer = minecraft.getRenderManager().getEntityRenderObject(entity);
+        Render baseRenderer = RenderManager.instance.getEntityRenderObject(entity);
         if (baseRenderer == null) {
             throw new IllegalStateException("No renderer for " + entity.getClass().getName());
         }
@@ -272,7 +273,7 @@ public class EntityMapImageManager {
 
     public Sprite requestImageForArmor(Entity entity, boolean addBorder) {
         ItemStack itemStack;
-        if (!(entity instanceof EntityLivingBase livingEntity) || (itemStack = livingEntity.getCurrentArmor(3)) == null) {
+        if (!(entity instanceof EntityLivingBase livingEntity) || (itemStack = livingEntity.getEquipmentInSlot(4)) == null) {
             return null;
         }
 

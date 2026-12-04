@@ -1,21 +1,31 @@
 package com.mamiyaotaru.voxelmap;
 
+import com.mamiyaotaru.voxelmap.util.DimensionScale;
 import com.mamiyaotaru.voxelmap.gui.GuiAddWaypoint;
 import com.mamiyaotaru.voxelmap.gui.GuiWaypoints;
-import com.mamiyaotaru.voxelmap.gui.GuiWelcomeScreen;
 import com.mamiyaotaru.voxelmap.gui.overridden.EnumOptionsMinimap;
 import com.mamiyaotaru.voxelmap.interfaces.AbstractMapData;
 import com.mamiyaotaru.voxelmap.interfaces.IChangeObserver;
+import com.mamiyaotaru.voxelmap.interfaces.IReloadListener;
+import com.mamiyaotaru.voxelmap.persistent.PathTrail;
 import com.mamiyaotaru.voxelmap.persistent.GuiPersistentMap;
+import com.mamiyaotaru.voxelmap.rendering.CachedProjectionMatrixBuffer;
+import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
+import com.mamiyaotaru.voxelmap.rendering.SubmitPass;
+import com.mamiyaotaru.voxelmap.rendering.VoxelMapRenderTarget;
+import com.mamiyaotaru.voxelmap.rendering.VoxelMapRenderTypes;
+import com.mamiyaotaru.voxelmap.textures.ConfiguredDynamicTexture;
+import com.mamiyaotaru.voxelmap.textures.DynamicMutableTexture;
+import com.mamiyaotaru.voxelmap.textures.ScaledDynamicMutableTexture;
 import com.mamiyaotaru.voxelmap.textures.Sprite;
 import com.mamiyaotaru.voxelmap.textures.TextureAtlas;
+import com.mamiyaotaru.voxelmap.tutorial.ModTutorialSignals;
 import com.mamiyaotaru.voxelmap.util.BiomeRepository;
 import com.mamiyaotaru.voxelmap.util.BlockRepository;
 import com.mamiyaotaru.voxelmap.util.CPULightmap;
 import com.mamiyaotaru.voxelmap.util.ColorUtils;
 import com.mamiyaotaru.voxelmap.util.Contact;
 import com.mamiyaotaru.voxelmap.util.DimensionContainer;
-import com.mamiyaotaru.voxelmap.util.DynamicMutableTexture;
 import com.mamiyaotaru.voxelmap.util.FullMapData;
 import com.mamiyaotaru.voxelmap.util.GameVariableAccessShim;
 import com.mamiyaotaru.voxelmap.util.MapChunkCache;
@@ -23,18 +33,15 @@ import com.mamiyaotaru.voxelmap.util.MapUtils;
 import com.mamiyaotaru.voxelmap.util.MinimapContext;
 import com.mamiyaotaru.voxelmap.util.MutableBlockPos;
 import com.mamiyaotaru.voxelmap.util.MutableBlockPosCache;
-import com.mamiyaotaru.voxelmap.util.RenderUtils;
-import com.mamiyaotaru.voxelmap.util.ScaledDynamicMutableTexture;
-import com.mamiyaotaru.voxelmap.util.VoxelMapCachedOrthoProjectionMatrixBuffer;
-import com.mamiyaotaru.voxelmap.util.VoxelMapGuiGraphics;
-import com.mamiyaotaru.voxelmap.util.VoxelMapRenderTarget;
-import com.mamiyaotaru.voxelmap.util.VoxelMapRenderTypes;
 import com.mamiyaotaru.voxelmap.util.Waypoint;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.ProjectionType;
 import com.mojang.math.Axis;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Random;
+import java.util.TreeSet;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -42,11 +49,8 @@ import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.gui.screens.OutOfMemoryScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.TextureContents;
+import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -67,7 +71,6 @@ import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.StainedGlassBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
@@ -76,12 +79,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Matrix4fStack;
 import org.joml.Vector4f;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Random;
-import java.util.TreeSet;
-
-public class Map implements Runnable, IChangeObserver {
+public class Map implements Runnable, IChangeObserver, IReloadListener {
     private final Minecraft minecraft = Minecraft.getInstance();
     private final MapSettingsManager options;
     private final ColorManager colorManager;
@@ -120,13 +118,15 @@ public class Map implements Runnable, IChangeObserver {
     private final int availableProcessors = Runtime.getRuntime().availableProcessors();
     private final boolean multicore = this.availableProcessors > 1;
     private final boolean threading = this.multicore;
-    private Thread zCalc = new Thread(this, "Voxelmap LiveMap Calculation Thread");
+    private final Object zCalcLock = new Object();
+    private volatile boolean zCalcRunning = true;
+    private Thread zCalc = createZCalcThread();
     private int zCalcTicker;
     private final Object coordinateLock = new Object();
     private ClientLevel world;
     private int updateTimer;
-    private boolean doFullRender = true;
-    private boolean imageChanged = true;
+    private volatile boolean doFullRender = true;
+    private volatile boolean imageChanged = true;
 
     // Map Terrain Calculation
     private final int heightMapResetHeight = this.multicore ? 2 : 5;
@@ -137,7 +137,7 @@ public class Map implements Runnable, IChangeObserver {
     private BlockState surfaceBlockState;
 
     // Map Player Calculation
-    private boolean zoomChanged;
+    private volatile boolean zoomChanged;
     private int zoom;
     private double zoomScale = 1.0;
     private double zoomScaleAdjusted = 1.0;
@@ -158,6 +158,7 @@ public class Map implements Runnable, IChangeObserver {
     private final int[] lightmapColors = new int[256];
     private final int[] lastLightmapValues = new int[16];
     private boolean needSkyColor;
+    private boolean worldMapLightPending;
     private int lastSkyColor;
     private double lastGamma;
     private float lastSunBrightness;
@@ -166,14 +167,13 @@ public class Map implements Runnable, IChangeObserver {
     private boolean lastPaused = true;
     private boolean lastAboveHorizon = true;
     private int lastBiome;
+    private boolean worldIsEther;
 
     // Map Rendering
-    private final MultiBufferSource.BufferSource renderBufferSource;
-    private final Matrix4fStack renderMatrixStack = new Matrix4fStack(16);
-    private final VoxelMapCachedOrthoProjectionMatrixBuffer mapProjection;
-    private final VoxelMapRenderTarget hudRenderTarget; // Used for entire VoxelMap HUD rendering
-    private final VoxelMapRenderTarget baseMapRenderTarget; // Used for minimap rendering before masking
-    private final VoxelMapRenderTarget finalMapRenderTarget; // Used for minimap rendering after masking
+    private final CachedProjectionMatrixBuffer hudProjection;
+    private final CachedProjectionMatrixBuffer mapProjection;
+    private final VoxelMapRenderTarget baseMapRenderTarget; // for map, radar, etc.
+    private final VoxelMapRenderTarget finalMapRenderTarget; // for masking
 
     public Map() {
         this.options = VoxelConstants.getVoxelMapInstance().getMapOptions();
@@ -198,11 +198,11 @@ public class Map implements Runnable, IChangeObserver {
             this.chunkCache[i] = new MapChunkCache(chunks, chunks, this);
 
             this.mapImagesFiltered[i] = new DynamicMutableTexture(String.format("voxelmap-map-%s", resolution), resolution, resolution, true);
-            this.mapImagesFiltered[i].sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+            this.mapImagesFiltered[i].setSampler(RenderUtils.getSampler(true, false));
             minecraft.getTextureManager().register(resourceMapImageFiltered[i], this.mapImagesFiltered[i]);
 
             this.mapImagesUnfiltered[i] = new ScaledDynamicMutableTexture(String.format("voxelmap-map-unfiltered-%s", resolution), resolution, resolution, true);
-            this.mapImagesUnfiltered[i].sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+            this.mapImagesUnfiltered[i].setSampler(RenderUtils.getSampler(true, false));
             minecraft.getTextureManager().register(resourceMapImageUnfiltered[i], this.mapImagesUnfiltered[i]);
 
         }
@@ -218,46 +218,52 @@ public class Map implements Runnable, IChangeObserver {
         this.zoom = this.options.zoom;
         this.setZoomScale();
 
-        this.renderBufferSource = MultiBufferSource.immediate(new ByteBufferBuilder(4096));
-        this.mapProjection = new VoxelMapCachedOrthoProjectionMatrixBuffer("VoxelMap Map To Screen Proj", -256.0F, 256.0F, 256.0F, -256.0F, 1000.0F, 21000.0F);
+        this.hudProjection = CachedProjectionMatrixBuffer.orthographic("VoxelMap HUD Projection", 1000.0F, 21000.0F, true);
+        this.mapProjection = CachedProjectionMatrixBuffer.orthographic("VoxelMap Map Projection", 1000.0F, 21000.0F, true);
 
         final int fboTextureSize = 512;
 
-        this.hudRenderTarget = new VoxelMapRenderTarget(Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "render_target/voxelmap_gui"));
-        this.hudRenderTarget.createBuffers(fboTextureSize, fboTextureSize);
-
-        this.baseMapRenderTarget = new VoxelMapRenderTarget(Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "render_target/voxelmap_base_map"));
+        this.baseMapRenderTarget = new VoxelMapRenderTarget("VoxelMap Base Map Target", GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
         this.baseMapRenderTarget.createBuffers(fboTextureSize, fboTextureSize);
 
-        this.finalMapRenderTarget = new VoxelMapRenderTarget(Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "render_target/voxelmap_final_map"));
+        this.finalMapRenderTarget = new VoxelMapRenderTarget("VoxelMap Final Map Target", GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
         this.finalMapRenderTarget.createBuffers(fboTextureSize, fboTextureSize);
-
-        this.loadMapTextures();
     }
 
+    private Thread createZCalcThread() {
+        Thread thread = new Thread(this, "Voxelmap LiveMap Calculation Thread");
+        thread.setDaemon(true);
+        return thread;
+    }
+
+    @Override
     public void onResourceManagerReload(ResourceManager resourceManager) {
         this.loadMapTextures();
     }
 
     private void loadMapTextures() {
-        boolean arrowFiltering = Boolean.parseBoolean(VoxelConstants.getVoxelMapInstance().getImageProperties().getProperty("minimap_arrow_filtering", "true"));
-        FilterMode arrowFilterMode = arrowFiltering ? FilterMode.LINEAR : FilterMode.NEAREST;
-
-        boolean frameFiltering = Boolean.parseBoolean(VoxelConstants.getVoxelMapInstance().getImageProperties().getProperty("minimap_frame_filtering", "true"));
-        FilterMode frameFilterMode = frameFiltering ? FilterMode.LINEAR : FilterMode.NEAREST;
+        ResourceManager resourceManager = minecraft.getResourceManager();
+        TextureManager textureManager = minecraft.getTextureManager();
 
         try {
-            DynamicTexture arrowTexture = new DynamicTexture(() -> "Minimap Arrow", TextureContents.load(Minecraft.getInstance().getResourceManager(), resourceArrow).image());
-            arrowTexture.sampler = RenderSystem.getSamplerCache().getClampToEdge(arrowFilterMode);
-            minecraft.getTextureManager().register(resourceArrow, arrowTexture);
+            boolean arrowFiltering = Boolean.parseBoolean(VoxelConstants.getVoxelMapInstance().getImageProperties().getProperty("minimapArrowFiltering", "true"));
+            boolean frameFiltering = Boolean.parseBoolean(VoxelConstants.getVoxelMapInstance().getImageProperties().getProperty("minimapFrameFiltering", "true"));
 
-            DynamicTexture squareMapTexture = new DynamicTexture(() -> "Minimap Square Map Frame", TextureContents.load(Minecraft.getInstance().getResourceManager(), resourceSquareMapFrame).image());
-            squareMapTexture.sampler = RenderSystem.getSamplerCache().getClampToEdge(frameFilterMode);
-            minecraft.getTextureManager().register(resourceSquareMapFrame, squareMapTexture);
+            GpuSampler arrowSampler = RenderUtils.getSampler(arrowFiltering, false);
+            GpuSampler frameSampler = RenderUtils.getSampler(frameFiltering, false);
 
-            DynamicTexture roundMapTexture = new DynamicTexture(() -> "Minimap Round Map Frame", TextureContents.load(Minecraft.getInstance().getResourceManager(), resourceRoundMapFrame).image());
-            roundMapTexture.sampler = RenderSystem.getSamplerCache().getClampToEdge(frameFilterMode);
-            minecraft.getTextureManager().register(resourceRoundMapFrame, roundMapTexture);
+            ConfiguredDynamicTexture arrowTexture = new ConfiguredDynamicTexture(() -> "Minimap Arrow", TextureContents.load(resourceManager, resourceArrow).image());
+            ConfiguredDynamicTexture squareMapTexture = new ConfiguredDynamicTexture(() -> "Minimap Square Map Frame", TextureContents.load(resourceManager, resourceSquareMapFrame).image());
+            ConfiguredDynamicTexture roundMapTexture = new ConfiguredDynamicTexture(() -> "Minimap Round Map Frame", TextureContents.load(resourceManager, resourceRoundMapFrame).image());
+
+            arrowTexture.setSampler(arrowSampler);
+            squareMapTexture.setSampler(frameSampler);
+            roundMapTexture.setSampler(frameSampler);
+
+            textureManager.register(resourceArrow, arrowTexture);
+            textureManager.register(resourceSquareMapFrame, squareMapTexture);
+            textureManager.register(resourceRoundMapFrame, roundMapTexture);
+
         } catch (Exception exception) {
             VoxelConstants.getLogger().error("Failed getting map images " + exception.getLocalizedMessage(), exception);
         }
@@ -271,7 +277,7 @@ public class Map implements Runnable, IChangeObserver {
     @Override
     public void run() {
         if (minecraft != null) {
-            while (true) {
+            while (this.zCalcRunning) {
                 if (this.world != null) {
                     if (!this.options.hide && this.options.minimapAllowed) {
                         try {
@@ -292,11 +298,13 @@ public class Map implements Runnable, IChangeObserver {
                 }
 
                 this.zCalcTicker = 0;
-                synchronized (this.zCalc) {
+                synchronized (this.zCalcLock) {
                     try {
-                        this.zCalc.wait(0L);
+                        this.zCalcLock.wait(0L);
                     } catch (InterruptedException exception) {
-                        VoxelConstants.getLogger().error("Voxelmap LiveMap Calculation Thread", exception);
+                        if (this.zCalcRunning) {
+                            VoxelConstants.getLogger().error("Voxelmap LiveMap Calculation Thread", exception);
+                        }
                     }
                 }
             }
@@ -304,10 +312,31 @@ public class Map implements Runnable, IChangeObserver {
 
     }
 
+    public void shutdown() {
+        this.zCalcRunning = false;
+        Thread thread = this.zCalc;
+        synchronized (this.zCalcLock) {
+            this.zCalcLock.notifyAll();
+        }
+        thread.interrupt();
+
+        try {
+            thread.join(5000L);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+        }
+
+        if (thread.isAlive()) {
+            VoxelConstants.getLogger().warn("Voxelmap LiveMap Calculation Thread did not stop within shutdown timeout");
+        }
+    }
+
     public void newWorld(ClientLevel world) {
         this.world = world;
+        this.worldIsEther = world != null && world.dimension().identifier().toString().toLowerCase().contains("ether");
         this.mapData[this.zoom].blank();
         this.doFullRender = true;
+        this.calculateCurrentLightAndSkyColor(true);
         VoxelConstants.getVoxelMapInstance().getSettingsAndLightingChangeNotifier().notifyOfChanges();
     }
 
@@ -325,22 +354,28 @@ public class Map implements Runnable, IChangeObserver {
 
     public void onTickInGame(GuiGraphicsExtractor graphics) {
         this.rotationFactor = this.options.oldNorth ? 90 : 0;
-
-        if (minecraft.screen == null && this.options.welcome) {
-            minecraft.setScreen(new GuiWelcomeScreen(null));
+        if (this.options.map3dCapture == 3 && minecraft.level != null && minecraft.player != null && minecraft.gui.screen() == null) {
+            VoxelConstants.getVoxelMapInstance().getPersistentMap().getColumnStore().recordVisit(minecraft.player.getBlockX(), minecraft.player.getBlockZ());
+        }
+        if (this.options.pathTrail && minecraft.level != null && minecraft.player != null) {
+            PathTrail.record(minecraft.level, minecraft.player.getX(), minecraft.player.getZ());
+        }
+        if (this.options.minimapCacheShown() && VoxelConstants.getVoxelMapInstance().getPersistentMap().takeCacheMiss()) {
+            this.forceFullRender(true);
         }
 
-        if (minecraft.screen == null && this.options.keyBindMenu.consumeClick()) {
-            minecraft.setScreen(new GuiPersistentMap(null));
+        if (minecraft.gui.screen() == null && this.options.keyBindMenu.consumeClick()) {
+            minecraft.gui.setScreen(new GuiPersistentMap(null));
+            ModTutorialSignals.menuOpened();
         }
 
-        if (minecraft.screen == null && this.options.keyBindWaypointMenu.consumeClick()) {
+        if (minecraft.gui.screen() == null && this.options.keyBindWaypointMenu.consumeClick()) {
             if (options.waypointsAllowed) {
-                minecraft.setScreen(new GuiWaypoints(null));
+                minecraft.gui.setScreen(new GuiWaypoints(null));
             }
         }
 
-        if (minecraft.screen == null && this.options.keyBindWaypoint.consumeClick()) {
+        if (minecraft.gui.screen() == null && this.options.keyBindWaypoint.consumeClick()) {
             if (options.waypointsAllowed) {
                 float r;
                 float g;
@@ -357,50 +392,50 @@ public class Map implements Runnable, IChangeObserver {
 
                 TreeSet<DimensionContainer> dimensions = new TreeSet<>();
                 dimensions.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().level()));
-                double dimensionScale = VoxelConstants.getPlayer().level().dimensionType().coordinateScale();
+                double dimensionScale = DimensionScale.of(VoxelConstants.getPlayer().level().dimensionType());
                 Waypoint newWaypoint = new Waypoint("", (int) (GameVariableAccessShim.xCoord() * dimensionScale), (int) (GameVariableAccessShim.zCoord() * dimensionScale), GameVariableAccessShim.yCoord(), true, r, g, b, "",
                         VoxelConstants.getVoxelMapInstance().getWaypointManager().getCurrentSubworldDescriptor(false), dimensions);
-                minecraft.setScreen(new GuiAddWaypoint(null, newWaypoint, false));
+                minecraft.gui.setScreen(new GuiAddWaypoint(null, newWaypoint, false));
             }
         }
 
-        if (minecraft.screen == null && this.options.keyBindMobToggle.consumeClick()) {
+        if (minecraft.gui.screen() == null && this.options.keyBindMobToggle.consumeClick()) {
             VoxelConstants.getVoxelMapInstance().getRadarOptions().toggleBooleanValue(EnumOptionsMinimap.SHOW_RADAR);
             this.options.saveAll();
         }
 
-        if (minecraft.screen == null && this.options.keyBindWaypointToggle.consumeClick()) {
+        if (minecraft.gui.screen() == null && this.options.keyBindWaypointToggle.consumeClick()) {
             this.options.toggleIngameWaypoints();
         }
 
-        if (minecraft.screen == null && this.options.keyBindZoom.consumeClick()) {
+        if (minecraft.gui.screen() == null && this.options.keyBindZoom.consumeClick()) {
             this.cycleZoomLevel();
         }
 
-        if (minecraft.screen == null && this.options.keyBindFullscreen.consumeClick()) {
+        if (minecraft.gui.screen() == null && this.options.keyBindFullscreen.consumeClick()) {
             this.fullscreenMap = !this.fullscreenMap;
             this.showMessage(I18n.get("minimap.ui.zoomLevel", 2.0 / this.zoomScale));
         }
 
-        if (minecraft.screen == null && this.options.keyBindMinimapToggle.consumeClick()) {
+        if (minecraft.gui.screen() == null && this.options.keyBindMinimapToggle.consumeClick()) {
             this.options.toggleBooleanValue(EnumOptionsMinimap.HIDE_MINIMAP);
         }
 
         this.checkForChanges();
-        if (options.deathWaypointAllowed && minecraft.screen instanceof DeathScreen && !(this.lastGuiScreen instanceof DeathScreen)) {
+        if (options.deathWaypointAllowed && minecraft.gui.screen() instanceof DeathScreen && !(this.lastGuiScreen instanceof DeathScreen)) {
             this.waypointManager.handleDeath();
         }
 
-        this.lastGuiScreen = minecraft.screen;
-        this.calculateCurrentLightAndSkyColor();
+        this.lastGuiScreen = minecraft.gui.screen();
+        this.calculateCurrentLightAndSkyColor(false);
         if (this.threading) {
-            if (!this.zCalc.isAlive()) {
-                this.zCalc = new Thread(this, "Voxelmap LiveMap Calculation Thread");
+            if (this.zCalcRunning && !this.zCalc.isAlive()) {
+                this.zCalc = createZCalcThread();
                 this.zCalc.start();
                 this.zCalcTicker = 0;
             }
 
-            if (!(minecraft.screen instanceof DeathScreen) && !(minecraft.screen instanceof OutOfMemoryScreen)) {
+            if (this.zCalcRunning && !(minecraft.gui.screen() instanceof DeathScreen) && !(minecraft.gui.screen() instanceof OutOfMemoryScreen)) {
                 ++this.zCalcTicker;
                 if (this.zCalcTicker > 2000) {
                     this.zCalcTicker = 0;
@@ -409,8 +444,8 @@ public class Map implements Runnable, IChangeObserver {
                     DebugRenderState.print();
                     VoxelConstants.getLogger().error("Voxelmap LiveMap Calculation Thread is hanging?", ex);
                 }
-                synchronized (this.zCalc) {
-                    this.zCalc.notify();
+                synchronized (this.zCalcLock) {
+                    this.zCalcLock.notifyAll();
                 }
             }
         } else {
@@ -427,7 +462,7 @@ public class Map implements Runnable, IChangeObserver {
             this.doFullRender = false;
         }
 
-        boolean enabled = !minecraft.options.hideGui && (this.options.showUnderMenus || minecraft.screen == null) && !minecraft.debugEntries.isOverlayVisible();
+        boolean enabled = !minecraft.gui.hud.isHidden() && (this.options.showUnderMenus || minecraft.gui.screen() == null) && !minecraft.debugEntries.isOverlayVisible();
 
         this.direction = GameVariableAccessShim.rotationYaw() + 180.0F;
 
@@ -473,10 +508,10 @@ public class Map implements Runnable, IChangeObserver {
 
     }
 
-    public void calculateCurrentLightAndSkyColor() {
+    public void calculateCurrentLightAndSkyColor(boolean force) {
         try {
             if (this.world != null) {
-                if (this.needLightmapRefresh && VoxelConstants.getElapsedTicks() != this.tickWithLightChange && !minecraft.isPaused() || this.options.realTimeTorches) {
+                if (force || (this.needLightmapRefresh && VoxelConstants.getElapsedTicks() != this.tickWithLightChange && !minecraft.isPaused() || this.options.realTimeTorches)) {
                     this.needLightmapRefresh = false;
                     CPULightmap lightmap = CPULightmap.getInstance();
                     lightmap.setup();
@@ -529,7 +564,7 @@ public class Map implements Runnable, IChangeObserver {
                 }
 
                 boolean aboveHorizon = VoxelConstants.getPlayer().getEyePosition(0.0F).y >= this.world.getLevelData().getHorizonHeight(this.world);
-                if (this.world.dimension().identifier().toString().toLowerCase().contains("ether")) {
+                if (this.worldIsEther) {
                     aboveHorizon = true;
                 }
 
@@ -559,7 +594,7 @@ public class Map implements Runnable, IChangeObserver {
         this.needSkyColor = false;
         boolean aboveHorizon = this.lastAboveHorizon;
         Vector4f color = new Vector4f();
-        minecraft.gameRenderer.fogRenderer.computeFogColor(minecraft.gameRenderer.getMainCamera(), 0.0F, this.world, minecraft.options.renderDistance().get(), minecraft.gameRenderer.getBossOverlayWorldDarkening(0.0F), color);
+        minecraft.gameRenderer.fogRenderer.computeFogColor(minecraft.gameRenderer.mainCamera(), 0.0F, this.world, minecraft.options.renderDistance().get(), minecraft.gameRenderer.bossOverlayWorldDarkening(0.0F), color);
         int r = (int) (color.x * 255.0F);
         int g = (int) (color.y * 255.0F);
         int b = (int) (color.z * 255.0F);
@@ -638,27 +673,31 @@ public class Map implements Runnable, IChangeObserver {
                 this.zoomScaleAdjusted
         );
 
-        int mapY2 = mapY;
-        RenderUtils.renderWithFullscreenProjection(hudRenderTarget, () -> {
-            renderMatrixStack.pushMatrix();
-
+        VoxelMapRenderTarget fullscreenTarget = RenderUtils.getFullscreenTarget();
+        boolean lastShaderRendering = RenderUtils.setShaderRendering(false);
+        RenderUtils.setupProjectionMatrix(hudProjection.getBuffer(RenderUtils.getGuiWidth(), RenderUtils.getGuiHeight()), ProjectionType.ORTHOGRAPHIC, -2000.0F);
+        Matrix4fStack matrixStack = RenderUtils.getMatrixStack();
+        matrixStack.pushMatrix();
+        matrixStack.identity();
+        try (SubmitPass pass = RenderUtils.createSubmitPass("VoxelMap HUD", fullscreenTarget, new Vector4f(0.0F, 0.0F, 0.0F, 0.0F), 0.0)) {
             if (!this.options.hide) {
                 if (this.fullscreenMap) {
-                    this.renderMapFull(renderMatrixStack, scWidth, scHeight, scaleProj);
-                    this.drawArrow(renderMatrixStack, scWidth / 2, scHeight / 2, scaleProj);
+                    this.renderMapFull(pass, matrixStack, scWidth, scHeight, scaleProj);
+                    this.drawArrow(pass, matrixStack, scWidth / 2, scHeight / 2, scaleProj);
                 } else {
-                    this.renderMap(renderMatrixStack, mapX, mapY2, scScale, scaleProj);
-                    this.drawArrow(renderMatrixStack, mapX, mapY2, scaleProj);
-                    this.drawDirections(renderMatrixStack, mapX, mapY2, scaleProj);
+                    this.renderMap(pass, matrixStack, mapX, mapY, scScale, scaleProj);
+                    this.drawArrow(pass, matrixStack, mapX, mapY, scaleProj);
+                    this.drawDirections(pass, matrixStack, mapX, mapY, scaleProj);
                 }
             }
-            this.showCoords(renderMatrixStack, mapX, mapY2, scaleProj);
+            this.showCoords(pass, matrixStack, mapX, mapY, scaleProj);
+        } finally {
+            matrixStack.popMatrix();
+            RenderUtils.restoreProjectionMatrix();
+            RenderUtils.setShaderRendering(lastShaderRendering);
+        }
 
-            renderMatrixStack.popMatrix();
-            renderBufferSource.endBatch();
-        });
-
-        VoxelMapGuiGraphics.blitFloat(graphics, RenderPipelines.GUI_TEXTURED, hudRenderTarget.colorTextureId, 0.0F, 0.0F, RenderUtils.getGuiWidth(), RenderUtils.getGuiHeight(), 0.0F, 1.0F, 0.0F, 1.0F, 0xFFFFFFFF);
+        RenderUtils.blitToScreen(graphics, fullscreenTarget.getColorTextureView(), 0.0F, 0.0F, RenderUtils.getGuiWidth(), RenderUtils.getGuiHeight(), 0xFFFFFFFF);
     }
 
     private void checkForChanges() {
@@ -816,8 +855,11 @@ public class Map implements Runnable, IChangeObserver {
             this.imageChanged = true;
         }
 
-        if (needLight || skyColorChanged) {
-            VoxelConstants.getVoxelMapInstance().getSettingsAndLightingChangeNotifier().notifyOfChanges();
+        if (needLight || skyColorChanged || this.worldMapLightPending) {
+            this.worldMapLightPending = minecraft.gui.screen() instanceof GuiPersistentMap;
+            if (!this.worldMapLightPending) {
+                VoxelConstants.getVoxelMapInstance().getSettingsAndLightingChangeNotifier().notifyOfChanges();
+            }
         }
 
     }
@@ -887,6 +929,16 @@ public class Map implements Runnable, IChangeObserver {
     }
 
     private int getPixelColor(boolean needBiome, boolean needHeightAndID, boolean needTint, boolean needLight, boolean nether, boolean caves, ClientLevel world, int zoom, int multi, int startX, int startZ, int imageX, int imageY) {
+        if (!nether && !caves && this.options.minimapCacheShown() && !world.getChunkSource().hasChunk((startX + imageX) >> 4, (startZ + imageY) >> 4)) {
+            int cachedColor = VoxelConstants.getVoxelMapInstance().getPersistentMap().getCachedColor(world, startX + imageX, startZ + imageY);
+            if (cachedColor != 0) {
+                this.mapData[zoom].setHeight(imageX, imageY, Short.MIN_VALUE);
+                this.mapData[zoom].setOceanFloorHeight(imageX, imageY, Short.MIN_VALUE);
+                this.mapData[zoom].setTransparentHeight(imageX, imageY, Short.MIN_VALUE);
+                return ARGB.toABGR(cachedColor);
+            }
+        }
+
         int surfaceHeight = Short.MIN_VALUE;
         int seafloorHeight = Short.MIN_VALUE;
         int transparentHeight = Short.MIN_VALUE;
@@ -1276,7 +1328,7 @@ public class Map implements Runnable, IChangeObserver {
         LevelChunk chunk = (LevelChunk) world.getChunk(blockPos);
         int height = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, blockPos.getX() & 15, blockPos.getZ() & 15) + 1;
         BlockState blockState = world.getBlockState(blockPos.withXYZ(x, height - 1, z));
-        FluidState fluidState = this.transparentBlockState.getFluidState();
+        FluidState fluidState = blockState.getFluidState();
         if (fluidState != Fluids.EMPTY.defaultFluidState()) {
             blockState = fluidState.createLegacyBlock();
         }
@@ -1284,7 +1336,7 @@ public class Map implements Runnable, IChangeObserver {
         while (blockState.getLightDampening() == 0 && height > world.getMinY()) {
             --height;
             blockState = world.getBlockState(blockPos.withXYZ(x, height - 1, z));
-            fluidState = this.surfaceBlockState.getFluidState();
+            fluidState = blockState.getFluidState();
             if (fluidState != Fluids.EMPTY.defaultFluidState()) {
                 blockState = fluidState.createLegacyBlock();
             }
@@ -1485,8 +1537,9 @@ public class Map implements Runnable, IChangeObserver {
     }
 
 
-    private void renderMap(Matrix4fStack matrixStack, int x, int y, int scScale, float scaleProj) {
+    private void renderMap(SubmitPass pass, Matrix4fStack matrixStack, int x, int y, int scScale, float scaleProj) {
         matrixStack.pushMatrix();
+        try {
         matrixStack.scale(scaleProj, scaleProj, 1.0F);
 
         synchronized (this.coordinateLock) {
@@ -1498,10 +1551,15 @@ public class Map implements Runnable, IChangeObserver {
             }
         }
 
-        renderBufferSource.endBatch(); // Flush previous batches
+        RenderUtils.setupProjectionMatrix(mapProjection.getBuffer(512.0f, 512.0F), ProjectionType.ORTHOGRAPHIC, -2000.0F);
+        matrixStack.pushMatrix();
+        try {
+        matrixStack.identity();
+        matrixStack.translate(256.0F, 256.0F, 0.0F);
 
         // Draw map, radar, etc.
-        RenderUtils.renderWithCustomProjection(baseMapRenderTarget, mapProjection.getBuffer(), -2000.0F, () -> {
+        try (SubmitPass basePass = RenderUtils.createSubmitPass("VoxelMap Base Map", baseMapRenderTarget, new Vector4f(0.0F, 0.0F, 0.0F, 0.0F), 0.0)) {
+            float matrixScale = 512.0F / 64.0F;
             float scale = 1.0F;
             if (this.options.squareMap && this.options.rotates) {
                 scale = 1.4142F;
@@ -1511,83 +1569,90 @@ public class Map implements Runnable, IChangeObserver {
             float percentY = (float) (GameVariableAccessShim.zCoordDouble() - this.lastImageZ) * multi;
 
             matrixStack.pushMatrix();
-            matrixStack.identity();
-
-            matrixStack.pushMatrix();
             if (!options.rotates) {
                 matrixStack.rotate(Axis.ZP.rotationDegrees(rotationFactor));
             } else {
                 matrixStack.rotate(Axis.ZP.rotationDegrees(-direction));
             }
             matrixStack.scale(scale, scale, 1.0F);
-            matrixStack.translate(-percentX * 512.0F / 64.0F, -percentY * 512.0F / 64.0F, 0.0F);
+            matrixStack.translate(-percentX * matrixScale, -percentY * matrixScale, 0.0F);
 
-            RenderType mapRenderType = VoxelMapRenderTypes.GUI_TEXTURED_LEQUAL_DEPTH_TEST.apply(mapResources[zoom]);
-            VertexConsumer mapBuffer = renderBufferSource.getBuffer(mapRenderType);
-            RenderUtils.drawTexturedModalRect(matrixStack, mapBuffer, -256.0F, -256.0F, -10.0F, 512.0F, 512.0F, 0xFFFFFFFF);
+            basePass.setRenderType(VoxelMapRenderTypes.GUI_TEXTURED_GEQUAL_DEPTH.apply(mapResources[zoom]));
+            basePass.submitQuad(matrixStack, -256.0F, -256.0F, 0.0F, 512.0F, 512.0F, 0xFFFFFFFF);
+            basePass.nextDraw();
+            matrixStack.popMatrix();
+
+            matrixStack.pushMatrix();
+            matrixStack.rotate(Axis.ZP.rotationDegrees(options.rotates ? -direction : rotationFactor));
+            matrixStack.scale(scale * matrixScale * multi, scale * matrixScale * multi, 1.0F);
+            MinimapOverlays.drawRegions(basePass, matrixStack, options, GameVariableAccessShim.xCoordDouble(), GameVariableAccessShim.zCoordDouble(), (float) (48.0 * this.zoomScale), (float) this.zoomScaleAdjusted, 0.0F);
             matrixStack.popMatrix();
 
             if (VoxelConstants.getVoxelMapInstance().getRadar() != null) {
-                VoxelConstants.getVoxelMapInstance().getRadar().onTickInGame(matrixStack, minimapContext);
-                VoxelConstants.getVoxelMapInstance().getRadar().renderMapMobs(matrixStack, renderBufferSource, Contact.DisplayState.BELOW_FRAME, 0, 0, scScale, 512.0F / 64.0F);
+                VoxelConstants.getVoxelMapInstance().getRadar().onTickInGame(minimapContext);
+                VoxelConstants.getVoxelMapInstance().getRadar().renderMapMobs(basePass, matrixStack, Contact.DisplayState.BELOW_FRAME, 0, 0, scScale, matrixScale);
             }
-
-            matrixStack.popMatrix();
-            renderBufferSource.endBatch();
-        });
+        }
 
         // Masking the drawn map
-        RenderUtils.renderWithCustomProjection(finalMapRenderTarget, mapProjection.getBuffer(), -2000.0F, () -> {
-            matrixStack.pushMatrix();
-            matrixStack.identity();
+        try (SubmitPass finalPass = RenderUtils.createSubmitPass("VoxelMap Final Map", finalMapRenderTarget, new Vector4f(0.0F, 0.0F, 0.0F, 0.0F), 0.0)) {
+            finalPass.setRenderType(VoxelMapRenderTypes.GUI_TEXTURED_ANY_DEPTH.apply(options.squareMap ? resourceSquareMapStencil : resourceRoundMapStencil));
+            finalPass.submitQuad(matrixStack, -256.0F, -256.0F, 0.0F, 512.0F, 512.0F, 0xFFFFFFFF);
+            finalPass.nextDraw();
 
-            RenderType stencilRenderType = VoxelMapRenderTypes.GUI_TEXTURED_NO_DEPTH_TEST.apply(options.squareMap ? resourceSquareMapStencil : resourceRoundMapStencil);
-            VertexConsumer stencilBuffer = renderBufferSource.getBuffer(stencilRenderType);
-            RenderUtils.drawTexturedModalRect(matrixStack, stencilBuffer, -256.0F, -256.0F, 0.0F, 512.0F, 512.0F,0xFFFFFFFF);
-
-            RenderType mapRenderType = VoxelMapRenderTypes.GUI_TEXTURED_MASKED_NO_DEPTH_TEST.apply(baseMapRenderTarget.colorTextureId);
-            VertexConsumer mapBuffer = renderBufferSource.getBuffer(mapRenderType);
-            RenderUtils.drawTexturedModalRect(matrixStack, mapBuffer, -256.0F, -256.0F, 0.0F, 512.0F, 512.0F, 0xFFFFFFFF);
-
+            finalPass.setRenderType(VoxelMapRenderTypes.GUI_TEXTURED_ANY_DEPTH_MASKED.apply(baseMapRenderTarget.textureId));
+            finalPass.submitBlit(matrixStack, -256.0F, -256.0F, 0.0F, 512.0F, 512.0F, 0xFFFFFFFF);
+        }
+        } finally {
             matrixStack.popMatrix();
-            renderBufferSource.endBatch();
-        });
+            RenderUtils.restoreProjectionMatrix();
+        }
 
         double guiScale = (double) minecraft.getWindow().getWidth() / this.scWidth;
         minTablistOffset = guiScale * 63;
 
-        RenderType mapRenderType = VoxelMapRenderTypes.GUI_TEXTURED_LEQUAL_DEPTH_TEST.apply(finalMapRenderTarget.colorTextureId);
-        VertexConsumer mapBuffer = renderBufferSource.getBuffer(mapRenderType);
-        RenderUtils.drawTexturedModalRect(matrixStack, mapBuffer, x - 32.0F, y - 32.0F, MAP_IMAGE_DEPTH, 64.0F, 64.0F, 0xFFFFFFFF);
 
-        RenderType frameRenderType = VoxelMapRenderTypes.GUI_TEXTURED_LEQUAL_DEPTH_TEST.apply(options.squareMap ? resourceSquareMapFrame : resourceRoundMapFrame);
-        VertexConsumer frameBuffer = renderBufferSource.getBuffer(frameRenderType);
-        RenderUtils.drawTexturedModalRect(matrixStack, frameBuffer, x - 32.0F, y - 32.0F, MAP_OVERLAY_DEPTH, 64.0F, 64.0F, 0xFFFFFFFF);
+        pass.setRenderType(VoxelMapRenderTypes.GUI_TEXTURED_GEQUAL_DEPTH.apply(finalMapRenderTarget.textureId));
+        pass.submitBlit(matrixStack, x - 32.0F, y - 32.0F, MAP_IMAGE_DEPTH, 64.0F, 64.0F, 0xFFFFFFFF);
+        pass.nextDraw();
 
-        double lastXDouble = GameVariableAccessShim.xCoordDouble();
-        double lastZDouble = GameVariableAccessShim.zCoordDouble();
-        TextureAtlas textureAtlas = VoxelConstants.getVoxelMapInstance().getWaypointManager().getTextureAtlas();
+        pass.setRenderType(VoxelMapRenderTypes.GUI_TEXTURED_GEQUAL_DEPTH.apply(options.squareMap ? resourceSquareMapFrame : resourceRoundMapFrame));
+        pass.submitQuad(matrixStack, x - 32.0F, y - 32.0F, MAP_OVERLAY_DEPTH, 64.0F, 64.0F, 0xFFFFFFFF);
+        pass.nextDraw();
+
+        MinimapOverlays.drawMarkers(pass, matrixStack, options, waypointManager.getTextureAtlas(), GameVariableAccessShim.xCoordDouble(), GameVariableAccessShim.zCoordDouble(), x, y, (float) (1.0 / this.zoomScaleAdjusted), options.rotates ? -direction : rotationFactor, options.squareMap, options.squareMap ? 28.5F : 31.0F, MAP_OVERLAY_DEPTH);
+        MinimapOverlays.drawLivePlayers(pass, matrixStack, options, GameVariableAccessShim.xCoordDouble(), GameVariableAccessShim.zCoordDouble(), x, y, (float) (1.0 / this.zoomScaleAdjusted), options.rotates ? -direction : rotationFactor, options.squareMap, options.squareMap ? 28.5F : 31.0F, MAP_OVERLAY_DEPTH, true);
+
         if (options.waypointsAllowed) {
+            TextureAtlas textureAtlas = VoxelConstants.getVoxelMapInstance().getWaypointManager().getTextureAtlas();
+            pass.setRenderType(VoxelMapRenderTypes.GUI_TEXTURED_GEQUAL_DEPTH.apply(textureAtlas.getIdentifier()));
+            double lastXDouble = GameVariableAccessShim.xCoordDouble();
+            double lastZDouble = GameVariableAccessShim.zCoordDouble();
+
             for (Waypoint waypoint : waypointManager.getWaypoints()) {
                 boolean isHighlighted = waypointManager.isHighlightedWaypoint(waypoint);
                 if (waypoint.isActive() || isHighlighted) {
                     double distanceSq = waypoint.getDistanceSqToEntity(minecraft.getCameraEntity());
                     boolean isOutOfRange = options.maxWaypointDisplayDistance >= 0 && distanceSq >= (options.maxWaypointDisplayDistance * options.maxWaypointDisplayDistance);
                     if (!isOutOfRange || isHighlighted) {
-                        drawWaypoint(matrixStack, x, y, waypoint, textureAtlas, null, isHighlighted, -1, lastXDouble, lastZDouble);
+                        drawWaypoint(pass, matrixStack, x, y, waypoint, textureAtlas, null, isHighlighted, -1, lastXDouble, lastZDouble);
                     }
                 }
             }
 
             Waypoint highlightedPoint = waypointManager.getHighlightedWaypoint();
             if (highlightedPoint != null) {
-                drawWaypoint(matrixStack, x, y, highlightedPoint, textureAtlas, textureAtlas.getAtlasSprite("marker/target"), true, 0xFFFF0000, lastXDouble, lastZDouble);
+                drawWaypoint(pass, matrixStack, x, y, highlightedPoint, textureAtlas, textureAtlas.getAtlasSprite("marker/target"), true, 0xFFFF0000, lastXDouble, lastZDouble);
             }
         }
-        matrixStack.popMatrix();
+
+        pass.nextDraw();
+        } finally {
+            matrixStack.popMatrix();
+        }
     }
 
-    private void drawWaypoint(Matrix4fStack matrixStack, int x, int y, Waypoint waypoint, TextureAtlas textureAtlas, Sprite icon, boolean isHighlighted, int color, double baseX, double baseZ) {
+    private void drawWaypoint(SubmitPass pass, Matrix4fStack matrixStack, int x, int y, Waypoint waypoint, TextureAtlas textureAtlas, Sprite icon, boolean isHighlighted, int color, double baseX, double baseZ) {
         boolean uprightIcon = icon != null;
 
         double wayX = baseX - waypoint.getX() - 0.5;
@@ -1616,9 +1681,6 @@ public class Map implements Runnable, IChangeObserver {
             }
         }
 
-        RenderType waypointRenderType = VoxelMapRenderTypes.GUI_TEXTURED_LEQUAL_DEPTH_TEST.apply(textureAtlas.getIdentifier());
-        VertexConsumer waypointBuffer = renderBufferSource.getBuffer(waypointRenderType);
-
         int iconColor = color == -1 ? waypoint.getUnifiedColor(!waypoint.enabled && isHighlighted ? 0.3F : 1.0F) : color;
         if (far) {
             if (icon == null) {
@@ -1641,7 +1703,7 @@ public class Map implements Runnable, IChangeObserver {
                     matrixStack.translate(0.0F, -hypot, 0.0F);
                 }
 
-                RenderUtils.drawTexturedModalRect(matrixStack, waypointBuffer, icon, x - 4.0F, y - 4.0F, MAP_OVERLAY_DEPTH, 8.0F, 8.0F, iconColor);
+                pass.submitQuad(matrixStack, icon, x - 4.0F, y - 4.0F, MAP_OVERLAY_DEPTH, 8.0F, 8.0F, iconColor);
             } catch (Exception var40) {
                 this.showMessage("Error: marker overlay not found!");
             } finally {
@@ -1661,7 +1723,7 @@ public class Map implements Runnable, IChangeObserver {
                 matrixStack.translate(0.0F, -hypot, 0.0F);
                 matrixStack.rotate(Axis.ZP.rotationDegrees(locate));
 
-                RenderUtils.drawTexturedModalRect(matrixStack, waypointBuffer, icon, x - 4.0F, y - 4.0F, MAP_OVERLAY_DEPTH, 8.0F, 8.0F, iconColor);
+                pass.submitQuad(matrixStack, icon, x - 4.0F, y - 4.0F, MAP_OVERLAY_DEPTH, 8.0F, 8.0F, iconColor);
             } catch (Exception var42) {
                 this.showMessage("Error: waypoint overlay not found!");
             } finally {
@@ -1670,7 +1732,7 @@ public class Map implements Runnable, IChangeObserver {
         }
     }
 
-    private void drawArrow(Matrix4fStack matrixStack, int x, int y, float scaleProj) {
+    private void drawArrow(SubmitPass pass, Matrix4fStack matrixStack, int x, int y, float scaleProj) {
         matrixStack.pushMatrix();
         matrixStack.scale(scaleProj, scaleProj, 1.0F);
 
@@ -1678,14 +1740,14 @@ public class Map implements Runnable, IChangeObserver {
         matrixStack.rotate(Axis.ZP.rotationDegrees(this.options.rotates && !this.fullscreenMap ? 0.0F : this.direction + this.rotationFactor));
         matrixStack.translate(-x, -y, 0.0F);
 
-        RenderType renderType = VoxelMapRenderTypes.GUI_TEXTURED_LEQUAL_DEPTH_TEST.apply(resourceArrow);
-        VertexConsumer buffer = renderBufferSource.getBuffer(renderType);
-        RenderUtils.drawTexturedModalRect(matrixStack, buffer, x - 4.0F, y - 4.0F, MAP_OVERLAY_DEPTH, 8.0F, 8.0F, 0xFFFFFFFF);
+        pass.setRenderType(VoxelMapRenderTypes.GUI_TEXTURED_GEQUAL_DEPTH.apply(resourceArrow));
+        pass.submitQuad(matrixStack, x - 4.0F, y - 4.0F, MAP_OVERLAY_DEPTH, 8.0F, 8.0F, 0xFFFFFFFF);
+        pass.nextDraw();
 
         matrixStack.popMatrix();
     }
 
-    private void renderMapFull(Matrix4fStack matrixStack, int scWidth, int scHeight, float scaleProj) {
+    private void renderMapFull(SubmitPass pass, Matrix4fStack matrixStack, int scWidth, int scHeight, float scaleProj) {
         synchronized (this.coordinateLock) {
             if (this.imageChanged) {
                 this.imageChanged = false;
@@ -1701,9 +1763,21 @@ public class Map implements Runnable, IChangeObserver {
         matrixStack.translate(-(scWidth / 2.0F), -(scHeight / 2.0F), 0.0F);
         int left = scWidth / 2 - 128;
         int top = scHeight / 2 - 128;
-        RenderType mapRenderType = VoxelMapRenderTypes.GUI_TEXTURED_LEQUAL_DEPTH_TEST.apply(mapResources[zoom]);
-        VertexConsumer mapBuffer = renderBufferSource.getBuffer(mapRenderType);
-        RenderUtils.drawTexturedModalRect(matrixStack, mapBuffer, left, top, MAP_IMAGE_DEPTH, 256.0f, 256.0F, 0xFFFFFFFF);
+        pass.setRenderType(VoxelMapRenderTypes.GUI_TEXTURED_GEQUAL_DEPTH.apply(mapResources[zoom]));
+        pass.submitQuad(matrixStack, left, top, MAP_IMAGE_DEPTH, 256.0F, 256.0F, 0xFFFFFFFF);
+        pass.nextDraw();
+        float blockScale = (float) (4.0 / this.zoomScale);
+        matrixStack.pushMatrix();
+        matrixStack.translate(scWidth / 2.0F, scHeight / 2.0F, 0.0F);
+        matrixStack.scale(blockScale, blockScale, 1.0F);
+        MinimapOverlays.drawRegions(pass, matrixStack, options, this.lastImageX, this.lastImageZ, (float) (48.0 * this.zoomScale), 1.0F / blockScale, MAP_IMAGE_DEPTH);
+        matrixStack.popMatrix();
+        matrixStack.popMatrix();
+
+        matrixStack.pushMatrix();
+        matrixStack.scale(scaleProj, scaleProj, 1.0F);
+        MinimapOverlays.drawMarkers(pass, matrixStack, options, waypointManager.getTextureAtlas(), this.lastImageX, this.lastImageZ, scWidth / 2.0F, scHeight / 2.0F, blockScale, rotationFactor, true, 124.0F, MAP_OVERLAY_DEPTH);
+        MinimapOverlays.drawLivePlayers(pass, matrixStack, options, this.lastImageX, this.lastImageZ, scWidth / 2.0F, scHeight / 2.0F, blockScale, rotationFactor, true, 124.0F, MAP_OVERLAY_DEPTH, false);
         matrixStack.popMatrix();
 
         if (this.options.biomeOverlay != 0) {
@@ -1719,18 +1793,19 @@ public class Map implements Runnable, IChangeObserver {
                     float x = (float) (o.x * factor);
                     float z = (float) (o.z * factor);
                     if (this.options.oldNorth) {
-                        RenderUtils.drawCenteredString(matrixStack, renderBufferSource, name, (left + 256) - z, top + x - 3.0F, MAP_TEXT_DEPTH, 0xFFFFFFFF, true);
+                        pass.submitCenteredText(matrixStack, name, (left + 256) - z, top + x - 3.0F, MAP_TEXT_DEPTH, 0xFFFFFFFF, true);
                     } else {
-                        RenderUtils.drawCenteredString(matrixStack, renderBufferSource, name, left + x, top + z - 3.0F, MAP_TEXT_DEPTH, 0xFFFFFFFF, true);
+                        pass.submitCenteredText(matrixStack, name, left + x, top + z - 3.0F, MAP_TEXT_DEPTH, 0xFFFFFFFF, true);
                     }
                 }
             }
 
+            pass.nextDraw();
             matrixStack.popMatrix();
         }
     }
 
-    private void drawDirections(Matrix4fStack matrixStack, int x, int y, float scaleProj) {
+    private void drawDirections(SubmitPass pass, Matrix4fStack matrixStack, int x, int y, float scaleProj) {
         float scale = 0.5F;
         float rotate;
         if (this.options.rotates) {
@@ -1758,25 +1833,26 @@ public class Map implements Runnable, IChangeObserver {
 
         matrixStack.pushMatrix();
         matrixStack.translate(distance * Mth.sin(-(rotate - 90.0F) * Mth.DEG_TO_RAD), distance * Mth.cos(-(rotate - 90.0F) * Mth.DEG_TO_RAD), 0.0F);
-        RenderUtils.drawCenteredString(matrixStack, renderBufferSource, "N", x / scale, y / scale - 4.0F, MAP_TEXT_DEPTH, 0xFFFFFFFF, true);
+        pass.submitCenteredText(matrixStack, "N", x / scale, y / scale - 4.0F, MAP_TEXT_DEPTH, 0xFFFFFFFF, true);
         matrixStack.popMatrix();
         matrixStack.pushMatrix();
         matrixStack.translate(distance * Mth.sin(-(rotate) * Mth.DEG_TO_RAD), distance * Mth.cos(-(rotate) * Mth.DEG_TO_RAD), 0.0F);
-        RenderUtils.drawCenteredString(matrixStack, renderBufferSource, "E", x / scale, y / scale - 4.0F, MAP_TEXT_DEPTH, 0xFFFFFFFF, true);
+        pass.submitCenteredText(matrixStack, "E", x / scale, y / scale - 4.0F, MAP_TEXT_DEPTH, 0xFFFFFFFF, true);
         matrixStack.popMatrix();
         matrixStack.pushMatrix();
         matrixStack.translate(distance * Mth.sin(-(rotate + 90.0F) * Mth.DEG_TO_RAD), distance * Mth.cos(-(rotate + 90.0F) * Mth.DEG_TO_RAD), 0.0F);
-        RenderUtils.drawCenteredString(matrixStack, renderBufferSource, "S", x / scale, y / scale - 4.0F, MAP_TEXT_DEPTH, 0xFFFFFFFF, true);
+        pass.submitCenteredText(matrixStack, "S", x / scale, y / scale - 4.0F, MAP_TEXT_DEPTH, 0xFFFFFFFF, true);
         matrixStack.popMatrix();
         matrixStack.pushMatrix();
         matrixStack.translate(distance * Mth.sin(-(rotate + 180.0F) * Mth.DEG_TO_RAD), distance * Mth.cos(-(rotate + 180.0F) * Mth.DEG_TO_RAD), 0.0F);
-        RenderUtils.drawCenteredString(matrixStack, renderBufferSource, "W", x / scale, y / scale - 4.0F, MAP_TEXT_DEPTH, 0xFFFFFFFF, true);
+        pass.submitCenteredText(matrixStack, "W", x / scale, y / scale - 4.0F, MAP_TEXT_DEPTH, 0xFFFFFFFF, true);
         matrixStack.popMatrix();
 
+        pass.nextDraw();
         matrixStack.popMatrix();
     }
 
-    private void showCoords(Matrix4fStack matrixStack, int x, int y, float scaleProj) {
+    private void showCoords(SubmitPass pass, Matrix4fStack matrixStack, int x, int y, float scaleProj) {
         if (!this.options.hide && !this.fullscreenMap) {
             int textStart;
             if (y > this.scHeight - 37 - 32 - 4 - 15) {
@@ -1794,26 +1870,26 @@ public class Map implements Runnable, IChangeObserver {
 
             if (this.options.coordsMode == 1) {
                 coords = this.dCoord(GameVariableAccessShim.xCoord()) + ", " + this.dCoord(GameVariableAccessShim.zCoord());
-                RenderUtils.drawCenteredString(matrixStack, renderBufferSource, coords, x / scale, textStart / scale + lineHeight * lineCount, MAP_TEXT_DEPTH, 0xFFFFFFFF, true); // X, Z
+                pass.submitCenteredText(matrixStack, coords, x / scale, textStart / scale + lineHeight * lineCount, MAP_TEXT_DEPTH, 0xFFFFFFFF, true); // X, Z
                 lineCount++;
 
                 coords = this.dCoord(GameVariableAccessShim.yCoord());
-                RenderUtils.drawCenteredString(matrixStack, renderBufferSource, coords, x / scale, textStart / scale + lineHeight * lineCount, MAP_TEXT_DEPTH, 0xFFFFFFFF, true); // Y
+                pass.submitCenteredText(matrixStack, coords, x / scale, textStart / scale + lineHeight * lineCount, MAP_TEXT_DEPTH, 0xFFFFFFFF, true); // Y
                 lineCount++;
             } else if (this.options.coordsMode == 2) {
                 coords = GameVariableAccessShim.xCoord() + ", " + GameVariableAccessShim.yCoord() + ", " + GameVariableAccessShim.zCoord();
-                RenderUtils.drawCenteredString(matrixStack, renderBufferSource, coords, x / scale, textStart / scale + lineHeight * lineCount, MAP_TEXT_DEPTH, 0xFFFFFFFF, true); // X, Z
+                pass.submitCenteredText(matrixStack, coords, x / scale, textStart / scale + lineHeight * lineCount, MAP_TEXT_DEPTH, 0xFFFFFFFF, true); // X, Z
                 lineCount++;
             }
 
             if (this.options.showBiome) {
                 coords = BiomeRepository.getName(this.lastBiome);
-                RenderUtils.drawCenteredString(matrixStack, renderBufferSource, coords, x / scale, textStart / scale + lineHeight * lineCount, MAP_TEXT_DEPTH, 0xFFFFFFFF, true); // BIOME
+                pass.submitCenteredText(matrixStack, coords, x / scale, textStart / scale + lineHeight * lineCount, MAP_TEXT_DEPTH, 0xFFFFFFFF, true); // BIOME
                 lineCount++;
             }
 
             if (!this.message.isEmpty()) {
-                RenderUtils.drawCenteredString(matrixStack, renderBufferSource, this.message, x / scale, textStart / scale + lineHeight * lineCount, MAP_TEXT_DEPTH, 0xFFFFFFFF, true); // WORLD NAME
+                pass.submitCenteredText(matrixStack, this.message, x / scale, textStart / scale + lineHeight * lineCount, MAP_TEXT_DEPTH, 0xFFFFFFFF, true); // WORLD NAME
                 lineCount++;
             }
 
@@ -1843,11 +1919,11 @@ public class Map implements Runnable, IChangeObserver {
 
                 String direction = I18n.get("minimap.ui." + ns + ew);
                 String stats = "(" + this.dCoord(GameVariableAccessShim.xCoord()) + ", " + this.dCoord(GameVariableAccessShim.yCoord()) + ", " + this.dCoord(GameVariableAccessShim.zCoord()) + ") " + heading + "' " + direction;
-                RenderUtils.drawCenteredString(matrixStack, renderBufferSource, stats, (this.scWidth * scaleProj / 2.0F), textStart + lineHeight * lineCount, MAP_TEXT_DEPTH, 0xFFFFFFFF, true);
+                pass.submitCenteredText(matrixStack, stats, (this.scWidth * scaleProj / 2.0F), textStart + lineHeight * lineCount, MAP_TEXT_DEPTH, 0xFFFFFFFF, true);
                 lineCount++;
             }
             if (!this.message.isEmpty()) {
-                RenderUtils.drawCenteredString(matrixStack, renderBufferSource, this.message, (this.scWidth * scaleProj / 2.0F), textStart + lineHeight * lineCount, MAP_TEXT_DEPTH, 0xFFFFFFFF, true);
+                pass.submitCenteredText(matrixStack, this.message, (this.scWidth * scaleProj / 2.0F), textStart + lineHeight * lineCount, MAP_TEXT_DEPTH, 0xFFFFFFFF, true);
                 lineCount++;
             }
         }

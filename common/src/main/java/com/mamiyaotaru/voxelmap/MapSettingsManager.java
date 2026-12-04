@@ -5,12 +5,6 @@ import com.mamiyaotaru.voxelmap.interfaces.ISettingsManager;
 import com.mamiyaotaru.voxelmap.interfaces.ISubSettingsManager;
 import com.mamiyaotaru.voxelmap.util.MessageUtils;
 import com.mojang.blaze3d.platform.InputConstants;
-import net.minecraft.client.KeyMapping;
-import net.minecraft.client.resources.language.I18n;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
-
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
@@ -24,6 +18,12 @@ import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
+import org.lwjgl.sdl.SDLScancode;
 
 public class MapSettingsManager implements ISettingsManager {
     public static final String ERROR_STRING = "§c???";
@@ -71,14 +71,27 @@ public class MapSettingsManager implements ISettingsManager {
     public boolean filtering = false;
     public String teleportCommand = "tp %p %x %y %z";
     public String serverTeleportCommand;
+    public String serverWorldDisplayName;
 
     public int waypointSort = 1;
     public int maxWaypointDisplayDistance = -1;
     public float waypointSignScale = 1.0F;
     public int deathpoints = 1;
+    public int deathpointsKeep = 1;
+    public int deathpointsShown = -1;
+    public boolean showRegions = true;
+    public boolean showMarkers = true;
+    public boolean showLivePlayers = true;
+    public boolean minimapFromCache = true;
+    public double netherScale = 0.0;
+    public boolean showOtherDimensionWaypoints = false;
+    public boolean pathTrail = false;
+    public int map3dCapture = 1;
+    public boolean map3dTextured = true;
+    public int map3dRadius = 8;
     public int waypointDistanceConversion = 1;
-    public int waypointNamesLocation = 2;
-    public int waypointDistancesLocation = 2;
+    public int waypointSignLayout = 1;
+    public boolean highlightSignOnFocus = true;
 
     public boolean showUnderMenus;
     public Boolean cavesAllowed = true;
@@ -86,6 +99,12 @@ public class MapSettingsManager implements ISettingsManager {
     public boolean minimapAllowed = true;
     public boolean waypointsAllowed = true;
     public boolean deathWaypointAllowed = true;
+    public boolean regionsAllowed = true;
+    public boolean markersAllowed = true;
+    public boolean minimapCacheAllowed = true;
+    public boolean caveViewAllowed = true;
+    public boolean map3dAllowed = true;
+    public Double serverNetherScale;
 
     public KeyMapping keyBindZoom;
     public KeyMapping keyBindFullscreen;
@@ -107,8 +126,8 @@ public class MapSettingsManager implements ISettingsManager {
                 keyBindMenu = new KeyMapping("key.minimap.voxelmapMenu", InputConstants.getKey("key.keyboard.m").getValue(), category),
                 keyBindWaypointMenu = new KeyMapping("key.minimap.waypointMenu", InputConstants.getKey("key.keyboard.u").getValue(), category),
                 keyBindWaypoint = new KeyMapping("key.minimap.waypointHotkey", InputConstants.getKey("key.keyboard.n").getValue(), category),
-                keyBindMobToggle = new KeyMapping("key.minimap.toggleMobs", -1, category),
-                keyBindWaypointToggle = new KeyMapping("key.minimap.toggleInGameWaypoints", -1, category),
+                keyBindMobToggle = new KeyMapping("key.minimap.toggleMobs", InputConstants.UNKNOWN.getValue(), category),
+                keyBindWaypointToggle = new KeyMapping("key.minimap.toggleInGameWaypoints", InputConstants.UNKNOWN.getValue(), category),
                 keyBindMinimapToggle = new KeyMapping("key.minimap.toggleMinimap", InputConstants.getKey("key.keyboard.h").getValue(), category)
         };
     }
@@ -164,10 +183,28 @@ public class MapSettingsManager implements ISettingsManager {
                         case "Waypoint Sort By" -> waypointSort = Mth.clamp(Integer.parseInt(curLine[1]), 1, 4);
                         case "Waypoint Max Distance" -> maxWaypointDisplayDistance = Mth.clamp(Integer.parseInt(curLine[1]), -1, 10000);
                         case "Waypoint Sign Scale" -> waypointSignScale = Mth.clamp(Float.parseFloat(curLine[1]), 0.5F, 1.5F);
-                        case "Deathpoints" -> deathpoints = Mth.clamp(Integer.parseInt(curLine[1]), 0, 2);
+                        case "Deathpoints" -> {
+                            deathpoints = Mth.clamp(Integer.parseInt(curLine[1]), 0, 2);
+                            if (deathpoints == 2) {
+                                deathpoints = 1;
+                                deathpointsKeep = -1;
+                            }
+                        }
+                        case "Deathpoints Keep" -> deathpointsKeep = Mth.clamp(Integer.parseInt(curLine[1]), -1, 100);
+                        case "Deathpoints Shown" -> deathpointsShown = Mth.clamp(Integer.parseInt(curLine[1]), -1, 100);
+                        case "Show Server Regions" -> showRegions = Boolean.parseBoolean(curLine[1]);
+                        case "Show Server Markers" -> showMarkers = Boolean.parseBoolean(curLine[1]);
+                        case "Show Live Players" -> showLivePlayers = Boolean.parseBoolean(curLine[1]);
+                        case "Minimap From Cache" -> minimapFromCache = Boolean.parseBoolean(curLine[1]);
+                        case "Nether Scale" -> netherScale = Mth.clamp(Double.parseDouble(curLine[1]), 0.0, 1024.0);
+                        case "Show Other Dimension Waypoints" -> showOtherDimensionWaypoints = Boolean.parseBoolean(curLine[1]);
+                        case "Path Trail" -> pathTrail = Boolean.parseBoolean(curLine[1]);
+                        case "3D Capture" -> map3dCapture = Mth.clamp(Integer.parseInt(curLine[1]), 0, 3);
+                        case "3D Textured" -> map3dTextured = Boolean.parseBoolean(curLine[1]);
+                        case "3D Radius" -> map3dRadius = Mth.clamp(Integer.parseInt(curLine[1]), 2, 16);
                         case "Waypoint Distance Unit Conversion" -> waypointDistanceConversion = Mth.clamp(Integer.parseInt(curLine[1]), 0, 2);
-                        case "Show In-game Waypoint Names" -> waypointNamesLocation = Mth.clamp(Integer.parseInt(curLine[1]), 0, 2);
-                        case "Show In-game Waypoint Distances" -> waypointDistancesLocation = Mth.clamp(Integer.parseInt(curLine[1]), 0, 2);
+                        case "Waypoint Sign Layout" -> waypointSignLayout = Mth.clamp(Integer.parseInt(curLine[1]), 0, 3);
+                        case "Highlight Sign on Focus" -> highlightSignOnFocus = Boolean.parseBoolean(curLine[1]);
 
                         case "Zoom Key" -> bindKey(keyBindZoom, curLine[1]);
                         case "Fullscreen Key" -> bindKey(keyBindFullscreen, curLine[1]);
@@ -243,9 +280,21 @@ public class MapSettingsManager implements ISettingsManager {
             out.println("Waypoint Max Distance:" + maxWaypointDisplayDistance);
             out.println("Waypoint Sign Scale:" + waypointSignScale);
             out.println("Deathpoints:" + deathpoints);
+            out.println("Deathpoints Keep:" + deathpointsKeep);
+            out.println("Deathpoints Shown:" + deathpointsShown);
+            out.println("Show Server Regions:" + showRegions);
+            out.println("Show Server Markers:" + showMarkers);
+            out.println("Show Live Players:" + showLivePlayers);
+            out.println("Minimap From Cache:" + minimapFromCache);
+            out.println("Nether Scale:" + netherScale);
+            out.println("Show Other Dimension Waypoints:" + showOtherDimensionWaypoints);
+            out.println("Path Trail:" + pathTrail);
+            out.println("3D Capture:" + map3dCapture);
+            out.println("3D Textured:" + map3dTextured);
+            out.println("3D Radius:" + map3dRadius);
             out.println("Waypoint Distance Unit Conversion:" + waypointDistanceConversion);
-            out.println("Show In-game Waypoint Names:" + waypointNamesLocation);
-            out.println("Show In-game Waypoint Distances:" + waypointDistancesLocation);
+            out.println("Waypoint Sign Layout:" + waypointSignLayout);
+            out.println("Highlight Sign on Focus:" + highlightSignOnFocus);
 
             out.println("Zoom Key:" + keyBindZoom.saveString());
             out.println("Fullscreen Key:" + keyBindFullscreen.saveString());
@@ -265,35 +314,6 @@ public class MapSettingsManager implements ISettingsManager {
             VoxelConstants.getLogger().error(exception);
             MessageUtils.chatInfo("§EError Saving Settings " + exception.getLocalizedMessage());
         }
-    }
-
-    @Override
-    public String getKeyText(EnumOptionsMinimap option) {
-        String s = I18n.get(option.getName()) + ": ";
-
-        switch (option.getType()) {
-            case BOOLEAN -> {
-                boolean flag = getBooleanValue(option);
-                return s + (flag ? I18n.get("options.on") : I18n.get("options.off"));
-            }
-            case LIST -> {
-                String state = getListValue(option);
-                return s + state;
-            }
-            case FLOAT -> {
-                float value = getFloatValue(option);
-                return switch (option) {
-                    case ZOOM -> s + (int) value;
-
-                    case WAYPOINT_DISTANCE -> s + (value < 0.0F ? I18n.get("options.minimap.waypoints.infinite") : (int) value);
-                    case WAYPOINT_SIGN_SCALE -> s + String.format("%.2fx", value);
-
-                    default -> s + (value <= 0.0F ? I18n.get("options.off") : (int) value + "%");
-                };
-            }
-        }
-
-        return s + ERROR_STRING;
     }
 
     @Override
@@ -319,6 +339,8 @@ public class MapSettingsManager implements ISettingsManager {
             case SLIME_CHUNKS -> slimeChunks;
             case WORLD_BORDER -> worldBorder;
             case FILTERING -> filtering;
+
+            case HIGHLIGHT_SIGN_ON_FOCUS -> highlightSignOnFocus;
 
             default -> throw new IllegalArgumentException("Invalid boolean value! Add code to handle EnumOptionMinimap: " + option.getName());
         };
@@ -347,6 +369,8 @@ public class MapSettingsManager implements ISettingsManager {
             case SLIME_CHUNKS -> slimeChunks = !slimeChunks;
             case WORLD_BORDER -> worldBorder = !worldBorder;
             case FILTERING -> filtering = !filtering;
+
+            case HIGHLIGHT_SIGN_ON_FOCUS -> highlightSignOnFocus = !highlightSignOnFocus;
 
             default -> throw new IllegalArgumentException("Invalid boolean value! Add code to handle EnumOptionMinimap: " + option.getName());
         }
@@ -425,16 +449,12 @@ public class MapSettingsManager implements ISettingsManager {
                         I18n.get("options.minimap.waypoints.distanceUnitConversion.from1000m"),
                         I18n.get("options.minimap.waypoints.distanceUnitConversion.from10000m"));
             }
-            case SHOW_IN_GAME_WAYPOINT_NAMES -> {
-                return parseListValue(0, waypointNamesLocation,
+            case WAYPOINT_SIGN_LAYOUT -> {
+                return parseListValue(0, waypointSignLayout,
                         I18n.get("options.off"),
-                        I18n.get("options.minimap.waypoints.showWaypointNames.aboveIcon"),
-                        I18n.get("options.minimap.waypoints.showWaypointNames.belowIcon"));
-            }
-            case SHOW_IN_GAME_WAYPOINT_DISTANCES -> {
-                String str = waypointNamesLocation == 0 ? I18n.get("options.minimap.waypoints.showWaypointDistances.aboveIcon") : I18n.get("options.minimap.waypoints.showWaypointDistances.besideName");
-                String str2 = waypointNamesLocation == 0 ? I18n.get("options.minimap.waypoints.showWaypointDistances.belowIcon") : I18n.get("options.minimap.waypoints.showWaypointDistances.belowName");
-                return parseListValue(0, waypointDistancesLocation, I18n.get("options.off"), str, str2);
+                        I18n.get("test_default"),
+                        I18n.get("test_classic_top"),
+                        I18n.get("test_classic_bottom"));
             }
 
             default -> throw new IllegalArgumentException("Invalid list value! Add code to handle EnumOptionMinimap: " + option.getName());
@@ -480,8 +500,7 @@ public class MapSettingsManager implements ISettingsManager {
 
             case DEATHPOINTS -> deathpoints = cycleInRange(deathpoints, 0, 2);
             case WAYPOINT_DISTANCE_UNIT_CONVERSION -> waypointDistanceConversion = cycleInRange(waypointDistanceConversion, 0, 2);
-            case SHOW_IN_GAME_WAYPOINT_NAMES -> waypointNamesLocation = cycleInRange(waypointNamesLocation, 0, 2);
-            case SHOW_IN_GAME_WAYPOINT_DISTANCES -> waypointDistancesLocation = cycleInRange(waypointDistancesLocation, 0, 2);
+            case WAYPOINT_SIGN_LAYOUT -> waypointSignLayout = cycleInRange(waypointSignLayout, 0, 3);
 
             default -> throw new IllegalArgumentException("Invalid list value! Add code to handle EnumOptionMinimap: " + option.getName());
         }
@@ -525,13 +544,6 @@ public class MapSettingsManager implements ISettingsManager {
         somethingChanged = true;
     }
 
-    public static void updateBooleanOrListValue(ISettingsManager settingsManager, EnumOptionsMinimap option) {
-        switch (option.getType()) {
-            case BOOLEAN -> settingsManager.toggleBooleanValue(option);
-            case LIST -> settingsManager.cycleListValue(option);
-        }
-    }
-
     public static int cycleInRange(int current, int min, int max) {
         return current >= max ? min : current + 1;
     }
@@ -558,7 +570,12 @@ public class MapSettingsManager implements ISettingsManager {
 
     private void bindKey(KeyMapping keyBinding, String id) {
         try {
-            keyBinding.setKey(InputConstants.getKey(id));
+            InputConstants.Key input = InputConstants.getKey(id);
+            InputConstants.Key sanitizedInput = sanitizeKey(input);
+            if (input != sanitizedInput) {
+                VoxelConstants.getLogger().warn("{} is not a valid keybinding; resetting it to unbound", id);
+            }
+            keyBinding.setKey(sanitizedInput);
         } catch (RuntimeException var4) {
             VoxelConstants.getLogger().warn(id + " is not a valid keybinding");
         }
@@ -566,8 +583,17 @@ public class MapSettingsManager implements ISettingsManager {
     }
 
     public void setKeyBinding(KeyMapping keyBinding, InputConstants.Key input) {
-        keyBinding.setKey(input);
+        keyBinding.setKey(sanitizeKey(input));
         saveAll();
+    }
+
+    static InputConstants.Key sanitizeKey(InputConstants.Key input) {
+        if (input.getType() == InputConstants.Type.KEYBOARD
+                && (input.getValue() < SDLScancode.SDL_SCANCODE_UNKNOWN || input.getValue() >= SDLScancode.SDL_SCANCODE_COUNT)) {
+            return InputConstants.UNKNOWN;
+        }
+
+        return input;
     }
 
     public String getKeyBindingDescription(int keybindIndex) {
@@ -588,6 +614,17 @@ public class MapSettingsManager implements ISettingsManager {
         return keyBinding.getTranslatedKeyMessage();
     }
 
+    public boolean isWelcomeTutorialPending() {
+        return welcome;
+    }
+
+    public void completeWelcomeTutorial() {
+        if (welcome) {
+            welcome = false;
+            saveAll();
+        }
+    }
+
     public void setWaypointSort(int sort) {
         if (sort != waypointSort && sort != -waypointSort) {
             waypointSort = sort;
@@ -604,5 +641,38 @@ public class MapSettingsManager implements ISettingsManager {
         } else {
             return false;
         }
+    }
+
+    /** Marks settings changed when a typed UI adapter updates a public setting directly. */
+    public void markChanged() {
+        somethingChanged = true;
+    }
+
+    public double netherScaleOverride() {
+        if (serverNetherScale != null && serverNetherScale > 0.0) {
+            return serverNetherScale;
+        }
+        return netherScale;
+    }
+
+    public boolean regionsShown() {
+        return regionsAllowed && showRegions;
+    }
+
+    public boolean markersShown() {
+        return markersAllowed && showMarkers;
+    }
+
+    public boolean minimapCacheShown() {
+        return minimapCacheAllowed && minimapFromCache;
+    }
+
+    public boolean isCaveModeShown() {
+        return showCaves;
+    }
+
+    public void setCaveModeShown(boolean showCaves) {
+        this.showCaves = showCaves;
+        markChanged();
     }
 }

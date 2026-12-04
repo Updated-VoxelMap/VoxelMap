@@ -2,6 +2,7 @@ package com.mamiyaotaru.voxelmap.gui;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiScreenMinimap;
+import com.mamiyaotaru.voxelmap.util.CommandUtils;
 import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -38,6 +39,10 @@ public class GuiSelectPlayer extends GuiScreenMinimap implements BooleanConsumer
 
     @Override
     public void init() {
+        String messageValue = message == null ? "" : message.getValue();
+        String filterValue = filter == null ? "" : filter.getValue();
+        boolean messageFocused = message != null && message.isFocused();
+
         screenTitle = sharingWaypoint ? SHARE_WAYPOINT : SHARE_COORDINATES;
 
         playerList = new GuiListPlayers(this);
@@ -45,16 +50,20 @@ public class GuiSelectPlayer extends GuiScreenMinimap implements BooleanConsumer
         int messageStringWidth = getFont().width(SHARE_MESSAGE);
         message = new EditBox(getFont(), getWidth() / 2 - 153 + messageStringWidth + 5, 34, 305 - messageStringWidth - 5, 20, Component.empty());
         message.setMaxLength(78);
+        message.setValue(messageValue);
 
         int filterStringWidth = getFont().width(FILTER_MESSAGE);
         filter = new EditBox(getFont(), getWidth() / 2 - 153 + filterStringWidth + 5, getHeight() - 54, 305 - filterStringWidth - 5, 20, Component.empty());
         filter.setMaxLength(35);
         filter.setResponder(this::filterUpdated);
+        filter.setValue(filterValue);
 
         addRenderableWidget(playerList);
         addRenderableWidget(message);
         addRenderableWidget(filter);
-        setFocused(filter);
+        EditBox fieldToFocus = messageFocused ? message : filter;
+        setFocused(fieldToFocus);
+        fieldToFocus.setFocused(true);
         addRenderableWidget(new Button.Builder(Component.translatable("gui.cancel"), button -> onClose()).bounds(getWidth() / 2 - 100, getHeight() - 28, 200, 20).build());
     }
 
@@ -67,27 +76,29 @@ public class GuiSelectPlayer extends GuiScreenMinimap implements BooleanConsumer
         if (allClicked) {
             allClicked = false;
             if (b) {
-                String combined = message.getValue() + " " + locInfo;
+                String sharedInfo = CommandUtils.appendShareInfoForEveryone(locInfo);
+                String combined = message.getValue() + " " + sharedInfo;
                 if (combined.length() > 256) {
                     VoxelConstants.getPlayer().connection.sendChat(message.getValue());
-                    VoxelConstants.getPlayer().connection.sendChat(locInfo);
+                    VoxelConstants.getPlayer().connection.sendChat(sharedInfo);
                 } else {
                     VoxelConstants.getPlayer().connection.sendChat(combined);
                 }
 
                 onClose();
             } else {
-                VoxelConstants.getMinecraft().setScreen(this);
+                VoxelConstants.getMinecraft().gui.setScreen(this);
             }
         }
 
     }
 
     protected void sendMessageToPlayer(String name) {
-        String combined = "msg " + name + " " + message.getValue() + " " + locInfo;
+        String sharedInfo = CommandUtils.appendShareInfo(locInfo, name);
+        String combined = "msg " + name + " " + message.getValue() + " " + sharedInfo;
         if (combined.length() > 256) {
             VoxelConstants.getPlayer().connection.sendCommand("msg " + name + " " + message.getValue());
-            VoxelConstants.getPlayer().connection.sendCommand("msg " + name + " " + locInfo);
+            VoxelConstants.getPlayer().connection.sendCommand("msg " + name + " " + sharedInfo);
         } else {
             VoxelConstants.getPlayer().connection.sendCommand(combined);
         }

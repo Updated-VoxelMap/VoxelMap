@@ -2,23 +2,46 @@ package com.mamiyaotaru.voxelmap;
 
 import com.google.common.collect.UnmodifiableIterator;
 import com.mamiyaotaru.voxelmap.interfaces.AbstractMapData;
+import com.mamiyaotaru.voxelmap.interfaces.IReloadListener;
+import com.mamiyaotaru.voxelmap.multiloader.MultiLoaderManager;
+import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
+import com.mamiyaotaru.voxelmap.textures.ConfiguredDynamicTexture;
 import com.mamiyaotaru.voxelmap.util.BlockModel;
 import com.mamiyaotaru.voxelmap.util.BlockRepository;
 import com.mamiyaotaru.voxelmap.util.ColorUtils;
-import com.mamiyaotaru.voxelmap.util.GLUtils;
 import com.mamiyaotaru.voxelmap.util.MessageUtils;
 import com.mamiyaotaru.voxelmap.util.MutableBlockPos;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
+import java.awt.Graphics;
+import java.awt.Image;
+import java.awt.image.BufferedImage;
+import java.awt.image.RasterFormatException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.Enumeration;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Properties;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import javax.imageio.ImageIO;
 import net.minecraft.IdentifierException;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.BlockStateModelSet;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -43,7 +66,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.LiquidBlock;
-import net.minecraft.world.level.block.RedStoneWireBlock;
+import net.minecraft.world.level.block.RedstoneWireBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -51,30 +74,7 @@ import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 
-import javax.imageio.ImageIO;
-import java.awt.Graphics;
-import java.awt.Image;
-import java.awt.image.BufferedImage;
-import java.awt.image.RasterFormatException;
-import java.io.IOException;
-import java.io.InputStream;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.Enumeration;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Map;
-import java.util.Properties;
-import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
-
-public class ColorManager {
+public class ColorManager implements IReloadListener {
     private boolean resourcePacksChanged;
     private ClientLevel world;
     private BufferedImage terrainBuff;
@@ -83,8 +83,7 @@ public class ColorManager {
     private int sizeOfBiomeArray;
     private int[] blockColors = new int[16384];
     private int[] blockColorsWithDefaultTint = new int[16384];
-    private final HashSet<Integer> biomeTintsAvailable = new HashSet<>();
-    private final boolean useConnectedTextures;
+    private final Set<Integer> biomeTintsAvailable = ConcurrentHashMap.newKeySet();
     private final HashMap<Integer, int[][]> blockTintTables = new HashMap<>();
     private final HashSet<Integer> biomeTextureAvailable = new HashSet<>();
     private final HashMap<String, Integer> blockBiomeSpecificColors = new HashMap<>();
@@ -94,6 +93,7 @@ public class ColorManager {
     private final RandomSource random = RandomSource.create();
     private boolean loaded;
     private boolean loadedTerrainImage;
+    private boolean terrainDependentColorsProcessed;
     private final MutableBlockPos dummyBlockPos = new MutableBlockPos(BlockPos.ZERO.getX(), BlockPos.ZERO.getY(), BlockPos.ZERO.getZ());
     private final ColorResolver spruceColorResolver = (blockState, biome, blockPos) -> FoliageColor.FOLIAGE_EVERGREEN;
     private final ColorResolver birchColorResolver = (blockState, biome, blockPos) -> FoliageColor.FOLIAGE_BIRCH;
@@ -102,11 +102,9 @@ public class ColorManager {
     private final ColorResolver foliageColorResolver = (blockState, biome, blockPos) -> biome.getFoliageColor();
     private final ColorResolver dryFoliageColorResolver = (blockState, biome, blockPos) -> biome.getDryFoliageColor();
     private final ColorResolver waterColorResolver = (blockState, biome, blockPos) -> biome.getWaterColor();
-    private final ColorResolver redstoneColorResolver = (blockState, biome, blockPos) -> RedStoneWireBlock.getColorForPower(blockState.getValue(RedStoneWireBlock.POWER));
+    private final ColorResolver redstoneColorResolver = (blockState, biome, blockPos) -> RedstoneWireBlock.getColorForPower(blockState.getValue(RedstoneWireBlock.POWER));
 
     public ColorManager() {
-        this.useConnectedTextures = VoxelConstants.getModApiBridge().isModEnabled("optifine") || VoxelConstants.getModApiBridge().isModEnabled("continuity");
-
         ++this.sizeOfBiomeArray;
     }
 
@@ -122,6 +120,7 @@ public class ColorManager {
         return this.hueSatColorWheel;
     }
 
+    @Override
     public void onResourceManagerReload(ResourceManager resourceManager) {
         this.resourcePacksChanged = true;
     }
@@ -160,7 +159,9 @@ public class ColorManager {
     }
 
     private void loadColors() {
+        this.loaded = false;
         this.loadedTerrainImage = false;
+        this.terrainDependentColorsProcessed = false;
         VoxelConstants.getMinecraft().getSkinManager().get(VoxelConstants.getPlayer().getGameProfile());
         BlockRepository.getBlocks();
         this.loadColorPicker();
@@ -168,7 +169,6 @@ public class ColorManager {
         TextureAtlasSprite missing = VoxelConstants.getMinecraft().getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS).getSprite(Identifier.parse("missingno"));
         this.failedToLoadX = missing.getU0();
         this.failedToLoadY = missing.getV0();
-        this.loaded = false;
 
         try {
             Arrays.fill(this.blockColors, 0xFEFF00FF);
@@ -178,18 +178,9 @@ public class ColorManager {
             this.biomeTextureAvailable.clear();
             this.blockBiomeSpecificColors.clear();
             this.blockTintTables.clear();
-            if (this.useConnectedTextures) {
-                try {
-                    this.processCTM();
-                } catch (Exception var4) {
-                    VoxelConstants.getLogger().error("error loading CTM " + var4.getLocalizedMessage(), var4);
-                }
-
-                try {
-                    this.processColorProperties();
-                } catch (Exception var3) {
-                    VoxelConstants.getLogger().error("error loading custom color properties " + var3.getLocalizedMessage(), var3);
-                }
+            if (this.loadedTerrainImage) {
+                // terrain image read-back already completed synchronously
+                this.processTerrainDependentColors();
             }
 
             VoxelConstants.getVoxelMapInstance().getMap().forceFullRender(true);
@@ -200,14 +191,37 @@ public class ColorManager {
         this.loaded = true;
     }
 
+    private void processTerrainDependentColors() {
+        if (this.terrainDependentColorsProcessed) {
+            return;
+        }
+
+        this.terrainDependentColorsProcessed = true;
+        if (VoxelConstants.usesConnectedTextures()) {
+            try {
+                this.processCTM();
+            } catch (Exception var4) {
+                VoxelConstants.getLogger().error("error loading CTM " + var4.getLocalizedMessage(), var4);
+            }
+
+            try {
+                this.processColorProperties();
+            } catch (Exception var3) {
+                VoxelConstants.getLogger().error("error loading custom color properties " + var3.getLocalizedMessage(), var3);
+            }
+        }
+
+        VoxelConstants.getVoxelMapInstance().getMap().forceFullRender(true);
+    }
+
     private void loadColorPicker() {
         try {
-            DynamicTexture hueWheelTexture = new DynamicTexture(() -> "Hue Color Wheel", TextureContents.load(Minecraft.getInstance().getResourceManager(), this.hueColorWheel).image());
-            hueWheelTexture.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+            ConfiguredDynamicTexture hueWheelTexture = new ConfiguredDynamicTexture(() -> "Hue Color Wheel", TextureContents.load(Minecraft.getInstance().getResourceManager(), this.hueColorWheel).image());
+            hueWheelTexture.setSampler(RenderUtils.getSampler(true, false));
             VoxelConstants.getMinecraft().getTextureManager().register(this.hueColorWheel, hueWheelTexture);
 
-            DynamicTexture hueSatWheelTexture = new DynamicTexture(() -> "Hue Saturation Color Wheel", TextureContents.load(Minecraft.getInstance().getResourceManager(), this.hueSatColorWheel).image());
-            hueSatWheelTexture.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+            ConfiguredDynamicTexture hueSatWheelTexture = new ConfiguredDynamicTexture(() -> "Hue Saturation Color Wheel", TextureContents.load(Minecraft.getInstance().getResourceManager(), this.hueSatColorWheel).image());
+            hueSatWheelTexture.setSampler(RenderUtils.getSampler(true, false));
             VoxelConstants.getMinecraft().getTextureManager().register(this.hueSatColorWheel, hueSatWheelTexture);
 
         } catch (Exception exception) {
@@ -222,9 +236,14 @@ public class ColorManager {
     }
 
     private void loadTexturePackTerrainImage() {
-        GLUtils.readTextureContentsToBufferedImage(VoxelConstants.getMinecraft().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getTexture(), image -> {
+        RenderUtils.readTextureContentsToBufferedImage(VoxelConstants.getMinecraft().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getTexture(), image -> {
             terrainBuff = image;
             loadedTerrainImage = true;
+            if (loaded) {
+                // loadColors() has already finished; run the deferred
+                // terrain-dependent processing now that the image exists
+                this.processTerrainDependentColors();
+            }
         });
     }
 
@@ -258,7 +277,7 @@ public class ColorManager {
 
     public final int getBlockColor(MutableBlockPos blockPos, int blockStateID, Biome biomeID) {
         if (this.loaded && loadedTerrainImage) {
-            if (this.useConnectedTextures && this.biomeTextureAvailable.contains(blockStateID)) {
+            if (VoxelConstants.usesConnectedTextures() && this.biomeTextureAvailable.contains(blockStateID)) {
                 Integer col = this.blockBiomeSpecificColors.get(blockStateID + " " + biomeID);
                 if (col != null) {
                     return ARGB.toABGR(col);
@@ -285,8 +304,16 @@ public class ColorManager {
         }
 
         if (col == 0xFEFF00FF || col == 0x1B000000) {
-            BlockState blockState = BlockRepository.getStateById(blockStateID);
-            col = this.blockColors[blockStateID] = this.getColor(blockPos, blockState);
+            col = this.computeBlockColor(blockPos, blockStateID);
+        }
+
+        return col;
+    }
+
+    private synchronized int computeBlockColor(MutableBlockPos blockPos, int blockStateID) {
+        int col = this.blockColors[blockStateID];
+        if (col == 0xFEFF00FF || col == 0x1B000000) {
+            col = this.blockColors[blockStateID] = this.getColor(blockPos, BlockRepository.getStateById(blockStateID));
         }
 
         return col;
@@ -509,7 +536,7 @@ public class ColorManager {
         ChunkAccess chunk = world.getChunk(blockPos);
         boolean live = chunk != null && !((LevelChunk) chunk).isEmpty() && VoxelConstants.getPlayer().level().hasChunk(blockPos.getX() >> 4, blockPos.getZ() >> 4);
         int tint = -2;
-        if (this.useConnectedTextures || !live && this.biomeTintsAvailable.contains(blockStateID)) {
+        if (VoxelConstants.usesConnectedTextures() || !live && this.biomeTintsAvailable.contains(blockStateID)) {
             try {
                 int[][] tints = this.blockTintTables.get(blockStateID);
                 if (tints != null) {
@@ -681,8 +708,9 @@ public class ColorManager {
         Identifier propertiesFile = Identifier.withDefaultNamespace("optifine/renderpass.properties");
 
         try {
-            InputStream input = VoxelConstants.getMinecraft().getResourceManager().getResource(propertiesFile).get().open();
-            if (input != null) {
+            Optional<Resource> resource = VoxelConstants.getMinecraft().getResourceManager().getResource(propertiesFile);
+            if (resource.isPresent()) {
+                InputStream input = resource.get().open();
                 properties.load(input);
                 input.close();
                 this.renderPassThreeBlendMode = properties.getProperty("blend.3", "alpha");
@@ -825,7 +853,12 @@ public class ColorManager {
                 if (!method.equals("horizontal") && !method.startsWith("overlay") && (method.equals("sandstone") || method.equals("top") || faces.contains("top") || faces.contains("all") || faces.isEmpty())) {
                     try {
                         Identifier pngResource = Identifier.fromNamespaceAndPath(propertiesFile.getNamespace(), tilePath);
-                        InputStream is = VoxelConstants.getMinecraft().getResourceManager().getResource(pngResource).get().open();
+                        Optional<Resource> pngResourceOptional = VoxelConstants.getMinecraft().getResourceManager().getResource(pngResource);
+                        if (pngResourceOptional.isEmpty()) {
+                            VoxelConstants.getLogger().error("error getting CTM block from " + propertiesFile.getPath() + ": missing " + tilePath);
+                            return;
+                        }
+                        InputStream is = pngResourceOptional.get().open();
                         Image top = ImageIO.read(is);
                         is.close();
                         top = top.getScaledInstance(1, 1, 4);
@@ -1053,8 +1086,9 @@ public class ColorManager {
         Properties properties = new Properties();
 
         try {
-            InputStream input = VoxelConstants.getMinecraft().getResourceManager().getResource(Identifier.parse("optifine/color.properties")).get().open();
-            if (input != null) {
+            Optional<Resource> resource = VoxelConstants.getMinecraft().getResourceManager().getResource(Identifier.parse("optifine/color.properties"));
+            if (resource.isPresent()) {
+                InputStream input = resource.get().open();
                 properties.load(input);
                 input.close();
             }
@@ -1155,8 +1189,9 @@ public class ColorManager {
         int yOffset = 0;
 
         try {
-            InputStream input = VoxelConstants.getMinecraft().getResourceManager().getResource(resourceProperties).get().open();
-            if (input != null) {
+            Optional<Resource> resourceOptional = VoxelConstants.getMinecraft().getResourceManager().getResource(resourceProperties);
+            if (resourceOptional.isPresent()) {
+                InputStream input = resourceOptional.get().open();
                 colorProperties.load(input);
                 input.close();
             }
@@ -1187,7 +1222,11 @@ public class ColorManager {
         Image tintColors;
 
         try {
-            InputStream is = VoxelConstants.getMinecraft().getResourceManager().getResource(resource).get().open();
+            Optional<Resource> resourceOptional = VoxelConstants.getMinecraft().getResourceManager().getResource(resource);
+            if (resourceOptional.isEmpty()) {
+                return;
+            }
+            InputStream is = resourceOptional.get().open();
             tintColors = ImageIO.read(is);
             is.close();
         } catch (IOException var21) {
@@ -1211,7 +1250,7 @@ public class ColorManager {
                         tintMult = tintColorsBuff.getRGB(t, Math.max(0, s * heightMultiplier - yOffset)) & 16777215;
                     } else {
                         double var1 = Mth.clamp(biome.getBaseTemperature(), 0.0F, 1.0F);
-                        double var2 = Mth.clamp(VoxelConstants.getModApiBridge().getBiomeClimateSettings(biome).downfall(), 0.0F, 1.0F);
+                        double var2 = Mth.clamp(MultiLoaderManager.getModApiBridge().getBiomeClimateSettings(biome).downfall(), 0.0F, 1.0F);
 
                         var2 *= var1;
                         var1 = 1.0 - var1;

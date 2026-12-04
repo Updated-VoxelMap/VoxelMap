@@ -1,13 +1,10 @@
 package com.mamiyaotaru.voxelmap.gui.overridden;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
-import com.mamiyaotaru.voxelmap.util.VoxelMapGuiGraphics;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
+import java.util.ArrayList;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-
-import java.util.ArrayList;
 
 public class Popup {
     private final Font fontRendererObj;
@@ -87,22 +84,13 @@ public class Popup {
 
     public void drawPopup(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         graphics.pose().pushMatrix();
-        // background
-        float renderedTextureSize = 32.0F;
-        float umin = this.x / renderedTextureSize;
-        float umax = (this.x + this.w) / renderedTextureSize;
-        float vmin = this.y / renderedTextureSize;
-        float vmax = (this.y + this.h) / renderedTextureSize;
-        VoxelMapGuiGraphics.blitFloat(graphics, RenderPipelines.GUI_TEXTURED, VoxelConstants.getOptionsBackgroundTexture(), x, y, w, h, umin, umax, vmin, vmax, 0xff404040);
-        VoxelMapGuiGraphics.fillGradient(graphics, x, y, x + w, y + 4, 0xff000000, 0xff000000, 0x00000000, 0x00000000);
-        VoxelMapGuiGraphics.fillGradient(graphics, x, y + h - 4, x + w, y + h, 0x00000000, 0x00000000, 0xff000000, 0xff000000);
-
-        VoxelMapGuiGraphics.fillGradient(graphics, x, y, x + 4, y + h, 0xff000000, 0x00000000, 0xff000000, 0x00000000);
-        VoxelMapGuiGraphics.fillGradient(graphics, x + w - 4, y, x + w, y + h, 0x00000000, 0xff000000, 0x00000000, 0xff000000);
-
+        MenuStyle.panel(graphics, this.x, this.y, this.w, this.h);
 
         for (int t = 0; t < this.entries.length; ++t) {
             boolean hover = mouseX >= this.x && mouseX <= this.x + this.w && mouseY >= this.y + t * 20 && mouseY < this.y + (t + 1) * 20;
+            if (hover && this.entries[t].enabled) {
+                MenuStyle.hoverRow(graphics, this.x + 1, this.y + t * 20 + 1, this.w - 2, 18);
+            }
             if (hover) {
                 graphics.requestCursor(CursorTypes.POINTING_HAND);
             }

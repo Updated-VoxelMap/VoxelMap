@@ -30,15 +30,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
-import net.minecraft.SharedConstants;
-import net.minecraft.network.chat.ClickEvent;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
-import net.minecraft.network.chat.Style;
-import net.minecraft.network.chat.TextColor;
-import org.apache.logging.log4j.Level;
-import org.jetbrains.annotations.Nullable;
-
+import com.mamiyaotaru.voxelmap.multiloader.MultiLoaderManager;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -47,6 +39,14 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import net.minecraft.SharedConstants;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
+import org.apache.logging.log4j.Level;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Utility class to check for newer versions of a project hosted on Modrinth.
@@ -149,13 +149,13 @@ public class ModrinthUpdateChecker {
 
         if (compatible.isEmpty()) return null;
 
-        String latest = compatible.stream().map(VersionInfo::version).max(String::compareTo).orElse(null);
+        String latest = compatible.stream().map(VersionInfo::version).max(ModrinthUpdateChecker::compareVersions).orElse(null);
 
         if (latest == null) return null;
 
         List<VersionInfo> updates = compatible.stream()
-                .filter(v -> v.version().compareTo(installedRaw) > 0)
-                .sorted(Comparator.comparing(VersionInfo::version))
+                .filter(v -> compareVersions(v.version(), installedRaw) > 0)
+                .sorted(Comparator.comparing(VersionInfo::version, ModrinthUpdateChecker::compareVersions))
                 .collect(Collectors.toList());
 
         return new UpdateResult(latest, updates);
@@ -181,6 +181,51 @@ public class ModrinthUpdateChecker {
         version = version.replaceAll("^\\D+", "");
         String[] split = version.split("\\+");
         return split[0];
+    }
+
+    /**
+     * Compares two version strings numerically, segment by segment,
+     * so that e.g. "1.16.10" is considered newer than "1.16.9".
+     * Segments without a numeric prefix fall back to lexicographic comparison.
+     */
+    public static int compareVersions(String a, String b) {
+        String[] as = a.split("[.\\-]");
+        String[] bs = b.split("[.\\-]");
+        int len = Math.max(as.length, bs.length);
+        for (int i = 0; i < len; i++) {
+            String sa = i < as.length ? as[i] : "0";
+            String sb = i < bs.length ? bs[i] : "0";
+            int na = parseLeadingInt(sa);
+            int nb = parseLeadingInt(sb);
+            if (na != nb) {
+                return Integer.compare(na, nb);
+            }
+            int cmp = sa.compareTo(sb);
+            if (cmp != 0) {
+                return cmp;
+            }
+        }
+        return 0;
+    }
+
+    private static int parseLeadingInt(String segment) {
+        int end = 0;
+        while (end < segment.length() && Character.isDigit(segment.charAt(end))) {
+            end++;
+        }
+        if (end == 0) {
+            return -1;
+        }
+        try {
+            return Integer.parseInt(segment.substring(0, end));
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    static boolean shouldNotifyAboutUpdate(String installedModVersion, UpdateResult result) {
+        String installedRaw = getRawVersion(installedModVersion);
+        return compareVersions(result.latestVersion(), installedRaw) > 0 && !result.updates().isEmpty();
     }
 
     /**
@@ -234,9 +279,8 @@ public class ModrinthUpdateChecker {
 
         String mcVersion = SharedConstants.getCurrentVersion().name();
 
-        new ModrinthUpdateChecker("voxelmap-updated", VoxelConstants.getModApiBridge().getModLoader(), mcVersion).checkUpdates(modVersion, result -> {
-            String installedRaw = getRawVersion(modVersion);
-            if (installedRaw.equals(result.latestVersion())) {
+        new ModrinthUpdateChecker("voxelmap-updated", MultiLoaderManager.getModApiBridge().getModLoader(), mcVersion).checkUpdates(modVersion, result -> {
+            if (!shouldNotifyAboutUpdate(modVersion, result)) {
                 VoxelConstants.getLogger().info("Voxelmap is up to date.");
                 return;
             }
@@ -249,7 +293,7 @@ public class ModrinthUpdateChecker {
 
             Component link = Component.translatable("voxelmap.update.link").setStyle(linkStyle);
             Component msg = prefix.copy().append(link).append(suffix);
-            VoxelConstants.getMinecraft().execute(() -> VoxelConstants.getMinecraft().gui.getChat().addClientSystemMessage(msg));
+            VoxelConstants.getMinecraft().execute(() -> VoxelConstants.getMinecraft().gui.hud.getChat().addClientSystemMessage(msg));
         });
     }
 }

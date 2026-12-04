@@ -14,8 +14,12 @@
     "APIMixinMinecraftClient",
     "APIMixinNetHandlerPlayClient",
     "MixinCamera",
-    "MixinChatHud",
+    "MixinClientLevel",
     "MixinInGameHud",
+    "MixinLevelExtractor",
+    "MixinManageServerScreen",
+    "MixinTutorial",
+    "MixinWorldOpenFlows",
     "MixinWorldRenderer"
   ]
 }

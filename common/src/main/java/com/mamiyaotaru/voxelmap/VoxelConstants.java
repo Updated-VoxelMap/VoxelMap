@@ -1,18 +1,19 @@
 package com.mamiyaotaru.voxelmap;
 
+import com.mamiyaotaru.voxelmap.gui.GuiMinimapOptions;
+import com.mamiyaotaru.voxelmap.multiloader.MultiLoaderManager;
 import com.mamiyaotaru.voxelmap.persistent.ThreadManager;
 import com.mamiyaotaru.voxelmap.util.BiomeRepository;
 import com.mamiyaotaru.voxelmap.util.CommandUtils;
-import com.mojang.blaze3d.vertex.PoseStack;
+import java.util.Optional;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.input.InputQuirks;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.MultiBufferSource.BufferSource;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -21,8 +22,7 @@ import net.minecraft.world.level.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jetbrains.annotations.NotNull;
-
-import java.util.Optional;
+import org.joml.Matrix4fStack;
 
 public final class VoxelConstants {
     private static final Logger LOGGER = LogManager.getLogger("VoxelMap");
@@ -30,15 +30,10 @@ public final class VoxelConstants {
     public static final String MOD_ID = "voxelmap";
     public static final boolean DEBUG = false;
 
-    private static final Identifier OPTIONS_BACKGROUND_TEXTURE = Identifier.parse("textures/block/dirt.png");
     private static final Identifier CHECK_MARKER_TEXTURE = Identifier.parse("textures/gui/sprites/container/beacon/confirm.png");
     private static final Identifier CROSS_MARKER_TEXTURE = Identifier.parse("textures/gui/sprites/container/beacon/cancel.png");
 
-    private static String modVersion = null;
     private static int elapsedTicks;
-    private static Events events;
-    private static PacketBridge packetBridge;
-    private static ModApiBridge modApiBridge;
 
     private VoxelConstants() {}
 
@@ -53,7 +48,13 @@ public final class VoxelConstants {
         return serverInfo != null && serverInfo.isRealm();
     }
 
-    public static boolean hasVulkanMod() { return modApiBridge.isModEnabled("vulkanmod"); }
+    public static String getModVersion() {
+        return MultiLoaderManager.getModApiBridge().getModVersion(MOD_ID);
+    }
+
+    public static boolean usesConnectedTextures() {
+        return MultiLoaderManager.getModApiBridge().isModEnabled("optifine") || MultiLoaderManager.getModApiBridge().isModEnabled("continuity");
+    }
 
     @NotNull
     public static Logger getLogger() { return LOGGER; }
@@ -90,10 +91,6 @@ public final class VoxelConstants {
 
     static { elapsedTicks = 0; }
 
-    public static Identifier getOptionsBackgroundTexture() {
-        return OPTIONS_BACKGROUND_TEXTURE;
-    }
-
     public static Identifier getCheckMarkerTexture() {
         return CHECK_MARKER_TEXTURE;
     }
@@ -120,7 +117,9 @@ public final class VoxelConstants {
     }
 
     public static boolean onSendChatMessage(String message) {
-        if (message.startsWith("newWaypoint")) {
+        if (CommandUtils.handleSharedWaypointCommand(message)) {
+            return false;
+        } else if (message.startsWith("newWaypoint")) {
             CommandUtils.waypointClicked(message);
             return false;
         } else if (message.startsWith("ztp")) {
@@ -131,9 +130,9 @@ public final class VoxelConstants {
         }
     }
 
-    public static void onRenderWaypoints(float gameTimeDeltaPartialTick, PoseStack poseStack, BufferSource bufferSource, Camera camera) {
+    public static void onRenderWaypoints(Matrix4fStack matrixStack, Camera camera, float partialTick) {
         try {
-            VoxelConstants.getVoxelMapInstance().getWaypointManager().renderWaypoints(gameTimeDeltaPartialTick, poseStack, bufferSource, camera);
+            VoxelConstants.getVoxelMapInstance().getWaypointManager().renderWaypoints(matrixStack, camera, partialTick);
         } catch (RuntimeException e) {
             VoxelConstants.getLogger().log(org.apache.logging.log4j.Level.ERROR, "Error while render waypoints", e);
         }
@@ -149,6 +148,12 @@ public final class VoxelConstants {
         while (ThreadManager.executorService.getQueue().size() + ThreadManager.executorService.getActiveCount() > 0 && System.currentTimeMillis() - shutdownTime < 10000L) {
             Thread.onSpinWait();
         }
+    }
+
+    public static Screen openConfigScreen(Screen parentGui) {
+        Screen screen = new GuiMinimapOptions(parentGui);
+        VoxelConstants.getMinecraft().gui.setScreen(screen);
+        return screen;
     }
 
     public static void playerRunTeleportCommand(double x, double y, double z) {
@@ -173,38 +178,5 @@ public final class VoxelConstants {
         int minBottom = (int) (mapHeightScaled + entriesHeight + fontHeight + statusIconOffsetInt);
 
         return Math.max(bottomX, minBottom);
-    }
-
-    public static void setEvents(Events events) {
-        VoxelConstants.events = events;
-        VoxelConstants.getVoxelMapInstance().onEventsSet(events);
-    }
-
-    public static Events getEvents() {
-        return events;
-    }
-
-    public static void setPacketBridge(PacketBridge packetBridge) {
-        VoxelConstants.packetBridge = packetBridge;
-    }
-
-    public static PacketBridge getPacketBridge() {
-        return packetBridge;
-    }
-
-    public static void setModApiBride(ModApiBridge modApiBridge) {
-        VoxelConstants.modApiBridge = modApiBridge;
-    }
-
-    public static ModApiBridge getModApiBridge() {
-        return modApiBridge;
-    }
-
-    public static void setModVersion(String modVersion) {
-        VoxelConstants.modVersion = modVersion;
-    }
-
-    public static String getModVersion() {
-        return modVersion;
     }
 }

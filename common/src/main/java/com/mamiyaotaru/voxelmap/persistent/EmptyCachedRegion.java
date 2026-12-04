@@ -1,6 +1,7 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
 import com.mamiyaotaru.voxelmap.SettingsAndLightingChangeNotifier;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.chunk.LevelChunk;
 
 public class EmptyCachedRegion extends CachedRegion {
@@ -42,8 +43,8 @@ public class EmptyCachedRegion extends CachedRegion {
     }
 
     @Override
-    public int getGLID() {
-        return 0;
+    public Identifier getTextureLocation(float zoom) {
+        return null;
     }
 
     @Override
@@ -59,11 +60,6 @@ public class EmptyCachedRegion extends CachedRegion {
     @Override
     public boolean isEmpty() {
         return true;
-    }
-
-    @Override
-    public boolean isGroundAt(int blockX, int blockZ) {
-        return false;
     }
 
     @Override

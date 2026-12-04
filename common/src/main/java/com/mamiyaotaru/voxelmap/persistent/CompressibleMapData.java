@@ -5,8 +5,8 @@ import com.google.common.collect.HashBiMap;
 import com.mamiyaotaru.voxelmap.interfaces.AbstractMapData;
 import com.mamiyaotaru.voxelmap.util.CompressionUtils;
 import java.util.Arrays;
+import java.util.Map;
 import java.util.zip.DataFormatException;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.biome.Biome;
@@ -45,6 +45,8 @@ public class CompressibleMapData extends AbstractMapData {
     private BiMap<Biome, Integer> biomeToInt;
     int biomeCount = 1;
     private final ClientLevel world;
+    private Surface surface;
+    private boolean changed;
 
     public CompressibleMapData(ClientLevel world) {
         this.width = REGION_SIZE;
@@ -153,7 +155,7 @@ public class CompressibleMapData extends AbstractMapData {
     public Biome getBiome(int x, int z) {
         int biomeId = getBiomeId(x, z);
         if (biomeId == 0 && getHeight(x, z) != Short.MIN_VALUE) {
-            return Minecraft.getInstance().level.registryAccess().registryOrThrow(Registries.BIOME).get(Biomes.PLAINS);
+            return world.registryAccess().lookupOrThrow(Registries.BIOME).get(Biomes.PLAINS).get().value();
         }
         return this.getBiomeFromID(biomeId);
     }
@@ -277,7 +279,17 @@ public class CompressibleMapData extends AbstractMapData {
         }
 
         int index = x + z * this.width + this.width * this.height * layer;
-        this.data[index] = value;
+        if (this.data[index] != value) {
+            this.data[index] = value;
+            this.surface = null;
+            this.changed |= layer <= LIGHTPOS || layer >= BIOMEIDPOS;
+        }
+    }
+
+    synchronized boolean takeChanged() {
+        boolean changed = this.changed;
+        this.changed = false;
+        return changed;
     }
 
     private synchronized void setDataShort(int x, int z, int layer, int value) {
@@ -290,10 +302,17 @@ public class CompressibleMapData extends AbstractMapData {
         if (this.isCompressed) {
             this.decompress();
         }
-        if (x > 0) {
-            System.arraycopy(this.data, x * LAYERS, this.data, 0, this.data.length - x * LAYERS);
-        } else if (x < 0) {
-            System.arraycopy(this.data, 0, this.data, -x * LAYERS, this.data.length + x * LAYERS);
+        this.surface = null;
+        // data is stored in planes of width * height bytes per layer (since data
+        // version 2), so each layer plane has to be shifted individually
+        int layerSize = this.width * this.height;
+        for (int layer = 0; layer < LAYERS; ++layer) {
+            int base = layer * layerSize;
+            if (x > 0) {
+                System.arraycopy(this.data, base + x, this.data, base, layerSize - x);
+            } else if (x < 0) {
+                System.arraycopy(this.data, base, this.data, base - x, layerSize + x);
+            }
         }
     }
 
@@ -302,16 +321,22 @@ public class CompressibleMapData extends AbstractMapData {
         if (this.isCompressed) {
             this.decompress();
         }
-        if (z > 0) {
-            System.arraycopy(this.data, z * this.width * LAYERS, this.data, 0, this.data.length - z * this.width * LAYERS);
-        } else if (z < 0) {
-            System.arraycopy(this.data, 0, this.data, -z * this.width * LAYERS, this.data.length + z * this.width * LAYERS);
+        this.surface = null;
+        int layerSize = this.width * this.height;
+        for (int layer = 0; layer < LAYERS; ++layer) {
+            int base = layer * layerSize;
+            if (z > 0) {
+                System.arraycopy(this.data, base + z * this.width, this.data, base, layerSize - z * this.width);
+            } else if (z < 0) {
+                System.arraycopy(this.data, base, this.data, base - z * this.width, layerSize + z * this.width);
+            }
         }
     }
 
     public synchronized void setData(byte[] is, BiMap<BlockState, Integer> newStateToInt, BiMap<Biome, Integer> newBiomeToInt, int version) {
         this.data = is;
         this.isCompressed = false;
+        this.surface = null;
         if (version < DATA_VERSION) {
             this.convertData(version);
         }
@@ -423,6 +448,82 @@ public class CompressibleMapData extends AbstractMapData {
             this.isCompressed = true;
             this.data = CompressionUtils.compress(this.data);
         }
+        this.surface = null;
+    }
+
+    public synchronized Surface surface() {
+        if (this.surface == null) {
+            if (this.isCompressed) {
+                this.decompress();
+            }
+            if (this.isCompressed) {
+                return null;
+            }
+            int plane = this.width * this.height;
+            byte[] layers = new byte[plane * 7];
+            System.arraycopy(this.data, 0, layers, 0, plane * 5);
+            System.arraycopy(this.data, plane * BIOMEIDPOS, layers, plane * 5, plane * 2);
+            Biome plains = this.world == null ? null : this.world.registryAccess().lookupOrThrow(Registries.BIOME).get(Biomes.PLAINS).get().value();
+            this.surface = new Surface(layers, this.width, plane, palette(this.blockStateToInt, new BlockState[0]), palette(this.biomeToInt, new Biome[0]), plains);
+        }
+        return this.surface;
+    }
+
+    private static <T> T[] palette(BiMap<T, Integer> ids, T[] empty) {
+        int size = 0;
+        for (int id : ids.values()) {
+            size = Math.max(size, id + 1);
+        }
+        T[] palette = Arrays.copyOf(empty, size);
+        for (Map.Entry<T, Integer> entry : ids.entrySet()) {
+            palette[entry.getValue()] = entry.getKey();
+        }
+        return palette;
+    }
+
+    public static final class Surface {
+        private final byte[] layers;
+        private final int width;
+        private final int plane;
+        private final BlockState[] states;
+        private final Biome[] biomes;
+        private final Biome plains;
+
+        Surface(byte[] layers, int width, int plane, BlockState[] states, Biome[] biomes, Biome plains) {
+            this.layers = layers;
+            this.width = width;
+            this.plane = plane;
+            this.states = states;
+            this.biomes = biomes;
+            this.plains = plains;
+        }
+
+        private int unsigned(int index, int layer) {
+            return (this.layers[index + this.plane * layer] & 0xFF) << 8 | this.layers[index + this.plane * (layer + 1)] & 0xFF;
+        }
+
+        public int height(int x, int z) {
+            int index = x + z * this.width;
+            return this.layers[index] << 8 | this.layers[index + this.plane] & 0xFF;
+        }
+
+        public BlockState state(int x, int z) {
+            int id = this.unsigned(x + z * this.width, BLOCKSTATEPOS);
+            return id < this.states.length ? this.states[id] : null;
+        }
+
+        public int light(int x, int z) {
+            return this.layers[x + z * this.width + this.plane * LIGHTPOS] & 0xFF;
+        }
+
+        public Biome biome(int x, int z) {
+            int id = this.unsigned(x + z * this.width, 5);
+            if (id == 0) {
+                return this.height(x, z) != Short.MIN_VALUE ? this.plains : null;
+            }
+            Biome biome = id < this.biomes.length ? this.biomes[id] : null;
+            return biome != null ? biome : this.plains;
+        }
     }
 
     private synchronized void decompress() {
@@ -464,8 +565,9 @@ public class CompressibleMapData extends AbstractMapData {
         return this.blockStateToInt.inverse().get(id);
     }
 
-    public BiMap<BlockState, Integer> getStateToInt() {
+    public synchronized BiMap<BlockState, Integer> getStateToInt() {
         this.blockStateToInt = this.createKeyFromCurrentBlocks(this.blockStateToInt);
+        this.surface = null;
         return this.blockStateToInt;
     }
 
@@ -565,7 +667,7 @@ public class CompressibleMapData extends AbstractMapData {
             return 0;
         }
         Integer id = this.biomeToInt.get(biome);
-        if (id == null && biome != null) {
+        if (id == null) {
             while (this.biomeToInt.inverse().containsKey(this.biomeCount)) {
                 ++this.biomeCount;
             }
@@ -585,11 +687,12 @@ public class CompressibleMapData extends AbstractMapData {
         if (biome != null) {
             return biome;
         }
-        return world.registryAccess().registryOrThrow(Registries.BIOME).get(Biomes.PLAINS);
+        return world.registryAccess().lookupOrThrow(Registries.BIOME).get(Biomes.PLAINS).get().value();
     }
 
-    public BiMap<Biome, Integer> getBiomeToInt() {
+    public synchronized BiMap<Biome, Integer> getBiomeToInt() {
         this.biomeToInt = this.createKeyFromCurrentBiomes(this.biomeToInt);
+        this.surface = null;
         return this.biomeToInt;
     }
 
@@ -603,7 +706,7 @@ public class CompressibleMapData extends AbstractMapData {
                 if (oldID != 0) {
                     Biome biome = oldMap.inverse().get(oldID);
                     if (biome == null) {
-                        biome = world.registryAccess().registryOrThrow(Registries.BIOME).get(Biomes.PLAINS);
+                        biome = world.registryAccess().lookupOrThrow(Registries.BIOME).get(Biomes.PLAINS).get().value();
                     }
                     Integer id = newMap.get(biome);
                     if (id == null && biome != null) {

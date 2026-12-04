@@ -1,0 +1,245 @@
+package com.mamiyaotaru.voxelmap.fabric;
+
+import com.mamiyaotaru.voxelmap.packets.VoxelMapIconRequestPayload;
+import com.mamiyaotaru.voxelmap.packets.VoxelMapOverlayPayload;
+import com.mamiyaotaru.voxelmap.packets.VoxelMapSettingsPayload;
+import com.mamiyaotaru.voxelmap.server.VoxelmapServerConfigManager;
+import com.mamiyaotaru.voxelmap.server.overlay.OverlayConfigLoader;
+import com.mamiyaotaru.voxelmap.server.overlay.OverlayIcon;
+import com.mamiyaotaru.voxelmap.server.overlay.OverlayIconRequestDecoder;
+import com.mamiyaotaru.voxelmap.server.overlay.OverlayPayloadEncoder;
+import com.mamiyaotaru.voxelmap.server.overlay.OverlayStore;
+import com.mamiyaotaru.voxelmap.server.overlay.LivePlayerTracker;
+import java.util.UUID;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import java.util.List;
+import com.mojang.brigadier.context.CommandContext;
+import java.nio.file.Path;
+import net.fabricmc.api.DedicatedServerModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.Permissions;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+public class VoxelMapFabricServerMod implements DedicatedServerModInitializer {
+    private static final Logger LOGGER = LogManager.getLogger("VoxelMap");
+    private Path configFile;
+    private VoxelmapServerConfigManager configManager;
+    private OverlayStore overlayStore = new OverlayStore();
+    private final LivePlayerTracker<ServerPlayer> livePlayers = new LivePlayerTracker<>(new LivePlayerAccess());
+
+    @Override
+    public void onInitializeServer() {
+        FabricPacketHandler.initServer();
+        VoxelMapServerApi.tracker = livePlayers;
+        ServerLifecycleEvents.SERVER_STARTING.register(server -> VoxelMapServerApi.server = server);
+        ServerLifecycleEvents.SERVER_STOPPED.register(_ -> VoxelMapServerApi.server = null);
+        configFile = FabricLoader.getInstance().getConfigDir().resolve("voxelmap.json");
+        configManager = new VoxelmapServerConfigManager(configFile);
+        loadInitialConfig();
+
+        ServerPlayConnectionEvents.JOIN.register((listener, _, _) -> {
+            sendVoxelmapSettings("join", listener.getPlayer());
+            sendOverlays(listener.getPlayer());
+        });
+        ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player, _, _) -> {
+            livePlayers.remove(player.getUUID(), player.level().getServer().getPlayerList().getPlayers());
+            livePlayers.clearViewer(player);
+            sendVoxelmapSettings("changelevel", player);
+            sendOverlays(player);
+        });
+        ServerPlayConnectionEvents.DISCONNECT.register((listener, server) -> {
+            livePlayers.remove(listener.getPlayer().getUUID(), server.getPlayerList().getPlayers());
+            livePlayers.resetViewer(listener.getPlayer().getUUID());
+        });
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, _) -> {
+            if (entity instanceof ServerPlayer player) {
+                livePlayers.remove(player.getUUID(), player.level().getServer().getPlayerList().getPlayers());
+            }
+        });
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (server.getTickCount() % LivePlayerTracker.CHECK_PERIOD_TICKS == 0) {
+                livePlayers.tick(server.getPlayerList().getPlayers(), server.getTickCount());
+            }
+        });
+        ServerPlayerEvents.AFTER_RESPAWN.register((_, player, _) -> sendVoxelmapSettings("respawn", player));
+        ServerPlayNetworking.registerGlobalReceiver(VoxelMapIconRequestPayload.PACKET_ID, (payload, context) -> {
+            List<String> hashes;
+            try {
+                hashes = OverlayIconRequestDecoder.decode(payload.data());
+            } catch (IllegalArgumentException e) {
+                LOGGER.debug("Ignoring malformed VoxelMap icon request from " + context.player().getName().getString());
+                return;
+            }
+            List<OverlayIcon> icons = overlayStore.getIcons(hashes);
+            for (byte[] data : OverlayPayloadEncoder.iconData(icons)) {
+                ServerPlayNetworking.send(context.player(), new VoxelMapOverlayPayload(data));
+            }
+        });
+        CommandRegistrationCallback.EVENT.register((dispatcher, _, _) -> dispatcher.register(Commands.literal("voxelmap")
+                .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                .then(Commands.literal("reload").executes(this::reloadCommand))));
+    }
+
+    private void loadInitialConfig() {
+        try {
+            configManager.loadOrCreate();
+            LOGGER.info("Loaded VoxelMap server config from " + configManager.getConfigFile());
+        } catch (Exception e) {
+            LOGGER.error("Failed to load VoxelMap server config from " + configManager.getConfigFile() + ". Built-in defaults will be used.", e);
+        }
+        loadOverlays();
+    }
+
+    private void loadOverlays() {
+        Path overlayFile = FabricLoader.getInstance().getConfigDir().resolve("voxelmap-overlays.json");
+        Path iconDir = FabricLoader.getInstance().getConfigDir().resolve("voxelmap-icons");
+        try {
+            overlayStore = OverlayConfigLoader.load(overlayFile, iconDir);
+            LOGGER.info("Loaded VoxelMap overlays from " + overlayFile);
+        } catch (Exception e) {
+            LOGGER.error("Failed to load VoxelMap overlays from " + overlayFile, e);
+        }
+    }
+
+    private void sendOverlays(ServerPlayer player) {
+        if (player.level() == null || !ServerPlayNetworking.canSend(player, VoxelMapOverlayPayload.PACKET_ID)) {
+            return;
+        }
+        String worldId = player.level().dimension().identifier().toString();
+        for (byte[] data : overlayStore.createFullSync(worldId)) {
+            ServerPlayNetworking.send(player, new VoxelMapOverlayPayload(data));
+        }
+    }
+
+    private final class LivePlayerAccess implements LivePlayerTracker.Access<ServerPlayer> {
+        @Override
+        public UUID id(ServerPlayer player) {
+            return player.getUUID();
+        }
+
+        @Override
+        public String name(ServerPlayer player) {
+            return player.getScoreboardName();
+        }
+
+        @Override
+        public String world(ServerPlayer player) {
+            return player.level().dimension().identifier().toString();
+        }
+
+        @Override
+        public int x(ServerPlayer player) {
+            return player.getBlockX();
+        }
+
+        @Override
+        public int y(ServerPlayer player) {
+            return player.getBlockY();
+        }
+
+        @Override
+        public int z(ServerPlayer player) {
+            return player.getBlockZ();
+        }
+
+        @Override
+        public boolean spectator(ServerPlayer player) {
+            return player.isSpectator();
+        }
+
+        @Override
+        public boolean dead(ServerPlayer player) {
+            return !player.isAlive();
+        }
+
+        @Override
+        public boolean hideSpectators(ServerPlayer player) {
+            return configManager.effectiveSettings(world(player)).isHideSpectators();
+        }
+
+        @Override
+        public boolean hidden(ServerPlayer player) {
+            return false;
+        }
+
+        @Override
+        public boolean canSee(ServerPlayer viewer, ServerPlayer target) {
+            return true;
+        }
+
+        @Override
+        public boolean receives(ServerPlayer viewer) {
+            return ServerPlayNetworking.canSend(viewer, VoxelMapOverlayPayload.PACKET_ID) && configManager.effectiveSettings(world(viewer)).isLivePlayersEnabled();
+        }
+
+        @Override
+        public int intervalTicks(ServerPlayer viewer) {
+            return configManager.effectiveSettings(world(viewer)).getLivePlayersIntervalTicks();
+        }
+
+        @Override
+        public void send(ServerPlayer viewer, byte[] payload) {
+            ServerPlayNetworking.send(viewer, new VoxelMapOverlayPayload(payload));
+        }
+    }
+
+    private int reloadCommand(CommandContext<CommandSourceStack> context) {
+        try {
+            configManager.reload();
+            loadOverlays();
+            int sentPackets = sendVoxelmapSettingsToAll(context.getSource().getServer(), "reload");
+            for (ServerPlayer player : context.getSource().getServer().getPlayerList().getPlayers()) {
+                livePlayers.resetViewer(player.getUUID());
+                sendOverlays(player);
+            }
+            context.getSource().sendSuccess(() -> Component.literal("Reloaded VoxelMap server config and sent settings to " + sentPackets + " player(s)."), false);
+            LOGGER.info("Reloaded VoxelMap server config from " + configManager.getConfigFile());
+            return sentPackets;
+        } catch (Exception e) {
+            LOGGER.error("Failed to reload VoxelMap server config from " + configManager.getConfigFile(), e);
+            context.getSource().sendFailure(Component.literal("Failed to reload VoxelMap server config: " + e.getMessage()));
+            return 0;
+        }
+    }
+
+    private int sendVoxelmapSettingsToAll(MinecraftServer server, String event) {
+        int sentPackets = 0;
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (sendVoxelmapSettings(event, player)) {
+                sentPackets++;
+            }
+        }
+        return sentPackets;
+    }
+
+    private boolean sendVoxelmapSettings(String event, ServerPlayer player) {
+        if (player.level() == null) {
+            LOGGER.warn("Skipping VoxelMap settings send for " + player.getName().getString() + " (" + event + "): player has no level");
+            return false;
+        }
+
+        if (!ServerPlayNetworking.canSend(player, VoxelMapSettingsPayload.PACKET_ID)) {
+            LOGGER.debug("Skipping VoxelMap settings send for " + player.getName().getString() + " (" + event + "): client cannot receive settings packet");
+            return false;
+        }
+
+        String worldId = player.level().dimension().identifier().toString();
+        String settingsJson = configManager.createSettingsJson(worldId);
+        ServerPlayNetworking.send(player, new VoxelMapSettingsPayload(settingsJson));
+        LOGGER.debug("Sent VoxelMap settings to " + player.getName().getString() + " (" + event + ") for world " + worldId);
+        return true;
+    }
+}

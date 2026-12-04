@@ -1,35 +1,26 @@
 package com.mamiyaotaru.voxelmap;
 
+import com.mamiyaotaru.voxelmap.util.DimensionScale;
+import com.mamiyaotaru.voxelmap.interfaces.IReloadListener;
+import com.mamiyaotaru.voxelmap.persistent.ThreadManager;
+import com.mamiyaotaru.voxelmap.persistent.VoxelMapDataConfig;
+import com.mamiyaotaru.voxelmap.persistent.VoxelMapMigration;
+import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
 import com.mamiyaotaru.voxelmap.textures.IIconCreator;
 import com.mamiyaotaru.voxelmap.textures.Sprite;
 import com.mamiyaotaru.voxelmap.textures.TextureAtlas;
 import com.mamiyaotaru.voxelmap.util.BackgroundImageInfo;
 import com.mamiyaotaru.voxelmap.util.DimensionContainer;
 import com.mamiyaotaru.voxelmap.util.GameVariableAccessShim;
-import com.mamiyaotaru.voxelmap.util.ImageUtils;
 import com.mamiyaotaru.voxelmap.util.MessageUtils;
-import com.mamiyaotaru.voxelmap.util.OpenGL;
 import com.mamiyaotaru.voxelmap.util.TextUtils;
 import com.mamiyaotaru.voxelmap.util.Waypoint;
 import com.mamiyaotaru.voxelmap.util.WaypointContainer;
 import com.mojang.realmsclient.client.RealmsClient;
 import com.mojang.realmsclient.dto.RealmsServer;
 import com.mojang.realmsclient.dto.RealmsServerList;
-import org.joml.Matrix4fStack;
-import javax.imageio.ImageIO;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.User;
-import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.server.IntegratedServer;
-import net.minecraft.network.Connection;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.resources.Resource;
-import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
-import net.minecraft.world.level.storage.LevelResource;
-import java.awt.*;
+import java.awt.Graphics;
+import java.awt.Image;
 import java.awt.image.BufferedImage;
 import java.io.BufferedReader;
 import java.io.File;
@@ -45,6 +36,7 @@ import java.io.PrintWriter;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -54,8 +46,24 @@ import java.util.Optional;
 import java.util.Properties;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+import javax.imageio.ImageIO;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.User;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.network.Connection;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
+import net.minecraft.world.level.storage.LevelResource;
+import org.joml.Matrix4fStack;
 
-public class WaypointManager {
+public class WaypointManager implements IReloadListener {
     public final MapSettingsManager options;
     final TextureAtlas textureAtlas;
     final TextureAtlas textureAtlasChooser;
@@ -63,7 +71,8 @@ public class WaypointManager {
     private boolean needSave;
     private ArrayList<Waypoint> wayPts = new ArrayList<>();
     private Waypoint highlightedWaypoint;
-    private String worldName = "";
+    private volatile String worldName = "";
+    private String serverWorldIdentity = "";
     private String currentSubWorldName = "";
     private String currentSubworldDescriptor = "";
     private String currentSubworldDescriptorNoCodes = "";
@@ -78,66 +87,79 @@ public class WaypointManager {
     private File settingsFile;
     private Long lastNewWorldNameTime = 0L;
     private final Object waypointLock = new Object();
+    public static final String fallbackIconLocation = "selectable/point";
+    public static final Identifier resourceTextureAtlasWaypoints = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "atlas/waypoints");
+    public static final Identifier resourceTextureAtlasWaypointChooser = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "atlas/waypoint-chooser");
+    public final Minecraft minecraft = Minecraft.getInstance();
+    public static final String coordinateHighlightName = "§t§a§r§g§e§t";
 
     public WaypointManager() {
         this.options = VoxelConstants.getVoxelMapInstance().getMapOptions();
-        this.textureAtlas = new TextureAtlas("waypoints");
-        this.textureAtlas.setFilter(false, false);
-        this.textureAtlasChooser = new TextureAtlas("chooser");
-        this.textureAtlasChooser.setFilter(false, false);
+        this.textureAtlas = new TextureAtlas("waypoints", resourceTextureAtlasWaypoints);
+        this.textureAtlasChooser = new TextureAtlas("chooser", resourceTextureAtlasWaypointChooser);
         this.waypointContainer = new WaypointContainer(this.options);
     }
 
+    @Override
     public void onResourceManagerReload(ResourceManager resourceManager) {
-        List<ResourceLocation> images = new ArrayList<>();
+        List<Identifier> images = new ArrayList<>();
         IIconCreator iconCreator = textureAtlas -> {
 
-            Map<ResourceLocation, Resource> resourceMap = VoxelConstants.getMinecraft().getResourceManager().listResources("images", asset -> asset.getPath().endsWith(".png"));
-            for (ResourceLocation candidate : resourceMap.keySet()) { //TODO 1.19
-                if (candidate.getNamespace().equals("voxelmap") && candidate.getPath().contains("images/waypoints")) {
+            Map<Identifier, Resource> resourceMap = VoxelConstants.getMinecraft().getResourceManager().listResources("images/waypoints", asset -> asset.getPath().endsWith(".png"));
+            for (Identifier candidate : resourceMap.keySet()) {
+                if (candidate.getNamespace().equals(VoxelConstants.MOD_ID)) {
                     images.add(candidate);
                 }
             }
 
-            Sprite markerIcon = textureAtlas.registerIconForResource(ResourceLocation.fromNamespaceAndPath("voxelmap", "images/waypoints/marker.png"), VoxelConstants.getMinecraft().getResourceManager());
-            Sprite markerIconSmall = textureAtlas.registerIconForResource(ResourceLocation.fromNamespaceAndPath("voxelmap", "images/waypoints/markersmall.png"), VoxelConstants.getMinecraft().getResourceManager());
-
-            for (ResourceLocation resourceLocation : images) {
-                Sprite icon = textureAtlas.registerIconForResource(resourceLocation, VoxelConstants.getMinecraft().getResourceManager());
-                String name = resourceLocation.toString();
-                if (name.toLowerCase().contains("waypoints/waypoint") && !name.toLowerCase().contains("small")) {
-                    textureAtlas.registerMaskedIcon(name.replace(".png", "Small.png"), icon);
-                    textureAtlas.registerMaskedIcon(name.replace("waypoints/waypoint", "waypoints/marker"), markerIcon);
-                    textureAtlas.registerMaskedIcon(name.replace("waypoints/waypoint", "waypoints/marker").replace(".png", "Small.png"), markerIconSmall);
-                } else if (name.toLowerCase().contains("waypoints/marker") && !name.toLowerCase().contains("small")) {
-                    textureAtlas.registerMaskedIcon(name.replace(".png", "Small.png"), icon);
-                }
+            for (Identifier Identifier : images) {
+                Sprite icon = textureAtlas.registerIconForResource(Identifier);
+                String name = Identifier.toString();
+                textureAtlas.registerMaskedIcon(toSimpleName(name), icon);
             }
 
-        };
-        this.textureAtlas.loadTextureAtlas(iconCreator);
-        OpenGL.glTexParameteri(OpenGL.GL11_GL_TEXTURE_2D, OpenGL.GL11_GL_TEXTURE_MIN_FILTER, OpenGL.GL11_GL_LINEAR);
-        OpenGL.glTexParameteri(OpenGL.GL11_GL_TEXTURE_2D, OpenGL.GL11_GL_TEXTURE_MAG_FILTER, OpenGL.GL11_GL_LINEAR);
-        this.textureAtlasChooser.reset();
-        int expectedSize = 32;
+            Sprite markerIcon = textureAtlas.registerIconForResource(Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "images/waypoints/marker/arrow.png"));
+            textureAtlas.registerMaskedIcon(toSimpleName(markerIcon.getIconName().toString()), markerIcon);
 
-        for (ResourceLocation resourceLocation : images) {
-            String name = resourceLocation.toString();
-            if (name.toLowerCase().contains("waypoints/waypoint") && !name.toLowerCase().contains("small")) {
-                try {
-                    Optional<Resource> imageResource = resourceManager.getResource(resourceLocation);
-                    BufferedImage bufferedImage = ImageIO.read(imageResource.get().open());
-                    imageResource.get().openAsReader().close();
-                    float scale = expectedSize / (float) bufferedImage.getWidth();
-                    bufferedImage = ImageUtils.scaleImage(bufferedImage, scale);
-                    this.textureAtlasChooser.registerIconForBufferedImage(name, bufferedImage);
-                } catch (IOException var11) {
-                    this.textureAtlasChooser.registerIconForResource(resourceLocation, VoxelConstants.getMinecraft().getResourceManager());
-                }
+            Sprite targetIcon = textureAtlas.registerIconForResource(Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "images/waypoints/marker/target.png"));
+            textureAtlas.registerMaskedIcon(toSimpleName(targetIcon.getIconName().toString()), markerIcon);
+
+        };
+
+        this.textureAtlas.loadTextureAtlas(iconCreator);
+        this.textureAtlasChooser.reset();
+
+        images.sort(Comparator.comparingInt((Identifier id) -> {
+            if (toSimpleName(id.toString()).equals(fallbackIconLocation)) {
+                return 0;
+            }
+            return 1;
+        }).thenComparing(Identifier::compareTo));
+
+        for (Identifier Identifier : images) {
+            String name = Identifier.toString();
+            if (name.toLowerCase().contains("waypoints/selectable")) {
+                Sprite icon = this.textureAtlasChooser.registerIconForResource(Identifier);
+                this.textureAtlasChooser.registerMaskedIcon(toSimpleName(name), icon);
+                this.textureAtlasChooser.stitchNew();
             }
         }
 
-        this.textureAtlasChooser.stitch();
+//      I couldn't find a better way to make stitch sorted :(
+//      this.textureAtlasChooser.stitch();
+
+        boolean useFiltering = Boolean.parseBoolean(VoxelConstants.getVoxelMapInstance().getImageProperties().getProperty("waypointIconFiltering", "true"));
+        this.textureAtlas.setSampler(RenderUtils.getSampler(useFiltering, false));
+        this.textureAtlasChooser.setSampler(RenderUtils.getSampler(useFiltering, false));
+    }
+
+    public static String toSimpleName(String name) {
+        String prefix = "voxelmap:images/waypoints/";
+        if (!name.startsWith(prefix)) {
+            return name;
+        }
+
+        return name.substring(prefix.length()).replace(".png", "");
     }
 
     public TextureAtlas getTextureAtlas() {
@@ -160,15 +182,13 @@ public class WaypointManager {
             if (VoxelConstants.getMinecraft().hasSingleplayerServer()) {
                 mapName = this.getMapName();
             } else {
-                mapName = this.getServerName();
-                if (mapName != null) {
-                    mapName = mapName.toLowerCase();
-                }
+                mapName = this.resolveServerWorldName();
             }
 
             if (!this.worldName.equals(mapName) && mapName != null && !mapName.isEmpty()) {
                 this.currentDimension = null;
                 this.worldName = mapName;
+                VoxelConstants.getVoxelMapInstance().getDataStore().resolveForCurrentWorld();
                 VoxelConstants.getVoxelMapInstance().getDimensionManager().populateDimensions(world);
                 this.loadWaypoints();
             }
@@ -179,6 +199,94 @@ public class WaypointManager {
             this.setSubWorldDescriptor("");
         }
 
+    }
+
+    private String resolveServerWorldName() {
+        return this.serverWorldIdentity.isEmpty() ? this.resolveServerAddressName() : this.serverWorldIdentity;
+    }
+
+    private String resolveServerAddressName() {
+        String mapName = this.getServerName();
+        if (mapName == null || mapName.isEmpty()) {
+            return null;
+        }
+
+        return VoxelMapDataConfig.getInstance().resolveCanonical(mapName.toLowerCase());
+    }
+
+    private void adoptExistingData(String identity) {
+        String address = this.getServerName();
+        if (address == null || address.isEmpty() || address.equalsIgnoreCase(identity)) {
+            return;
+        }
+
+        address = address.toLowerCase();
+        VoxelMapDataConfig config = VoxelMapDataConfig.getInstance();
+        if (config.hasMapping(address)) {
+            return;
+        }
+
+        ThreadManager.flushSaveQueue();
+        if (VoxelMapMigration.adoptServerData(address, identity)) {
+            VoxelConstants.getLogger().info("Adopted existing VoxelMap data of " + address + " for server provided name " + identity);
+        }
+
+        config.addAlias(identity, address);
+    }
+
+    private static String normalizeIdentity(String identity) {
+        return identity == null ? "" : identity.trim();
+    }
+
+    public String getServerWorldIdentity() {
+        return this.serverWorldIdentity;
+    }
+
+    public synchronized void clearServerWorldIdentity() {
+        this.serverWorldIdentity = "";
+    }
+
+    public synchronized boolean willChangeWorldIdentity(String identity, Level world) {
+        String normalized = normalizeIdentity(identity);
+        if (world == null || normalized.equals(this.serverWorldIdentity) || VoxelConstants.getMinecraft().hasSingleplayerServer()) {
+            return false;
+        }
+
+        String mapName = normalized.isEmpty() ? this.resolveServerAddressName() : normalized;
+        return mapName != null && !mapName.isEmpty() && !mapName.equals(this.worldName);
+    }
+
+    public synchronized boolean setServerWorldIdentity(String identity, Level world) {
+        boolean switching = this.willChangeWorldIdentity(identity, world);
+        this.serverWorldIdentity = normalizeIdentity(identity);
+        if (!switching) {
+            return false;
+        }
+
+        String mapName = this.resolveServerWorldName();
+        VoxelConstants.getLogger().info("Switching VoxelMap data to server provided name: " + mapName);
+        if (this.loaded) {
+            this.saveWaypoints();
+        }
+
+        this.adoptExistingData(mapName);
+
+        String subWorldName = this.currentSubWorldName;
+        boolean autoSubWorldName = this.gotAutoSubworldName;
+        this.currentDimension = null;
+        this.worldName = mapName;
+        VoxelConstants.getVoxelMapInstance().getDataStore().resolveForCurrentWorld();
+        VoxelConstants.getVoxelMapInstance().getDimensionManager().populateDimensions(world);
+        this.loadWaypoints();
+        VoxelConstants.getVoxelMapInstance().getDimensionManager().enteredWorld(world);
+        this.enteredDimension(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(world));
+        if (subWorldName.isEmpty()) {
+            this.setSubWorldDescriptor("");
+        } else {
+            this.setSubworldName(subWorldName, autoSubWorldName);
+        }
+
+        return true;
     }
 
     public String getMapName() {
@@ -199,6 +307,8 @@ public class WaypointManager {
 
         try {
             ServerData serverData = VoxelConstants.getMinecraft().getCurrentServer();
+            ClientPacketListener netHandler = VoxelConstants.getMinecraft().getConnection();
+
             if (serverData != null) {
                 boolean isOnLAN = serverData.isLan();
                 boolean isRealm = VoxelConstants.isRealmServer();
@@ -207,9 +317,9 @@ public class WaypointManager {
                     serverName = serverData.name;
                 } else if (isRealm) {
                     VoxelConstants.getLogger().info("Server is a Realm.");
-                    RealmsClient realmsClient = RealmsClient.create(Minecraft.getInstance());
+                    RealmsClient realmsClient = RealmsClient.getOrCreate(Minecraft.getInstance());
                     RealmsServerList realmsServerList = realmsClient.listRealms();
-                    for (RealmsServer realmsServer : realmsServerList.servers) {
+                    for (RealmsServer realmsServer : realmsServerList.servers()) {
                         if (realmsServer.name.equals(serverData.name)) {
                             serverName = "Realm_" + realmsServer.id + "." + realmsServer.ownerUUID;
                             break;
@@ -218,16 +328,18 @@ public class WaypointManager {
                 } else {
                     serverName = serverData.ip;
                 }
+
             } else if (VoxelConstants.isRealmServer()) {
                 VoxelConstants.getLogger().warn("ServerData was null, and detected as realm server.");
                 User session = VoxelConstants.getMinecraft().getUser();
                 serverName = session.getSessionId();
                 VoxelConstants.getLogger().info(serverName);
-            } else {
-                ClientPacketListener netHandler = VoxelConstants.getMinecraft().getConnection();
+
+            } else if (netHandler != null) {
                 Connection networkManager = netHandler.getConnection();
                 InetSocketAddress socketAddress = (InetSocketAddress) networkManager.getRemoteAddress();
                 serverName = socketAddress.getHostString() + ":" + socketAddress.getPort();
+
             }
         } catch (Exception var6) {
             VoxelConstants.getLogger().error("error getting ServerData", var6);
@@ -240,47 +352,89 @@ public class WaypointManager {
         return this.worldName;
     }
 
+    public static int deathAge(Waypoint pt) {
+        if (pt.name.equals("Latest Death")) {
+            return 0;
+        }
+        if (!pt.name.startsWith("Previous Death")) {
+            return -1;
+        }
+        if (pt.name.length() <= 15) {
+            return 1;
+        }
+        try {
+            return Math.max(1, Integer.parseInt(pt.name.substring(15).trim()));
+        } catch (NumberFormatException ignored) {
+            return 1;
+        }
+    }
+
     public void handleDeath() {
         HashSet<Waypoint> toDel = new HashSet<>();
+        int keep = this.options.deathpointsKeep;
 
         for (Waypoint pt : this.wayPts) {
-            if (pt.name.equals("Latest Death")) {
-                pt.name = "Previous Death";
+            int age = deathAge(pt);
+            if (age < 0) {
+                continue;
             }
 
-            if (pt.name.startsWith("Previous Death")) {
-                if (this.options.deathpoints == 2) {
-                    int num = 0;
-
-                    try {
-                        if (pt.name.length() > 15) {
-                            num = Integer.parseInt(pt.name.substring(15));
-                        }
-                    } catch (NumberFormatException ignored) {}
-
-                    pt.red -= (pt.red - 0.5F) / 8.0F;
-                    pt.green -= (pt.green - 0.5F) / 8.0F;
-                    pt.blue -= (pt.blue - 0.5F) / 8.0F;
-                    pt.name = "Previous Death " + (num + 1);
-                } else {
-                    toDel.add(pt);
-                }
+            int newAge = age + 1;
+            if (keep >= 0 && newAge >= keep) {
+                toDel.add(pt);
+            } else {
+                pt.red -= (pt.red - 0.5F) / 8.0F;
+                pt.green -= (pt.green - 0.5F) / 8.0F;
+                pt.blue -= (pt.blue - 0.5F) / 8.0F;
+                pt.name = "Previous Death " + newAge;
             }
         }
 
-        if (this.options.deathpoints != 2 && (!(toDel.isEmpty()))) {
-            for (Waypoint pt : toDel) {
-                this.deleteWaypoint(pt);
-            }
+        for (Waypoint pt : toDel) {
+            this.deleteWaypoint(pt);
         }
 
         if (this.options.deathpoints != 0) {
             TreeSet<DimensionContainer> dimensions = new TreeSet<>();
             dimensions.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().level()));
-            double dimensionScale = VoxelConstants.getPlayer().level().dimensionType().coordinateScale();
+            double dimensionScale = DimensionScale.of(VoxelConstants.getPlayer().level().dimensionType());
             this.addWaypoint(new Waypoint("Latest Death", (int) (GameVariableAccessShim.xCoord() * dimensionScale), (int) (GameVariableAccessShim.zCoord() * dimensionScale), GameVariableAccessShim.yCoord() - 1, true, 1.0F, 1.0F, 1.0F, "Skull", this.getCurrentSubworldDescriptor(false), dimensions));
         }
 
+        this.applyDeathpointLimits();
+    }
+
+    public void applyDeathpointLimits() {
+        int keep = this.options.deathpointsKeep;
+        int shown = this.options.deathpointsShown;
+        HashSet<Waypoint> toDel = new HashSet<>();
+        boolean changed = false;
+        for (Waypoint pt : this.wayPts) {
+            int age = deathAge(pt);
+            if (age < 0) {
+                continue;
+            }
+            if (keep >= 0 && age >= keep) {
+                toDel.add(pt);
+                continue;
+            }
+            boolean enabled = shown < 0 || age < shown;
+            if (pt.enabled != enabled) {
+                pt.enabled = enabled;
+                changed = true;
+            }
+        }
+
+        for (Waypoint pt : toDel) {
+            this.deleteWaypoint(pt);
+        }
+
+        if (changed) {
+            this.saveWaypoints();
+            if (this.waypointContainer != null) {
+                this.waypointContainer.refreshRenderables();
+            }
+        }
     }
 
     private void enteredDimension(DimensionContainer dimension) {
@@ -291,15 +445,12 @@ public class WaypointManager {
 
         this.currentDimension = dimension;
         synchronized (this.waypointLock) {
-            this.waypointContainer = new WaypointContainer(this.options);
-
             for (Waypoint pt : this.wayPts) {
                 pt.inDimension = pt.dimensions.isEmpty() || pt.dimensions.contains(dimension);
-
-                this.waypointContainer.addWaypoint(pt);
             }
 
-            this.waypointContainer.setHighlightedWaypoint(this.highlightedWaypoint);
+            this.waypointContainer = new WaypointContainer(this.options);
+            this.waypointContainer.refreshRenderables();
         }
 
         this.loadBackgroundMapImage();
@@ -365,10 +516,9 @@ public class WaypointManager {
         this.currentSubworldDescriptor = descriptor;
         this.currentSubworldDescriptorNoCodes = TextUtils.scrubCodes(this.currentSubworldDescriptor);
         this.newSubworldName(this.currentSubworldDescriptorNoCodes);
-        String currentSubWorldDescriptorScrubbed = TextUtils.scrubName(this.currentSubworldDescriptorNoCodes);
         synchronized (this.waypointLock) {
             for (Waypoint pt : this.wayPts) {
-                pt.inWorld = currentSubWorldDescriptorScrubbed.isEmpty() || Objects.equals(pt.world, "") || currentSubWorldDescriptorScrubbed.equals(pt.world);
+                pt.inWorld = this.currentSubworldDescriptorNoCodes.isEmpty() || Objects.equals(pt.world, "") || this.currentSubworldDescriptorNoCodes.equals(pt.world);
             }
         }
 
@@ -410,13 +560,12 @@ public class WaypointManager {
             }
 
             VoxelConstants.getVoxelMapInstance().getPersistentMap().renameSubworld(oldName, newName);
-            String worldName = this.getCurrentWorldName();
-            String worldNamePathPart = TextUtils.scrubNameFile(worldName);
             String subWorldNamePathPart = TextUtils.scrubNameFile(oldName) + "/";
-            File oldCachedRegionFileDir = new File(VoxelConstants.getMinecraft().gameDirectory, "/mods/mamiyaotaru/voxelmap/cache/" + worldNamePathPart + "/" + subWorldNamePathPart);
+            File cacheDir = VoxelConstants.getVoxelMapInstance().getDataStore().getWorldCacheDir();
+            File oldCachedRegionFileDir = new File(cacheDir, subWorldNamePathPart);
             if (oldCachedRegionFileDir.exists() && oldCachedRegionFileDir.isDirectory()) {
                 subWorldNamePathPart = TextUtils.scrubNameFile(newName) + "/";
-                File newCachedRegionFileDir = new File(VoxelConstants.getMinecraft().gameDirectory, "/mods/mamiyaotaru/voxelmap/cache/" + worldNamePathPart + "/" + subWorldNamePathPart);
+                File newCachedRegionFileDir = new File(cacheDir, subWorldNamePathPart);
                 boolean success = oldCachedRegionFileDir.renameTo(newCachedRegionFileDir);
                 if (!success) {
                     VoxelConstants.getLogger().warn("Failed renaming " + oldCachedRegionFileDir.getPath() + " to " + newCachedRegionFileDir.getPath());
@@ -483,21 +632,11 @@ public class WaypointManager {
     }
 
     public void saveWaypoints() {
-        String worldNameSave = this.getCurrentWorldName();
-        if (worldNameSave.endsWith(":25565")) {
-            int portSepLoc = worldNameSave.lastIndexOf(':');
-            if (portSepLoc != -1) {
-                worldNameSave = worldNameSave.substring(0, portSepLoc);
-            }
-        }
-
-        worldNameSave = TextUtils.scrubNameFile(worldNameSave);
-        File saveDir = new File(VoxelConstants.getMinecraft().gameDirectory, "/voxelmap/");
-        if (!saveDir.exists()) {
+        this.settingsFile = VoxelConstants.getVoxelMapInstance().getDataStore().getPointsFile();
+        File saveDir = this.settingsFile.getParentFile();
+        if (saveDir != null && !saveDir.exists()) {
             saveDir.mkdirs();
         }
-
-        this.settingsFile = new File(saveDir, worldNameSave + ".points");
 
         try {
             PrintWriter out = new PrintWriter(new OutputStreamWriter(new FileOutputStream(this.settingsFile), StandardCharsets.UTF_8));
@@ -520,7 +659,7 @@ public class WaypointManager {
                     }
 
                     if (dimensionsString.toString().isEmpty()) {
-                        dimensionsString.append(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByResourceLocation(BuiltinDimensionTypes.OVERWORLD.location()).getStorageName());
+                        dimensionsString.append(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByIdentifier(BuiltinDimensionTypes.OVERWORLD.identifier()).getStorageName());
                     }
 
                     out.println("name:" + TextUtils.scrubName(pt.name) + ",x:" + pt.x + ",z:" + pt.z + ",y:" + pt.y + ",enabled:" + pt.enabled + ",red:" + pt.red + ",green:" + pt.green + ",blue:" + pt.blue + ",suffix:" + pt.imageSuffix + ",world:" + TextUtils.scrubName(pt.world) + ",dimensions:" + dimensionsString);
@@ -529,7 +668,7 @@ public class WaypointManager {
 
             out.close();
         } catch (FileNotFoundException var12) {
-            MessageUtils.chatInfo("§EError Saving Waypoints");
+            MessageUtils.chatInfo("§C" + I18n.get("minimap.waypoints.errorSavingWaypoints"));
             VoxelConstants.getLogger().error(var12);
         }
 
@@ -558,7 +697,7 @@ public class WaypointManager {
             worldNameStandard = TextUtils.scrubNameFile(worldNameStandard);
             loaded = this.loadWaypointsExtensible(worldNameStandard);
             if (!loaded) {
-                MessageUtils.chatInfo("§ENo waypoints exist for this world/server.");
+                MessageUtils.chatInfo("§E" + I18n.get("minimap.waypoints.noWaypointsExist"));
             }
         }
 
@@ -572,8 +711,8 @@ public class WaypointManager {
     }
 
     private boolean loadWaypointsExtensible(String worldNameStandard) {
-        File settingsFileNew = new File(VoxelConstants.getMinecraft().gameDirectory, "/voxelmap/" + worldNameStandard + ".points");
-        File settingsFileOld = new File(VoxelConstants.getMinecraft().gameDirectory, "/mods/mamiyaotaru/voxelmap/" + worldNameStandard + ".points");
+        File settingsFileNew = VoxelConstants.getVoxelMapInstance().getDataStore().getPointsFile();
+        File settingsFileOld = new File(minecraft.gameDirectory, "/mods/mamiyaotaru/voxelmap/" + worldNameStandard + ".points");
         if (!settingsFileOld.exists() && !settingsFileNew.exists()) {
             return false;
         } else {
@@ -666,7 +805,7 @@ public class WaypointManager {
                                                     dimensions.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByIdentifier(convertOldFormat));
                                                 }
                                                 if (dimensions.isEmpty()) {
-                                                    dimensions.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByResourceLocation(BuiltinDimensionTypes.OVERWORLD.location()));
+                                                    dimensions.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByIdentifier(BuiltinDimensionTypes.OVERWORLD.identifier()));
                                                 }
                                             }
                                         }
@@ -688,7 +827,7 @@ public class WaypointManager {
                     in.close();
                     return true;
                 } catch (IOException var25) {
-                    MessageUtils.chatInfo("§EError Loading Waypoints");
+                    MessageUtils.chatInfo("§C" + I18n.get("minimap.waypoints.errorLoadingWaypoints"));
                     VoxelConstants.getLogger().error("waypoint load error: " + var25.getLocalizedMessage(), var25);
                     return false;
                 }
@@ -707,23 +846,23 @@ public class WaypointManager {
     }
 
     public void deleteWaypoint(Waypoint point) {
-        this.waypointContainer.removeWaypoint(point);
         this.wayPts.remove(point);
         this.saveWaypoints();
         if (point == this.highlightedWaypoint) {
             this.setHighlightedWaypoint(null, false);
         }
 
+        this.waypointContainer.refreshRenderables();
     }
 
     public void addWaypoint(Waypoint newWaypoint) {
         this.wayPts.add(newWaypoint);
-        this.waypointContainer.addWaypoint(newWaypoint);
         this.saveWaypoints();
         if (this.highlightedWaypoint != null && this.highlightedWaypoint.getX() == newWaypoint.getX() && this.highlightedWaypoint.getZ() == newWaypoint.getZ()) {
             this.setHighlightedWaypoint(newWaypoint, false);
         }
 
+        this.waypointContainer.refreshRenderables();
     }
 
     public void setHighlightedWaypoint(Waypoint waypoint, boolean toggle) {
@@ -731,7 +870,8 @@ public class WaypointManager {
             this.highlightedWaypoint = null;
         } else {
             if (waypoint != null && !this.wayPts.contains(waypoint)) {
-                waypoint.red = 2.0F;
+                waypoint.name = coordinateHighlightName;
+                waypoint.red = 1.0F;
                 waypoint.blue = 0.0F;
                 waypoint.green = 0.0F;
             }
@@ -739,23 +879,42 @@ public class WaypointManager {
             this.highlightedWaypoint = waypoint;
         }
 
-        this.waypointContainer.setHighlightedWaypoint(this.highlightedWaypoint);
+        this.waypointContainer.refreshRenderables();
     }
 
     public Waypoint getHighlightedWaypoint() {
         return this.highlightedWaypoint;
     }
 
-    public void renderWaypoints(float partialTicks, Matrix4fStack matrixStack, boolean beacons, boolean signs, boolean withDepth, boolean withoutDepth) {
-        if (VoxelMap.mapOptions.waypointsAllowed && this.waypointContainer != null) {
-            this.waypointContainer.renderWaypoints(partialTicks, matrixStack, beacons, signs, withDepth, withoutDepth);
+    public boolean isHighlightedWaypoint(Waypoint waypoint) {
+        return waypoint == highlightedWaypoint;
+    }
+
+    public boolean isWaypointHighlight(Waypoint waypoint) {
+        if (isHighlightedWaypoint(waypoint)) {
+            return wayPts.contains(waypoint);
         }
 
+        return false;
+    }
+
+    public boolean isCoordinateHighlight(Waypoint waypoint) {
+        if (isHighlightedWaypoint(waypoint)) {
+            return waypoint.name.equals(coordinateHighlightName);
+        }
+
+        return false;
+    }
+
+    public void renderWaypoints(Matrix4fStack matrixStack, Camera camera, float partialTick) {
+        if (options.waypointsAllowed && this.waypointContainer != null) {
+            this.waypointContainer.renderWaypoints(matrixStack, camera, partialTick);
+        }
     }
 
     private void loadBackgroundMapImage() {
         if (this.backgroundImageInfo != null) {
-            OpenGL.Utils.glah(this.backgroundImageInfo.glid);
+            this.backgroundImageInfo.unregister();
             this.backgroundImageInfo = null;
         }
 
@@ -765,10 +924,12 @@ public class WaypointManager {
             if (subworldDescriptor != null && !subworldDescriptor.isEmpty()) {
                 path = path + "/" + subworldDescriptor;
             }
-
             path = path + "/" + this.currentDimension.getStorageName();
             String tempPath = "images/backgroundmaps/" + path + "/map.png";
-            ResourceLocation identifier = ResourceLocation.fromNamespaceAndPath("voxelmap", tempPath);
+            Identifier identifier = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, tempPath);
+
+            Minecraft.getInstance().getResourceManager().getResourceOrThrow(identifier); // check if it exists
+
             InputStream is = VoxelConstants.getMinecraft().getResourceManager().getResource(identifier).get().open();
             Image image = ImageIO.read(is);
             is.close();
@@ -776,7 +937,7 @@ public class WaypointManager {
             Graphics gfx = mapImage.createGraphics();
             gfx.drawImage(image, 0, 0, null);
             gfx.dispose();
-            is = VoxelConstants.getMinecraft().getResourceManager().getResource(ResourceLocation.fromNamespaceAndPath("voxelmap", "images/backgroundmaps/" + path + "/map.txt")).get().open();
+            is = VoxelConstants.getMinecraft().getResourceManager().getResource(Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "images/backgroundmaps/" + path + "/map.txt")).get().open();
             InputStreamReader isr = new InputStreamReader(is);
             Properties mapProperties = new Properties();
             mapProperties.load(isr);
@@ -788,16 +949,17 @@ public class WaypointManager {
             String height = mapProperties.getProperty("height");
             String scale = mapProperties.getProperty("scale");
             if (left != null && top != null && width != null && height != null) {
-                this.backgroundImageInfo = new BackgroundImageInfo(mapImage, Integer.parseInt(left), Integer.parseInt(top), Integer.parseInt(width), Integer.parseInt(height));
+                this.backgroundImageInfo = new BackgroundImageInfo(identifier, mapImage, Integer.parseInt(left), Integer.parseInt(top), Integer.parseInt(width), Integer.parseInt(height));
             } else if (left != null && top != null && scale != null) {
-                this.backgroundImageInfo = new BackgroundImageInfo(mapImage, Integer.parseInt(left), Integer.parseInt(top), Float.parseFloat(scale));
+                this.backgroundImageInfo = new BackgroundImageInfo(identifier, mapImage, Integer.parseInt(left), Integer.parseInt(top), Float.parseFloat(scale));
             } else if (left != null && top != null && right != null && bottom != null) {
                 int widthInt = Integer.parseInt(right) - Integer.parseInt(left);
-                this.backgroundImageInfo = new BackgroundImageInfo(mapImage, Integer.parseInt(left), Integer.parseInt(top), widthInt, widthInt);
+                this.backgroundImageInfo = new BackgroundImageInfo(identifier, mapImage, Integer.parseInt(left), Integer.parseInt(top), widthInt, widthInt);
             }
 
             isr.close();
-        } catch (Exception ignore) {}
+        } catch (Exception ignore) {
+        }
     }
 
     public BackgroundImageInfo getBackgroundImageInfo() {

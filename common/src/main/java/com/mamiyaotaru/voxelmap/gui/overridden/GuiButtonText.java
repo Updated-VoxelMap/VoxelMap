@@ -1,54 +1,78 @@
 package com.mamiyaotaru.voxelmap.gui.overridden;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-public class GuiButtonText extends Button {
+public class GuiButtonText extends Button.Plain {
     private boolean editing;
     private final EditBox textField;
 
     public GuiButtonText(Font fontRenderer, int x, int y, int width, int height, Component message, OnPress onPress) {
         super (x, y, width, height, message, onPress, DEFAULT_NARRATION);
-        this.textField = new EditBox(fontRenderer, x + 1, y + 1, width - 2, height - 2, null);
+        this.textField = new EditBox(fontRenderer, x + 1, y + 1, width - 2, height - 2, Component.empty());
     }
 
 
-    public void renderWidget(GuiGraphics drawContext, int mouseX, int mouseY, float delta) {
+    @Override
+    public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         if (editing) {
-            textField.render(drawContext, mouseX, mouseY, delta);
+            textField.extractRenderState(graphics, mouseX, mouseY, delta);
             return;
         }
-
-        super.renderWidget(drawContext, mouseX, mouseY, delta);
+        super.extractContents(graphics, mouseX, mouseY, delta);
     }
 
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        boolean pressed = super.mouseClicked(mouseX, mouseY, button);
+    @Override
+    public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean doubleClick) {
+        boolean pressed = super.mouseClicked(mouseButtonEvent, doubleClick);
         this.setEditing(pressed);
         return pressed;
     }
 
     public void setEditing(boolean editing) {
         this.editing = editing;
-        if (editing) this.setFocused(true);
+        if (editing) {
+            this.setFocused(true);
+        }
 
         textField.setFocused(editing);
+
+        textField.setX(this.getX() + 1);
+        textField.setY(this.getY() + 1);
+        textField.setWidth(this.getWidth() - 2);
+        textField.setHeight(this.getHeight() - 2);
     }
 
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (!(editing)) return super.keyPressed(keyCode, scanCode, modifiers);
-        if (keyCode != 257 && keyCode != 335 && keyCode != 258) return textField.keyPressed(keyCode, scanCode, modifiers);
+    @Override
+    public boolean keyPressed(KeyEvent keyEvent) {
+        int keyCode = keyEvent.key();
+        if (!(editing)) {
+            return super.keyPressed(keyEvent);
+        }
+        if (keyCode != InputConstants.KEY_RETURN && keyCode != InputConstants.KEY_NUMPADENTER && keyCode != InputConstants.KEY_TAB) {
+            return textField.keyPressed(keyEvent);
+        }
 
         setEditing(false);
         return false;
     }
 
-    public boolean charTyped(char chr, int modifiers) {
-        if (!(editing)) return super.charTyped(chr, modifiers);
-        if (chr != '\r') return textField.charTyped(chr, modifiers);
+
+    @Override
+    public boolean charTyped(CharacterEvent characterEvent) {
+        if (!(editing)) {
+            return super.charTyped(characterEvent);
+        }
+        if (characterEvent.codepoint() != '\r') {
+            return textField.charTyped(characterEvent);
+        }
 
         setEditing(false);
         return false;

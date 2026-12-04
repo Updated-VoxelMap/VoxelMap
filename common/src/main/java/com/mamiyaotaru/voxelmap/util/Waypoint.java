@@ -1,12 +1,14 @@
 package com.mamiyaotaru.voxelmap.util;
 
+import com.mamiyaotaru.voxelmap.VoxelConstants;
 import java.io.Serial;
 import java.io.Serializable;
 import java.util.Locale;
 import java.util.TreeSet;
-
-import com.mamiyaotaru.voxelmap.VoxelConstants;
+import net.minecraft.client.Camera;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 
 public class Waypoint implements Serializable, Comparable<Waypoint> {
     @Serial
@@ -40,7 +42,11 @@ public class Waypoint implements Serializable, Comparable<Waypoint> {
     }
 
     public int getUnifiedColor() {
-        return -16777216 + ((int) (this.red * 255.0F) << 16) + ((int) (this.green * 255.0F) << 8) + (int) (this.blue * 255.0F);
+        return getUnifiedColor(1.0f);
+    }
+
+    public int getUnifiedColor(float alpha) {
+        return ARGB.colorFromFloat(alpha, red, green, blue);
     }
 
     public boolean isActive() {
@@ -48,11 +54,11 @@ public class Waypoint implements Serializable, Comparable<Waypoint> {
     }
 
     public int getX() {
-        return (int) (this.x / VoxelConstants.getPlayer().level().dimensionType().coordinateScale());
+        return (int) (this.x / DimensionScale.of(VoxelConstants.getPlayer().level().dimensionType()));
     }
 
     public int getZ() {
-        return (int) (this.z / VoxelConstants.getPlayer().level().dimensionType().coordinateScale());
+        return (int) (this.z / DimensionScale.of(VoxelConstants.getPlayer().level().dimensionType()));
     }
 
     public int getY() {
@@ -60,17 +66,18 @@ public class Waypoint implements Serializable, Comparable<Waypoint> {
     }
 
     public void setX(int x) {
-        this.x = (int) (x * VoxelConstants.getPlayer().level().dimensionType().coordinateScale());
+        this.x = (int) (x * DimensionScale.of(VoxelConstants.getPlayer().level().dimensionType()));
     }
 
     public void setZ(int z) {
-        this.z = (int) (z * VoxelConstants.getPlayer().level().dimensionType().coordinateScale());
+        this.z = (int) (z * DimensionScale.of(VoxelConstants.getPlayer().level().dimensionType()));
     }
 
     public void setY(int y) {
         this.y = y;
     }
 
+    @Override
     public int compareTo(Waypoint o) {
         double myDistance = this.getDistanceSqToEntity(VoxelConstants.getPlayer());
         double comparedDistance = o.getDistanceSqToEntity(VoxelConstants.getPlayer());
@@ -84,6 +91,15 @@ public class Waypoint implements Serializable, Comparable<Waypoint> {
         return var2 * var2 + var4 * var4 + var6 * var6;
     }
 
+    public double getDistanceSqToCamera(Camera par1Entity) {
+        Vec3 pos = par1Entity.position();
+        double var2 = this.getX() + 0.5 - pos.x;
+        double var4 = this.getY() + 0.5 - pos.y;
+        double var6 = this.getZ() + 0.5 - pos.z;
+        return var2 * var2 + var4 * var4 + var6 * var6;
+    }
+
+    @Override
     public boolean equals(Object obj) {
         if (this == obj) {
             return true;

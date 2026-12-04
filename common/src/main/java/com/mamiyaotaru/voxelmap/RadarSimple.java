@@ -1,272 +1,103 @@
 package com.mamiyaotaru.voxelmap;
 
-import com.mamiyaotaru.voxelmap.interfaces.IRadar;
+import com.mamiyaotaru.voxelmap.interfaces.AbstractRadar;
+import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
+import com.mamiyaotaru.voxelmap.rendering.SubmitPass;
+import com.mamiyaotaru.voxelmap.rendering.VoxelMapRenderTypes;
+import com.mamiyaotaru.voxelmap.textures.Sprite;
 import com.mamiyaotaru.voxelmap.textures.TextureAtlas;
 import com.mamiyaotaru.voxelmap.util.Contact;
-import com.mamiyaotaru.voxelmap.util.EnumMobs;
-import com.mamiyaotaru.voxelmap.util.GameVariableAccessShim;
-import com.mamiyaotaru.voxelmap.util.ImageUtils;
-import com.mamiyaotaru.voxelmap.util.LayoutVariables;
-import com.mamiyaotaru.voxelmap.util.OpenGL;
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.math.Axis;
-import org.joml.Matrix4fStack;
-import java.awt.image.*;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.UUID;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.player.RemotePlayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.TextureContents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.TamableAnimal;
-import net.minecraft.world.entity.animal.Bee;
-import net.minecraft.world.entity.animal.PolarBear;
-import net.minecraft.world.entity.animal.Rabbit;
-import net.minecraft.world.entity.animal.Wolf;
-import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.entity.monster.ZombifiedPiglin;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.util.ARGB;
+import org.joml.Matrix4fStack;
 
-public class RadarSimple implements IRadar {
-    private LayoutVariables layoutVariables;
-    public final MapSettingsManager minimapOptions;
-    public final RadarSettingsManager options;
+public class RadarSimple extends AbstractRadar {
     private final TextureAtlas textureAtlas;
-    private boolean completedLoading;
-    private int timer = 500;
-    private float direction;
-    private final ArrayList<Contact> contacts = new ArrayList<>(40);
-    final UUID devUUID = UUID.fromString("9b37abb9-2487-4712-bb96-21a1e0b2023c");
+    public static final Identifier resourceTextureAtlasMarker = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "atlas/radarsimple/marker");
 
     public RadarSimple() {
-        this.minimapOptions = VoxelConstants.getVoxelMapInstance().getMapOptions();
-        this.options = VoxelConstants.getVoxelMapInstance().getRadarOptions();
-        this.textureAtlas = new TextureAtlas("pings");
-        this.textureAtlas.setFilter(false, false);
+        super();
+        textureAtlas = new TextureAtlas("pings", resourceTextureAtlasMarker);
+        textureAtlas.setSampler(RenderUtils.getSampler(true, false));
+        loadTexturePackIcons();
     }
 
     @Override
     public void onResourceManagerReload(ResourceManager resourceManager) {
-        this.loadTexturePackIcons();
+        loadTexturePackIcons();
     }
 
     private void loadTexturePackIcons() {
-        this.completedLoading = false;
-
         try {
-            this.textureAtlas.reset();
-            BufferedImage contact = ImageUtils.loadImage(ResourceLocation.fromNamespaceAndPath("voxelmap", "images/radar/contact.png"), 0, 0, 32, 32, 32, 32);
-            contact = ImageUtils.fillOutline(contact, false, true, 32.0F, 32.0F, 0);
-            this.textureAtlas.registerIconForBufferedImage("contact", contact);
-            BufferedImage facing = ImageUtils.loadImage(ResourceLocation.fromNamespaceAndPath("voxelmap", "images/radar/contact_facing.png"), 0, 0, 32, 32, 32, 32);
-            facing = ImageUtils.fillOutline(facing, false, true, 32.0F, 32.0F, 0);
-            this.textureAtlas.registerIconForBufferedImage("facing", facing);
-            this.textureAtlas.stitch();
-            this.completedLoading = true;
+            textureAtlas.reset();
+            NativeImage contact = TextureContents.load(Minecraft.getInstance().getResourceManager(), Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "images/radar/contact.png")).image();
+            textureAtlas.registerIconForBufferedImage("contact", contact);
+            NativeImage facing = TextureContents.load(Minecraft.getInstance().getResourceManager(), Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "images/radar/contact_facing.png")).image();
+            textureAtlas.registerIconForBufferedImage("facing", facing);
+            textureAtlas.stitch();
         } catch (Exception var4) {
             VoxelConstants.getLogger().error("Failed getting mobs " + var4.getLocalizedMessage(), var4);
         }
-
     }
 
     @Override
-    public void onTickInGame(GuiGraphics drawContext, Matrix4fStack matrixStack, LayoutVariables layoutVariables) {
-        if (this.options.radarAllowed || this.options.radarMobsAllowed || this.options.radarPlayersAllowed) {
-            this.layoutVariables = layoutVariables;
-            if (this.options.isChanged()) {
-                this.timer = 500;
-            }
-
-            this.direction = GameVariableAccessShim.rotationYaw() + 180.0F;
-
-            while (this.direction >= 360.0F) {
-                this.direction -= 360.0F;
-            }
-
-            while (this.direction < 0.0F) {
-                this.direction += 360.0F;
-            }
-
-            if (this.completedLoading && this.timer > 95) {
-                this.calculateMobs();
-                this.timer = 0;
-            }
-
-            ++this.timer;
-            if (this.completedLoading) {
-                this.renderMapMobs(matrixStack, this.layoutVariables.mapX, this.layoutVariables.mapY);
-            }
-
-            OpenGL.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-
-        }
+    protected void initContact(Contact contact) {
     }
 
-    public void calculateMobs() {
-        this.contacts.clear();
+    @Override
+    public void renderMapMobs(SubmitPass pass, Matrix4fStack matrixStack, Contact.DisplayState displayState, int x, int y, int scScale, float scaleProj) {
+        pass.setRenderType(VoxelMapRenderTypes.GUI_TEXTURED_GEQUAL_DEPTH.apply(resourceTextureAtlasMarker));
 
-        for (Entity entity : VoxelConstants.getClientWorld().entitiesForRendering()) {
+        matrixStack.pushMatrix();
+        matrixStack.scale(scaleProj, scaleProj, 1.0F);
+
+        for (Contact contact : contacts) {
+            if (contact.displayState != displayState) {
+                continue;
+            }
+
             try {
-                if (entity != null && !entity.isInvisibleTo(VoxelConstants.getPlayer()) && (this.options.showHostiles && (this.options.radarAllowed || this.options.radarMobsAllowed) && this.isHostile(entity) || this.options.showPlayers && (this.options.radarAllowed || this.options.radarPlayersAllowed) && this.isPlayer(entity) || this.options.showNeutrals && this.options.radarMobsAllowed && this.isNeutral(entity))) {
-                    int wayX = GameVariableAccessShim.xCoord() - (int) entity.position().x();
-                    int wayZ = GameVariableAccessShim.zCoord() - (int) entity.position().z();
-                    int wayY = GameVariableAccessShim.yCoord() - (int) entity.position().y();
-                    double hypot = wayX * wayX + wayZ * wayZ + wayY * wayY;
-                    hypot /= this.layoutVariables.zoomScaleAdjusted * this.layoutVariables.zoomScaleAdjusted;
-                    if (hypot < 961.0) {
-                        Contact contact = new Contact(entity, this.getUnknownMobNeutrality(entity));
-                        String unscrubbedName = contact.entity.getDisplayName().getString();
-                        contact.setName(unscrubbedName);
-                        contact.updateLocation();
-                        this.contacts.add(contact);
-                    }
+                matrixStack.pushMatrix();
+
+                float facing = contact.entity.getYHeadRot();
+                if (mapOptions.rotates) {
+                    facing -= minimapContext.direction;
+                } else if (mapOptions.oldNorth) {
+                    facing += 90.0F;
                 }
-            } catch (Exception var11) {
-                VoxelConstants.getLogger().error(var11.getLocalizedMessage(), var11);
-            }
-        }
+                float distance = (float) (contact.distance / minimapContext.zoomScaleAdjusted);
+                matrixStack.translate(x, y, 0.0F);
+                matrixStack.rotate(Axis.ZP.rotationDegrees(-contact.angle));
+                matrixStack.translate(0.0F, -distance, 0.0F);
+                matrixStack.rotate(Axis.ZP.rotationDegrees(contact.angle + facing));
+                matrixStack.translate(-x, -y, 0.0F);
 
-        this.contacts.sort(Comparator.comparingInt(contact -> contact.y));
-    }
-
-    private EnumMobs getUnknownMobNeutrality(Entity entity) {
-        if (this.isHostile(entity)) {
-            return EnumMobs.GENERICHOSTILE;
-        } else {
-            return !(entity instanceof TamableAnimal) || !((TamableAnimal) entity).isTame() || !VoxelConstants.getMinecraft().hasSingleplayerServer() && !((TamableAnimal) entity).getOwner().equals(VoxelConstants.getPlayer()) ? EnumMobs.GENERICNEUTRAL : EnumMobs.GENERICTAME;
-        }
-    }
-
-    private boolean isHostile(Entity entity) {
-        if (entity instanceof ZombifiedPiglin zombifiedPiglinEntity) {
-            return zombifiedPiglinEntity.isPreventingPlayerRest(VoxelConstants.getPlayer());
-        } else if (entity instanceof Enemy) {
-            return true;
-        } else if (entity instanceof Bee beeEntity) {
-            return beeEntity.isAngry();
-        } else {
-            if (entity instanceof PolarBear polarBearEntity) {
-
-                for (PolarBear object : polarBearEntity.level().getEntitiesOfClass(PolarBear.class, polarBearEntity.getBoundingBox().inflate(8.0, 4.0, 8.0))) {
-                    if (object.isBaby()) {
-                        return true;
-                    }
+                int color = minimapContext.playerY - contact.y < 0 ? ARGB.colorFromFloat(contact.brightness, 1, 1, 1) : ARGB.colorFromFloat(1, contact.brightness, contact.brightness, contact.brightness);
+                switch (contact.category) {
+                    case HOSTILE -> color = ARGB.multiply(color, 0xFFFF8080);
+                    case NEUTRAL -> color = ARGB.multiply(color, 0xFF80FF80);
                 }
-            }
 
-            if (entity instanceof Rabbit rabbitEntity) {
-                return rabbitEntity.getVariant().id() == 99;
-            } else if (entity instanceof Wolf wolfEntity) {
-                return wolfEntity.isAngry();
-            } else {
-                return false;
-            }
-        }
-    }
+                Sprite contactIcon = textureAtlas.getAtlasSprite("contact");
+                pass.submitQuad(matrixStack, contactIcon, x - 4.0F, y - 4.0F, 0.0F, 8.0F, 8.0F, color);
 
-    private boolean isPlayer(Entity entity) {
-        return entity instanceof RemotePlayer;
-    }
-
-    private boolean isNeutral(Entity entity) {
-        if (!(entity instanceof LivingEntity)) {
-            return false;
-        } else {
-            return !(entity instanceof Player) && !this.isHostile(entity);
-        }
-    }
-
-    public void renderMapMobs(Matrix4fStack matrixStack, int x, int y) {
-        double max = this.layoutVariables.zoomScaleAdjusted * 32.0;
-        OpenGL.Utils.disp2(this.textureAtlas.getId());
-
-        for (Contact contact : this.contacts) {
-            contact.updateLocation();
-            double contactX = contact.x;
-            double contactZ = contact.z;
-            int contactY = contact.y;
-            double wayX = GameVariableAccessShim.xCoordDouble() - contactX;
-            double wayZ = GameVariableAccessShim.zCoordDouble() - contactZ;
-            int wayY = GameVariableAccessShim.yCoord() - contactY;
-            double adjustedDiff = max - Math.max(Math.abs(wayY), 0);
-            contact.brightness = (float) Math.max(adjustedDiff / max, 0.0);
-            contact.brightness *= contact.brightness;
-            contact.angle = (float) Math.toDegrees(Math.atan2(wayX, wayZ));
-            contact.distance = Math.sqrt(wayX * wayX + wayZ * wayZ) / this.layoutVariables.zoomScaleAdjusted;
-            OpenGL.glBlendFunc(OpenGL.GL11_GL_SRC_ALPHA, OpenGL.GL11_GL_ONE_MINUS_SRC_ALPHA);
-            if (wayY < 0) {
-                OpenGL.glColor4f(1.0F, 1.0F, 1.0F, contact.brightness);
-            } else {
-                OpenGL.glColor3f(contact.brightness, contact.brightness, contact.brightness);
-            }
-
-            if (this.minimapOptions.rotates) {
-                contact.angle += this.direction;
-            } else if (this.minimapOptions.oldNorth) {
-                contact.angle -= 90.0F;
-            }
-
-            boolean inRange;
-            if (!this.minimapOptions.squareMap) {
-                inRange = contact.distance < 31.0;
-            } else {
-                double radLocate = Math.toRadians(contact.angle);
-                double dispX = contact.distance * Math.cos(radLocate);
-                double dispY = contact.distance * Math.sin(radLocate);
-                inRange = Math.abs(dispX) <= 28.5 && Math.abs(dispY) <= 28.5;
-            }
-
-            if (inRange) {
-                try {
-                    matrixStack.pushMatrix();
-                    float contactFacing = contact.entity.getYHeadRot();
-                    if (this.minimapOptions.rotates) {
-                        contactFacing -= this.direction;
-                    } else if (this.minimapOptions.oldNorth) {
-                        contactFacing += 90.0F;
-                    }
-
-                    matrixStack.translate(x, y, 0.0f);
-                    matrixStack.rotate(Axis.ZP.rotationDegrees(-contact.angle));
-                    matrixStack.translate(0.0f, (float) -contact.distance, 0.0f);
-                    matrixStack.rotate(Axis.ZP.rotationDegrees(contact.angle + contactFacing));
-                    matrixStack.translate(-x, -y, 0.0f);
-                    RenderSystem.applyModelViewMatrix();
-
-                    this.applyFilteringParameters();
-                    OpenGL.Utils.drawPre();
-                    OpenGL.Utils.setMap(this.textureAtlas.getAtlasSprite("contact"), x, y, 16.0F);
-                    OpenGL.Utils.drawPost();
-                    if (this.options.showFacing) {
-                        this.applyFilteringParameters();
-                        OpenGL.Utils.drawPre();
-                        OpenGL.Utils.setMap(this.textureAtlas.getAtlasSprite("facing"), x, y, 16.0F);
-                        OpenGL.Utils.drawPost();
-                    }
-                } catch (Exception e) {
-                    VoxelConstants.getLogger().error("Error rendering mob icon! " + e.getLocalizedMessage() + " contact type " + contact.type, e);
-                } finally {
-                    matrixStack.popMatrix();
-                    RenderSystem.applyModelViewMatrix();
+                if (radarOptions.showFacing) {
+                    Sprite facingIcon = textureAtlas.getAtlasSprite("facing");
+                    pass.submitQuad(matrixStack, facingIcon, x - 4.0F, y - 4.0F, 0.0F, 8.0F, 8.0F, color);
                 }
+            } catch (Exception e) {
+                VoxelConstants.getLogger().error("Error rendering mob icon! " + e.getLocalizedMessage() + " contact type " + BuiltInRegistries.ENTITY_TYPE.getKey(contact.entity.getType()), e);
+            } finally {
+                matrixStack.popMatrix();
             }
         }
 
-    }
-
-    private void applyFilteringParameters() {
-        if (this.options.filtering) {
-            OpenGL.glTexParameteri(OpenGL.GL11_GL_TEXTURE_2D, OpenGL.GL11_GL_TEXTURE_MIN_FILTER, OpenGL.GL11_GL_LINEAR);
-            OpenGL.glTexParameteri(OpenGL.GL11_GL_TEXTURE_2D, OpenGL.GL11_GL_TEXTURE_MAG_FILTER, OpenGL.GL11_GL_LINEAR);
-            OpenGL.glTexParameteri(OpenGL.GL11_GL_TEXTURE_2D, OpenGL.GL11_GL_TEXTURE_WRAP_S, OpenGL.GL12_GL_CLAMP_TO_EDGE);
-            OpenGL.glTexParameteri(OpenGL.GL11_GL_TEXTURE_2D, OpenGL.GL11_GL_TEXTURE_WRAP_T, OpenGL.GL12_GL_CLAMP_TO_EDGE);
-        } else {
-            OpenGL.glTexParameteri(OpenGL.GL11_GL_TEXTURE_2D, OpenGL.GL11_GL_TEXTURE_MIN_FILTER, OpenGL.GL11_GL_NEAREST);
-            OpenGL.glTexParameteri(OpenGL.GL11_GL_TEXTURE_2D, OpenGL.GL11_GL_TEXTURE_MAG_FILTER, OpenGL.GL11_GL_NEAREST);
-        }
-
+        matrixStack.popMatrix();
     }
 }

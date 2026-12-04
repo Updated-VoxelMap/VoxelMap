@@ -1,11 +1,10 @@
 package com.mamiyaotaru.voxelmap.gui.overridden;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
 
-public class PopupGuiButton extends Button {
+public class PopupGuiButton extends Button.Plain {
     final IPopupGuiScreen parentScreen;
 
     public PopupGuiButton(int x, int y, int width, int height, Component message, OnPress onPress, IPopupGuiScreen parentScreen) {
@@ -13,13 +12,13 @@ public class PopupGuiButton extends Button {
         this.parentScreen = parentScreen;
     }
 
-    public void renderWidget(@NotNull GuiGraphics drawContext, int mouseX, int mouseY, float delta) {
+    @Override
+    public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         boolean canHover = this.parentScreen.overPopup(mouseX, mouseY);
         if (!canHover) {
             mouseX = 0;
             mouseY = 0;
         }
-
-        super.renderWidget(drawContext, mouseX, mouseY, delta);
+        super.extractContents(graphics, mouseX, mouseY, delta);
     }
 }

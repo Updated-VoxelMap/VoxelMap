@@ -1,7 +1,5 @@
 package com.mamiyaotaru.voxelmap.util;
 
-import org.jetbrains.annotations.NotNull;
-
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -10,6 +8,7 @@ import java.util.stream.Collectors;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
+import org.jetbrains.annotations.NotNull;
 
 public final class TextUtils {
     private static final Pattern CODE_SCRUBBING_PATTERN = Pattern.compile("(§.)");
@@ -20,7 +19,9 @@ public final class TextUtils {
 
     @NotNull
     public static String scrubName(String input) {
-        if (input == null) return "";
+        if (input == null) {
+            return "";
+        }
 
         return input
                 .replace(",", "~comma~")
@@ -29,7 +30,9 @@ public final class TextUtils {
 
     @NotNull
     public static String scrubNameRegex(String input) {
-        if (input == null) return "";
+        if (input == null) {
+            return "";
+        }
 
         return input
                 .replace(',', '﹐')
@@ -39,7 +42,9 @@ public final class TextUtils {
 
     @NotNull
     public static String scrubNameFile(String input) {
-        if (input == null) return "";
+        if (input == null) {
+            return "";
+        }
 
         return input
                 .replace("<", "~less~")
@@ -55,7 +60,9 @@ public final class TextUtils {
 
     @NotNull
     public static String descrubName(String input) {
-        if (input == null) return "";
+        if (input == null) {
+            return "";
+        }
 
         return input
                 .replace("~less~", "<")
@@ -76,7 +83,9 @@ public final class TextUtils {
 
     @NotNull
     public static String prettify(String input) {
-        if (input == null) return "";
+        if (input == null) {
+            return "";
+        }
 
         return Arrays
                 .stream(input.split("_"))
@@ -92,7 +101,9 @@ public final class TextUtils {
         for (Component text : stream(text2)) {
             String contentString = text.getString();
 
-            if (contentString.isEmpty()) continue;
+            if (contentString.isEmpty()) {
+                continue;
+            }
 
             String styleString = asString(text.getStyle());
 
@@ -101,7 +112,9 @@ public final class TextUtils {
                 continue;
             }
 
-            if (!(lastStyleString.isEmpty())) stringBuilder.append(ChatFormatting.RESET);
+            if (!(lastStyleString.isEmpty())) {
+                stringBuilder.append(ChatFormatting.RESET);
+            }
 
             stringBuilder.append(styleString);
             lastStyleString = styleString;
@@ -109,7 +122,9 @@ public final class TextUtils {
             stringBuilder.append(contentString);
         }
 
-        if (!(lastStyleString.isEmpty())) stringBuilder.append(ChatFormatting.RESET);
+        if (!(lastStyleString.isEmpty())) {
+            stringBuilder.append(ChatFormatting.RESET);
+        }
         return stringBuilder.toString();
     }
 
@@ -118,7 +133,7 @@ public final class TextUtils {
         List<Component> stream = new ArrayList<>();
         stream.add(text);
 
-        for (@SuppressWarnings("ParameterNameDiffersFromOverriddenParameter") Component sibling : text.getSiblings()) {
+        for (Component sibling : text.getSiblings()) {
             stream.addAll(stream(sibling));
         }
 
@@ -127,21 +142,57 @@ public final class TextUtils {
 
     @NotNull
     private static String asString(Style style) {
-        if (style == null || style.isEmpty()) return "";
+        if (style == null || style.isEmpty()) {
+            return "";
+        }
 
         StringBuilder stringBuilder = new StringBuilder();
 
         if (style.getColor() != null) {
-            ChatFormatting colorFormat = ChatFormatting.getByName(style.getColor().serialize());
+            ChatFormatting colorFormat = getLegacyColor(style.getColor().serialize());
 
-            if (colorFormat != null) stringBuilder.append(colorFormat);
+            if (colorFormat != null) {
+                stringBuilder.append(colorFormat);
+            }
         }
 
-        if (style.isBold()) stringBuilder.append(ChatFormatting.BOLD);
-        if (style.isItalic()) stringBuilder.append(ChatFormatting.ITALIC);
-        if (style.isUnderlined()) stringBuilder.append(ChatFormatting.UNDERLINE);
-        if (style.isObfuscated()) stringBuilder.append(ChatFormatting.OBFUSCATED);
-        if (style.isStrikethrough()) stringBuilder.append(ChatFormatting.STRIKETHROUGH);
+        if (style.isBold()) {
+            stringBuilder.append(ChatFormatting.BOLD);
+        }
+        if (style.isItalic()) {
+            stringBuilder.append(ChatFormatting.ITALIC);
+        }
+        if (style.isUnderlined()) {
+            stringBuilder.append(ChatFormatting.UNDERLINE);
+        }
+        if (style.isObfuscated()) {
+            stringBuilder.append(ChatFormatting.OBFUSCATED);
+        }
+        if (style.isStrikethrough()) {
+            stringBuilder.append(ChatFormatting.STRIKETHROUGH);
+        }
         return stringBuilder.toString();
+    }
+
+    private static ChatFormatting getLegacyColor(String colorName) {
+        return switch (colorName) {
+            case "black" -> ChatFormatting.BLACK;
+            case "dark_blue" -> ChatFormatting.DARK_BLUE;
+            case "dark_green" -> ChatFormatting.DARK_GREEN;
+            case "dark_aqua" -> ChatFormatting.DARK_AQUA;
+            case "dark_red" -> ChatFormatting.DARK_RED;
+            case "dark_purple" -> ChatFormatting.DARK_PURPLE;
+            case "gold" -> ChatFormatting.GOLD;
+            case "gray" -> ChatFormatting.GRAY;
+            case "dark_gray" -> ChatFormatting.DARK_GRAY;
+            case "blue" -> ChatFormatting.BLUE;
+            case "green" -> ChatFormatting.GREEN;
+            case "aqua" -> ChatFormatting.AQUA;
+            case "red" -> ChatFormatting.RED;
+            case "light_purple" -> ChatFormatting.LIGHT_PURPLE;
+            case "yellow" -> ChatFormatting.YELLOW;
+            case "white" -> ChatFormatting.WHITE;
+            default -> null;
+        };
     }
 }

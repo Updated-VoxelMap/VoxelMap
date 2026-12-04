@@ -1,8 +1,6 @@
 package com.mamiyaotaru.voxelmap.util;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
-import org.jetbrains.annotations.NotNull;
-
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
@@ -11,20 +9,22 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
 import java.util.TreeMap;
-import net.minecraft.Util;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Util;
 import net.minecraft.world.level.biome.Biome;
+import org.jetbrains.annotations.NotNull;
 
 public final class BiomeRepository {
     private static final Random generator = new Random();
-    private static final HashMap<Biome, Integer> IDtoColor = new HashMap<>(256);
+    private static final ConcurrentHashMap<Biome, Integer> IDtoColor = new ConcurrentHashMap<>(256);
     private static final TreeMap<String, Integer> nameToColor = new TreeMap<>();
+    private static final Object colorLock = new Object();
     private static boolean dirty;
 
     private BiomeRepository() {}
@@ -33,9 +33,7 @@ public final class BiomeRepository {
         File saveDir = new File(VoxelConstants.getMinecraft().gameDirectory, "/voxelmap/");
         File settingsFile = new File(saveDir, "biomecolors.txt");
         if (settingsFile.exists()) {
-            try {
-                BufferedReader br = new BufferedReader(new FileReader(settingsFile));
-
+            try (BufferedReader br = new BufferedReader(new FileReader(settingsFile))) {
                 String sCurrentLine;
                 while ((sCurrentLine = br.readLine()) != null) {
                     String[] curLine = sCurrentLine.split("=");
@@ -54,16 +52,13 @@ public final class BiomeRepository {
                         }
                     }
                 }
-
-                br.close();
             } catch (IOException var12) {
                 VoxelConstants.getLogger().error("biome load error: " + var12.getLocalizedMessage(), var12);
             }
         }
 
-        try {
-            InputStream is = VoxelConstants.getMinecraft().getResourceManager().getResource(ResourceLocation.fromNamespaceAndPath("voxelmap", "conf/biomecolors.txt")).get().open();
-            BufferedReader br = new BufferedReader(new InputStreamReader(is));
+        try (InputStream is = VoxelConstants.getMinecraft().getResourceManager().getResource(Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "configs/biomecolors.txt")).get().open();
+             BufferedReader br = new BufferedReader(new InputStreamReader(is))) {
 
             String sCurrentLine;
             while ((sCurrentLine = br.readLine()) != null) {
@@ -85,9 +80,6 @@ public final class BiomeRepository {
                     }
                 }
             }
-
-            br.close();
-            is.close();
         } catch (IOException var11) {
             VoxelConstants.getLogger().error("Error loading biome color config file from litemod!", var11);
         }
@@ -106,17 +98,19 @@ public final class BiomeRepository {
             try {
                 PrintWriter out = new PrintWriter(new FileWriter(settingsFile));
 
-                for (Map.Entry<String, Integer> entry : nameToColor.entrySet()) {
-                    String name = entry.getKey();
-                    Integer color = entry.getValue();
-                    StringBuilder hexColor = new StringBuilder(Integer.toHexString(color));
+                synchronized (colorLock) {
+                    for (Map.Entry<String, Integer> entry : nameToColor.entrySet()) {
+                        String name = entry.getKey();
+                        Integer color = entry.getValue();
+                        StringBuilder hexColor = new StringBuilder(Integer.toHexString(color));
 
-                    while (hexColor.length() < 6) {
-                        hexColor.insert(0, "0");
+                        while (hexColor.length() < 6) {
+                            hexColor.insert(0, "0");
+                        }
+
+                        hexColor.insert(0, "0x");
+                        out.println(name + "=" + hexColor);
                     }
-
-                    hexColor.insert(0, "0x");
-                    out.println(name + "=" + hexColor);
                 }
 
                 out.close();
@@ -131,7 +125,9 @@ public final class BiomeRepository {
     public static int getBiomeColor(Biome biome) {
         Integer color = IDtoColor.get(biome);
 
-        if (color != null) return color;
+        if (color != null) {
+            return color;
+        }
 
         if (biome == null) {
             VoxelConstants.getLogger().warn("non biome");
@@ -139,29 +135,31 @@ public final class BiomeRepository {
             return 0;
         }
 
-        String identifier = VoxelConstants.getPlayer().level().registryAccess().registryOrThrow(Registries.BIOME).getKey(biome).toString();
-        color = nameToColor.get(identifier);
+        String identifier = VoxelConstants.getPlayer().level().registryAccess().lookupOrThrow(Registries.BIOME).getKey(biome).toString();
+        synchronized (colorLock) {
+            color = nameToColor.get(identifier);
 
-        if (color == null) {
-            String friendlyName = getName(biome);
+            if (color == null) {
+                String friendlyName = getName(biome);
 
-            color = nameToColor.get(friendlyName);
+                color = nameToColor.get(friendlyName);
 
-            if (color != null) {
-                nameToColor.remove(friendlyName);
+                if (color != null) {
+                    nameToColor.remove(friendlyName);
+                    nameToColor.put(identifier, color);
+                    dirty = true;
+                }
+            }
+
+            if (color == null) {
+                int r = generator.nextInt(255);
+                int g = generator.nextInt(255);
+                int b = generator.nextInt(255);
+
+                color = r << 16 | g << 8 | b;
                 nameToColor.put(identifier, color);
                 dirty = true;
             }
-        }
-
-        if (color == null) {
-            int r = generator.nextInt(255);
-            int g = generator.nextInt(255);
-            int b = generator.nextInt(255);
-
-            color = r << 16 | g << 8 | b;
-            nameToColor.put(identifier, color);
-            dirty = true;
         }
 
         IDtoColor.put(biome, color);
@@ -170,20 +168,24 @@ public final class BiomeRepository {
 
     @NotNull
     public static String getName(Biome biome) {
-        ResourceLocation resourceLocation = VoxelConstants.getPlayer().level().registryAccess().registryOrThrow(Registries.BIOME).getKey(biome);
-        String translationKey = Util.makeDescriptionId("biome", resourceLocation);
+        Identifier Identifier = VoxelConstants.getPlayer().level().registryAccess().lookupOrThrow(Registries.BIOME).getKey(biome);
+        String translationKey = Util.makeDescriptionId("biome", Identifier);
 
         String name = I18n.get(translationKey);
 
-        if (name.equals(translationKey)) return TextUtils.prettify(resourceLocation.getPath());
+        if (name.equals(translationKey)) {
+            return TextUtils.prettify(Identifier.getPath());
+        }
         return name;
     }
 
     @NotNull
     public static String getName(int biomeID) {
-        Biome biome = VoxelConstants.getPlayer().level().registryAccess().registryOrThrow(Registries.BIOME).byId(biomeID);
+        Biome biome = VoxelConstants.getPlayer().level().registryAccess().lookupOrThrow(Registries.BIOME).byId(biomeID);
 
-        if (biome != null) return getName(biome);
+        if (biome != null) {
+            return getName(biome);
+        }
         return "Unknown";
     }
 }

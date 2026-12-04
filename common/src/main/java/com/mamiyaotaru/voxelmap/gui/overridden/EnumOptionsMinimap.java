@@ -1,74 +1,89 @@
 package com.mamiyaotaru.voxelmap.gui.overridden;
 
 public enum EnumOptionsMinimap {
-    COORDS("options.minimap.showcoordinates", false, true, false),
-    HIDE("options.minimap.hideminimap", false, true, false),
-    CAVEMODE("options.minimap.cavemode", false, true, false),
-    LIGHTING("options.minimap.dynamiclighting", false, true, false),
-    TERRAIN("options.minimap.terraindepth", false, false, true),
-    SQUARE("options.minimap.squaremap", false, true, false),
-    ROTATES("options.minimap.rotation", false, true, false),
-    OLDNORTH("options.minimap.oldnorth", false, true, false),
-    BEACONS("options.minimap.ingamewaypoints", false, false, true),
-    WELCOME("Welcome Screen", false, true, false),
-    ZOOM("option.minimapZoom", false, true, false),
-    LOCATION("options.minimap.location", false, false, true),
-    SIZE("options.minimap.size", false, false, true),
-    FILTERING("options.minimap.filtering", false, true, false),
-    WATERTRANSPARENCY("options.minimap.watertransparency", false, true, false),
-    BLOCKTRANSPARENCY("options.minimap.blocktransparency", false, true, false),
-    BIOMES("options.minimap.biomes", false, true, false),
-    BIOMEOVERLAY("options.minimap.biomeoverlay", false, false, true),
-    CHUNKGRID("options.minimap.chunkgrid", false, true, false),
-    SLIMECHUNKS("options.minimap.slimechunks", false, true, false),
-    WORLDBORDER("options.minimap.worldborder", false, true, false),
-    RADARMODE("options.minimap.radar.radarmode", false, false, true),
-    SHOWRADAR("options.minimap.radar.showradar", false, true, false),
-    SHOWHOSTILES("options.minimap.radar.showhostiles", false, true, false),
-    SHOWPLAYERS("options.minimap.radar.showplayers", false, true, false),
-    SHOWNEUTRALS("options.minimap.radar.showneutrals", false, true, false),
-    SHOWPLAYERHELMETS("options.minimap.radar.showplayerhelmets", false, true, false),
-    SHOWMOBHELMETS("options.minimap.radar.showmobhelmets", false, true, false),
-    SHOWPLAYERNAMES("options.minimap.radar.showplayernames", false, true, false),
-    SHOWMOBNAMES("options.minimap.radar.showmobnames", false, true, false),
-    RADAROUTLINES("options.minimap.radar.iconoutlines", false, true, false),
-    RADARFILTERING("options.minimap.radar.iconfiltering", false, true, false),
-    SHOWFACING("options.minimap.radar.showfacing", false, true, false),
-    WAYPOINTDISTANCE("options.minimap.waypoints.distance", true, false, false),
-    DEATHPOINTS("options.minimap.waypoints.deathpoints", false, false, true),
-    SHOWWAYPOINTS("options.worldmap.showwaypoints", false, true, false),
-    SHOWWAYPOINTNAMES("options.worldmap.showwaypointnames", false, true, false),
-    MINZOOM("options.worldmap.minzoom", true, false, false),
-    MAXZOOM("options.worldmap.maxzoom", true, false, false),
-    CACHESIZE("options.worldmap.cachesize", true, false, false),
-    MOVEMAPDOWNWHILESTATSUEFFECT("options.minimap.movemapdownwhilestatuseffect", false, true, false),
-    MOVESCOREBOARDDOWN("options.minimap.movescoreboarddown", false, true, false);
+    // Misc / Internal
+    WELCOME_SCREEN("Welcome Screen", Type.BOOLEAN),
+    ZOOM("Minimap Zoom", Type.FLOAT),
+    OLD_NORTH("options.minimap.oldNorth", Type.BOOLEAN),
+    COLOR_PICKER_MODE("options.minimap.colorPickerMode", Type.LIST),
 
-    private final boolean isFloat;
-    private final boolean isBoolean;
-    private final boolean isList;
+    // Minimap - General
+    HIDE_MINIMAP("options.minimap.hideMinimap", Type.BOOLEAN),
+    UPDATE_NOTIFIER("options.minimap.updateNotifier", Type.BOOLEAN),
+    SHOW_BIOME("options.minimap.showBiome", Type.BOOLEAN),
+    SHOW_COORDS("options.minimap.showCoordinates", Type.LIST),
+    LOCATION("options.minimap.location", Type.LIST),
+    SIZE("options.minimap.size", Type.LIST),
+    SQUARE_MAP("options.minimap.squareMap", Type.BOOLEAN),
+    ROTATES("options.minimap.rotation", Type.BOOLEAN),
+    IN_GAME_WAYPOINTS("options.minimap.inGameWaypoints", Type.LIST),
+    CAVE_MODE("options.minimap.caveMode", Type.BOOLEAN),
+    MOVE_MAP_BELOW_STATUS_EFFECT_ICONS("options.minimap.moveMapBelowStatusEffectIcons", Type.BOOLEAN),
+    MOVE_SCOREBOARD_BELOW_MAP("options.minimap.moveScoreboardBelowMap", Type.BOOLEAN),
+
+    // Minimap - Details / Performance
+    DYNAMIC_LIGHTING("options.minimap.dynamicLighting", Type.BOOLEAN),
+    TERRAIN_DEPTH("options.minimap.terrainDepth", Type.LIST),
+    WATER_TRANSPARENCY("options.minimap.waterTransparency", Type.BOOLEAN),
+    BLOCK_TRANSPARENCY("options.minimap.blockTransparency", Type.BOOLEAN),
+    BIOMES("options.minimap.biomes", Type.BOOLEAN),
+    BIOME_OVERLAY("options.minimap.biomeOverlay", Type.LIST),
+    CHUNK_GRID("options.minimap.chunkGrid", Type.BOOLEAN),
+    SLIME_CHUNKS("options.minimap.slimeChunks", Type.BOOLEAN),
+    WORLD_BORDER("options.minimap.worldBorder", Type.BOOLEAN),
+    FILTERING("options.minimap.filtering", Type.BOOLEAN),
+    TELEPORT_COMMAND("Teleport Command", Type.NONE),
+
+    // Waypoint
+    WAYPOINT_DISTANCE("options.minimap.waypoints.distance", Type.FLOAT),
+    WAYPOINT_SIGN_SCALE("options.minimap.waypoints.waypointSignScale", Type.FLOAT),
+    DEATHPOINTS("options.minimap.waypoints.deathpoints", Type.LIST),
+    WAYPOINT_DISTANCE_UNIT_CONVERSION("options.minimap.waypoints.distanceUnitConversion", Type.LIST),
+    WAYPOINT_SIGN_LAYOUT("options.minimap.waypoints.signLayout", Type.LIST),
+    HIGHLIGHT_SIGN_ON_FOCUS("options.minimap.waypoints.highlightSignOnFocus", Type.BOOLEAN),
+
+    // Radar
+    SHOW_RADAR("options.minimap.radar.showRadar", Type.BOOLEAN),
+    RADAR_MODE("options.minimap.radar.radarMode", Type.LIST),
+    SHOW_MOBS("options.minimap.radar.showMobs", Type.LIST),
+    SHOW_MOB_NAMES("options.minimap.radar.showMobNames", Type.BOOLEAN),
+    SHOW_MOB_HELMETS("options.minimap.radar.showMobHelmets", Type.BOOLEAN),
+    SHOW_PLAYERS("options.minimap.radar.showPlayers", Type.BOOLEAN),
+    SHOW_PLAYER_NAMES("options.minimap.radar.showPlayerNames", Type.BOOLEAN),
+    SHOW_PLAYER_HELMETS("options.minimap.radar.showPlayerHelmets", Type.BOOLEAN),
+    RADAR_FILTERING("options.minimap.radar.iconFiltering", Type.BOOLEAN),
+    RADAR_OUTLINES("options.minimap.radar.iconOutlines", Type.BOOLEAN),
+    SHOW_FACING("options.minimap.radar.showFacing", Type.BOOLEAN),
+    SHOW_FULL_ENTITY_NAMES("options.minimap.radar.showFullEntityNames", Type.BOOLEAN),
+    SHOW_ENTITY_ELEVATION("options.minimap.radar.showEntityElevation", Type.BOOLEAN),
+    HIDE_SNEAKING_PLAYERS("options.minimap.radar.hideSneakingPlayers", Type.BOOLEAN),
+    HIDE_INVISIBLE_ENTITIES("options.minimap.radar.hideInvisibleEntities", Type.BOOLEAN),
+
+    // World Map
+    SHOW_WORLDMAP_COORDS("options.worldmap.showCoordinates", Type.BOOLEAN),
+    SHOW_WAYPOINTS("options.worldmap.showWaypoints", Type.BOOLEAN),
+    SHOW_WAYPOINT_NAMES("options.worldmap.showWaypointNames", Type.BOOLEAN),
+    SHOW_DISTANT_WAYPOINTS("options.worldmap.showDistantWaypoints", Type.BOOLEAN),
+    SHOW_WORLDMAP_GRID("options.voxelmap.worldmap.grid", Type.BOOLEAN),
+    MIN_ZOOM("options.worldmap.minZoom", Type.FLOAT),
+    MAX_ZOOM("options.worldmap.maxZoom", Type.FLOAT),
+    CACHE_SIZE("options.worldmap.cacheSize", Type.FLOAT);
+
+    public enum Type { NONE, BOOLEAN, LIST, FLOAT }
+
     private final String name;
+    private final Type type;
 
-    EnumOptionsMinimap(String name, boolean isFloat, boolean isBoolean, boolean isList) {
+    EnumOptionsMinimap(String name, Type type) {
         this.name = name;
-        this.isFloat = isFloat;
-        this.isBoolean = isBoolean;
-        this.isList = isList;
-    }
-
-    public boolean isFloat() {
-        return this.isFloat;
-    }
-
-    public boolean isBoolean() {
-        return this.isBoolean;
-    }
-
-    public boolean isList() {
-        return this.isList;
+        this.type = type;
     }
 
     public String getName() {
         return this.name;
+    }
+
+    public Type getType() {
+        return this.type;
     }
 }

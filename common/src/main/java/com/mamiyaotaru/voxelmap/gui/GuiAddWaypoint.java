@@ -1,8 +1,11 @@
 package com.mamiyaotaru.voxelmap.gui;
 
 import com.mamiyaotaru.voxelmap.ColorManager;
+import com.mamiyaotaru.voxelmap.MapSettingsManager;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.WaypointManager;
+import com.mamiyaotaru.voxelmap.gui.overridden.EnumOptionsMinimap;
+import com.mamiyaotaru.voxelmap.gui.overridden.GuiColorPickerContainer;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiScreenMinimap;
 import com.mamiyaotaru.voxelmap.gui.overridden.IPopupGuiScreen;
 import com.mamiyaotaru.voxelmap.gui.overridden.Popup;
@@ -10,387 +13,554 @@ import com.mamiyaotaru.voxelmap.gui.overridden.PopupGuiButton;
 import com.mamiyaotaru.voxelmap.textures.Sprite;
 import com.mamiyaotaru.voxelmap.textures.TextureAtlas;
 import com.mamiyaotaru.voxelmap.util.DimensionContainer;
-import com.mamiyaotaru.voxelmap.util.OpenGL;
 import com.mamiyaotaru.voxelmap.util.Waypoint;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import net.minecraft.client.gui.GuiGraphics;
+import com.mojang.blaze3d.platform.InputConstants;
+import java.util.List;
+import java.util.TreeSet;
+import java.util.function.Consumer;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.tooltip.TooltipRenderUtil;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ARGB;
 
 public class GuiAddWaypoint extends GuiScreenMinimap implements IPopupGuiScreen {
+    private final MapSettingsManager mapOptions;
     final WaypointManager waypointManager;
     final ColorManager colorManager;
     private final IGuiWaypoints parentGui;
     private PopupGuiButton doneButton;
-    private GuiSlotDimensions dimensionList;
+    private GuiListDimensions dimensionList;
     protected DimensionContainer selectedDimension;
     private Component tooltip;
     private EditBox waypointName;
     private EditBox waypointX;
-    private EditBox waypointZ;
     private EditBox waypointY;
+    private EditBox waypointZ;
+    private int focusedField;
     private PopupGuiButton buttonEnabled;
-    protected final Waypoint waypoint;
+    private final Waypoint waypoint;
     private boolean choosingColor;
     private boolean choosingIcon;
-    private final float red;
-    private final float green;
-    private final float blue;
-    private final String suffix;
-    private final boolean enabled;
     private final boolean editing;
-    private final ResourceLocation pickerResourceLocation = ResourceLocation.fromNamespaceAndPath("voxelmap", "images/colorpicker.png");
-    private final ResourceLocation blank = ResourceLocation.parse("textures/misc/white.png");
 
-    public GuiAddWaypoint(IGuiWaypoints par1GuiScreen, Waypoint par2Waypoint, boolean editing) {
-        this.waypointManager = VoxelConstants.getVoxelMapInstance().getWaypointManager();
-        this.colorManager = VoxelConstants.getVoxelMapInstance().getColorManager();
-        this.parentGui = par1GuiScreen;
-        this.waypoint = par2Waypoint;
-        this.red = this.waypoint.red;
-        this.green = this.waypoint.green;
-        this.blue = this.waypoint.blue;
-        this.suffix = this.waypoint.imageSuffix;
-        this.enabled = this.waypoint.enabled;
+    private GuiColorPickerContainer colorPicker;
+    private PopupGuiButton colorPickerModeButton;
+    private String pickedSuffix;
+    private PopupGuiButton popupDoneButton;
+    private PopupGuiButton popupCancelButton;
+
+    private float red;
+    private float green;
+    private float blue;
+    private String suffix;
+    private boolean enabled;
+    protected TreeSet<DimensionContainer> dimensions;
+
+    public GuiAddWaypoint(IGuiWaypoints parentGui, Waypoint waypoint, boolean editing) {
+        mapOptions = VoxelConstants.getVoxelMapInstance().getMapOptions();
+        this.parentGui = parentGui;
+        lastScreen = (Screen) parentGui;
+
+        waypointManager = VoxelConstants.getVoxelMapInstance().getWaypointManager();
+        colorManager = VoxelConstants.getVoxelMapInstance().getColorManager();
+        this.waypoint = waypoint;
         this.editing = editing;
+
+        red = waypoint.red;
+        green = waypoint.green;
+        blue = waypoint.blue;
+        suffix = waypoint.imageSuffix;
+        enabled = waypoint.enabled;
+        dimensions = new TreeSet<>(waypoint.dimensions);
+
+        pickedSuffix = suffix;
     }
 
+    @Override
     public void tick() {
     }
 
+    @Override
     public void init() {
-        this.clearWidgets();
-        this.waypointName = new EditBox(this.getFontRenderer(), this.getWidth() / 2 - 100, this.getHeight() / 6 + 13, 200, 20, null);
-        this.waypointName.setValue(this.waypoint.name);
-        this.waypointX = new EditBox(this.getFontRenderer(), this.getWidth() / 2 - 100, this.getHeight() / 6 + 41 + 13, 56, 20, null);
-        this.waypointX.setMaxLength(128);
-        this.waypointX.setValue(String.valueOf(this.waypoint.getX()));
-        this.waypointZ = new EditBox(this.getFontRenderer(), this.getWidth() / 2 - 28, this.getHeight() / 6 + 41 + 13, 56, 20, null);
-        this.waypointZ.setMaxLength(128);
-        this.waypointZ.setValue(String.valueOf(this.waypoint.getZ()));
-        this.waypointY = new EditBox(this.getFontRenderer(), this.getWidth() / 2 + 44, this.getHeight() / 6 + 41 + 13, 56, 20, null);
-        this.waypointY.setMaxLength(128);
-        this.waypointY.setValue(String.valueOf(this.waypoint.getY()));
-        this.addRenderableWidget(this.waypointName);
-        this.addRenderableWidget(this.waypointX);
-        this.addRenderableWidget(this.waypointZ);
-        this.addRenderableWidget(this.waypointY);
-        int buttonListY = this.getHeight() / 6 + 82 + 6;
-        this.addRenderableWidget(this.buttonEnabled = new PopupGuiButton(this.getWidth() / 2 - 101, buttonListY, 100, 20, Component.literal("Enabled: " + (this.waypoint.enabled ? "On" : "Off")), button -> this.waypoint.enabled = !this.waypoint.enabled, this));
-        this.addRenderableWidget(new PopupGuiButton(this.getWidth() / 2 - 101, buttonListY + 24, 100, 20, Component.literal(I18n.get("minimap.waypoints.sortbycolor") + ":     "), button -> this.choosingColor = true, this));
-        this.addRenderableWidget(new PopupGuiButton(this.getWidth() / 2 - 101, buttonListY + 48, 100, 20, Component.literal(I18n.get("minimap.waypoints.sortbyicon") + ":     "), button -> this.choosingIcon = true, this));
-        this.doneButton = new PopupGuiButton(this.getWidth() / 2 - 155, this.getHeight() / 6 + 168, 150, 20, Component.translatable("addServer.add"), button -> this.acceptWaypoint(), this);
-        this.addRenderableWidget(this.doneButton);
-        this.addRenderableWidget(new PopupGuiButton(this.getWidth() / 2 + 5, this.getHeight() / 6 + 168, 150, 20, Component.translatable("gui.cancel"), button -> this.cancelWaypoint(), this));
-        this.doneButton.active = !this.waypointName.getValue().isEmpty();
-        this.setFocused(this.waypointName);
-        this.waypointName.setFocused(true);
-        this.dimensionList = new GuiSlotDimensions(this);
-        this.addRenderableWidget(dimensionList);
+        String nameValue = waypointName == null ? waypoint.name : waypointName.getValue();
+        String xValue = waypointX == null ? String.valueOf(waypoint.getX()) : waypointX.getValue();
+        String yValue = waypointY == null ? String.valueOf(waypoint.getY()) : waypointY.getValue();
+        String zValue = waypointZ == null ? String.valueOf(waypoint.getZ()) : waypointZ.getValue();
+        int pickerColor = colorPicker == null
+                ? ARGB.colorFromFloat(1.0F, red, green, blue)
+                : colorPicker.getColor();
+
+        clearWidgets();
+
+        dimensionList = new GuiListDimensions(this);
+        waypointName = new EditBox(getFont(), getWidth() / 2 - 100, getHeight() / 6 + 13, 200, 20, Component.empty());
+        waypointName.setValue(nameValue);
+        waypointX = new EditBox(getFont(), getWidth() / 2 - 100, getHeight() / 6 + 41 + 13, 56, 20, Component.empty());
+        waypointX.setMaxLength(128);
+        waypointX.setValue(xValue);
+        waypointY = new EditBox(getFont(), getWidth() / 2 - 28, getHeight() / 6 + 41 + 13, 56, 20, Component.empty());
+        waypointY.setMaxLength(128);
+        waypointY.setValue(yValue);
+        waypointZ = new EditBox(getFont(), getWidth() / 2 + 44, getHeight() / 6 + 41 + 13, 56, 20, Component.empty());
+        waypointZ.setMaxLength(128);
+        waypointZ.setValue(zValue);
+
+        addRenderableWidget(dimensionList);
+        addRenderableWidget(waypointName);
+        addRenderableWidget(waypointX);
+        addRenderableWidget(waypointY);
+        addRenderableWidget(waypointZ);
+
+        EditBox fieldToFocus = switch (focusedField) {
+            case 1 -> waypointX;
+            case 2 -> waypointY;
+            case 3 -> waypointZ;
+            default -> waypointName;
+        };
+        setFocused(fieldToFocus);
+        fieldToFocus.setFocused(true);
+
+
+        int buttonListY = getHeight() / 6 + 82 + 6;
+        addRenderableWidget(buttonEnabled = new PopupGuiButton(getWidth() / 2 - 101, buttonListY, 100, 20, Component.empty(), button -> enabled = !enabled, this));
+        addRenderableWidget(new PopupGuiButton(getWidth() / 2 - 101, buttonListY + 24, 100, 20, Component.literal(I18n.get("minimap.waypoints.sortByColor") + ":     "), button -> choosingColor = true, this));
+        addRenderableWidget(new PopupGuiButton(getWidth() / 2 - 101, buttonListY + 48, 100, 20, Component.literal(I18n.get("minimap.waypoints.sortByIcon") + ":     "), button -> choosingIcon = true, this));
+        addRenderableWidget(doneButton = new PopupGuiButton(getWidth() / 2 - 155, getHeight() - 26, 150, 20, Component.translatable("gui.done"), button -> acceptWaypoint(), this));
+        addRenderableWidget(new PopupGuiButton(getWidth() / 2 + 5, getHeight() - 26, 150, 20, Component.translatable("gui.cancel"), button -> cancelWaypoint(), this));
+        doneButton.active = isWaypointInputValid();
+
+        boolean simpleMode = mapOptions.colorPickerMode == 0;
+        colorPicker = new GuiColorPickerContainer(getWidth() / 2, getHeight() / 2, 200, 140, simpleMode, picker -> {});
+        colorPicker.setColor(pickerColor);
+        colorPickerModeButton = new PopupGuiButton(0, 0, 50, 15, Component.literal(mapOptions.getListValue(EnumOptionsMinimap.COLOR_PICKER_MODE)), this::updateColorPickerMode, this);
+        colorPickerModeButton.setTooltip(Tooltip.create(Component.translatable("options.minimap.colorPickerMode")));
+        popupDoneButton = new PopupGuiButton(getWidth() / 2 - 155, getHeight() - 26, 150, 20, Component.translatable("gui.done"), button -> closePopupAndApplyChanges(), this);
+        popupCancelButton = new PopupGuiButton(getWidth() / 2 + 5, getHeight() - 26, 150, 20, Component.translatable("gui.cancel"), button -> closePopupAndCancelChanges(), this);
     }
 
     @Override
     public void removed() {
     }
 
-    protected void cancelWaypoint() {
-        waypoint.red = red;
-        waypoint.green = green;
-        waypoint.blue = blue;
-        waypoint.imageSuffix = suffix;
-        waypoint.enabled = enabled;
+    private void updateColorPickerMode(Button button) {
+        mapOptions.cycleListValue(EnumOptionsMinimap.COLOR_PICKER_MODE);
+        colorPicker.updateMode(mapOptions.colorPickerMode == 0);
 
+        button.setMessage(Component.literal(mapOptions.getListValue(EnumOptionsMinimap.COLOR_PICKER_MODE)));
+    }
+
+    protected void cancelWaypoint() {
         if (parentGui != null) {
             parentGui.accept(false);
             return;
         }
 
-        VoxelConstants.getMinecraft().setScreen(null);
+        onClose();
     }
 
     protected void acceptWaypoint() {
         waypoint.name = waypointName.getValue();
         waypoint.setX(Integer.parseInt(waypointX.getValue()));
-        waypoint.setZ(Integer.parseInt(waypointZ.getValue()));
         waypoint.setY(Integer.parseInt(waypointY.getValue()));
+        waypoint.setZ(Integer.parseInt(waypointZ.getValue()));
+        waypoint.red = red;
+        waypoint.green = green;
+        waypoint.blue = blue;
+        waypoint.imageSuffix = suffix;
+        waypoint.enabled = enabled;
+        waypoint.dimensions.clear();
+        waypoint.dimensions.addAll(dimensions);
 
         if (parentGui != null) {
             parentGui.accept(true);
-
             return;
         }
 
         if (editing) {
             waypointManager.saveWaypoints();
-            VoxelConstants.getMinecraft().setScreen(null);
-
+            onClose();
             return;
         }
 
         waypointManager.addWaypoint(waypoint);
-        VoxelConstants.getMinecraft().setScreen(null);
+        onClose();
     }
 
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        boolean OK = false;
-        if (this.popupOpen()) {
-            OK = super.keyPressed(keyCode, scanCode, modifiers);
-            boolean acceptable = !this.waypointName.getValue().isEmpty();
-
-            try {
-                Integer.parseInt(this.waypointX.getValue());
-                Integer.parseInt(this.waypointZ.getValue());
-                Integer.parseInt(this.waypointY.getValue());
-            } catch (NumberFormatException var7) {
-                acceptable = false;
-            }
-
-            this.doneButton.active = acceptable;
-            if ((keyCode == 257 || keyCode == 335) && acceptable) {
-                this.acceptWaypoint();
-            }
+    private void closePopupAndApplyChanges() {
+        if (choosingColor) {
+            choosingColor = false;
+            int color = colorPicker.getColor();
+            red = ARGB.redFloat(color);
+            green = ARGB.greenFloat(color);
+            blue = ARGB.blueFloat(color);
         }
-
-        return OK;
+        if (choosingIcon) {
+            choosingIcon = false;
+            suffix = pickedSuffix;
+        }
     }
 
-    public boolean charTyped(char chr, int modifiers) {
-        boolean OK = false;
-        if (this.popupOpen()) {
-            OK = super.charTyped(chr, modifiers);
-            boolean acceptable = !this.waypointName.getValue().isEmpty();
+    private void closePopupAndCancelChanges() {
+        if (choosingColor) {
+            choosingColor = false;
+            colorPicker.setColor(ARGB.colorFromFloat(1.0F, red, green, blue));
+        }
+        if (choosingIcon) {
+            choosingIcon = false;
+            pickedSuffix = suffix;
+        }
+    }
 
-            try {
-                Integer.parseInt(this.waypointX.getValue());
-                Integer.parseInt(this.waypointZ.getValue());
-                Integer.parseInt(this.waypointY.getValue());
-            } catch (NumberFormatException var6) {
-                acceptable = false;
-            }
+    private boolean isWaypointAcceptable() {
+        return !popupOpen() && isWaypointInputValid();
+    }
 
-            this.doneButton.active = acceptable;
+    private boolean isWaypointInputValid() {
+        try {
+            Integer.parseInt(waypointX.getValue());
+            Integer.parseInt(waypointY.getValue());
+            Integer.parseInt(waypointZ.getValue());
+
+            return !waypointName.getValue().isEmpty();
+        } catch (NumberFormatException ignored) {
         }
 
-        return OK;
+        return false;
+    }
+
+    static List<String> parseCoordinateTriple(String clipboard) {
+        if (clipboard == null) {
+            return List.of();
+        }
+
+        String trimmed = clipboard.trim();
+        if (trimmed.isEmpty()) {
+            return List.of();
+        }
+
+        String[] parts = trimmed.contains(",") ? trimmed.split(",", -1) : trimmed.split("\\s+");
+        if (parts.length != 3) {
+            return List.of();
+        }
+
+        List<String> coordinates = List.of(parts[0].trim(), parts[1].trim(), parts[2].trim());
+        try {
+            coordinates.forEach(Integer::parseInt);
+            return coordinates;
+        } catch (NumberFormatException ignored) {
+            return List.of();
+        }
+    }
+
+    private boolean pasteCoordinateTriple(KeyEvent keyEvent) {
+        if (!keyEvent.isPaste() || !waypointX.isFocused()) {
+            return false;
+        }
+
+        List<String> coordinates = parseCoordinateTriple(VoxelConstants.getMinecraft().keyboardHandler.getClipboard());
+        if (coordinates.isEmpty()) {
+            return false;
+        }
+
+        waypointX.setValue(coordinates.get(0));
+        waypointY.setValue(coordinates.get(1));
+        waypointZ.setValue(coordinates.get(2));
+        focusedField = 1;
+        doneButton.active = isWaypointInputValid();
+        return true;
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (this.popupOpen()) {
-            super.mouseClicked(mouseX, mouseY, button);
-            this.waypointName.mouseClicked(mouseX, mouseY, button);
-            this.waypointX.mouseClicked(mouseX, mouseY, button);
-            this.waypointZ.mouseClicked(mouseX, mouseY, button);
-            this.waypointY.mouseClicked(mouseX, mouseY, button);
-        } else if (this.choosingColor) {
-            if (mouseX >= (this.getWidth() / 2f - 128) && mouseX < (this.getWidth() / 2f + 128) && mouseY >= (this.getHeight() / 2f - 128) && mouseY < (this.getHeight() / 2f + 128)) {
-                int color = this.colorManager.getColorPicker().getRGB((int) mouseX - (this.getWidth() / 2 - 128), (int) mouseY - (this.getHeight() / 2 - 128));
-                this.waypoint.red = (color >> 16 & 0xFF) / 255.0F;
-                this.waypoint.green = (color >> 8 & 0xFF) / 255.0F;
-                this.waypoint.blue = (color & 0xFF) / 255.0F;
-                this.choosingColor = false;
-            }
-        } else if (this.choosingIcon) {
-            float scScale = (float) VoxelConstants.getMinecraft().getWindow().getGuiScale();
-            TextureAtlas chooser = this.waypointManager.getTextureAtlasChooser();
-            float scale = scScale / 2.0F;
-            float displayWidthFloat = chooser.getWidth() / scale;
-            float displayHeightFloat = chooser.getHeight() / scale;
-            if (displayWidthFloat > VoxelConstants.getMinecraft().getWindow().getWidth()) {
-                float adj = displayWidthFloat / VoxelConstants.getMinecraft().getWindow().getWidth();
-                scale *= adj;
-                displayWidthFloat /= adj;
-                displayHeightFloat /= adj;
+    public boolean keyPressed(KeyEvent keyEvent) {
+        int keyCode = keyEvent.key();
+        boolean pressed = false;
+        if (!popupOpen()) {
+            if (pasteCoordinateTriple(keyEvent)) {
+                return true;
             }
 
-            if (displayHeightFloat > VoxelConstants.getMinecraft().getWindow().getHeight()) {
-                float adj = displayHeightFloat / VoxelConstants.getMinecraft().getWindow().getHeight();
-                scale *= adj;
-                displayWidthFloat /= adj;
-                displayHeightFloat /= adj;
-            }
+            pressed = super.keyPressed(keyEvent);
+            updateFocusedField();
 
-            int displayWidth = (int) displayWidthFloat;
-            int displayHeight = (int) displayHeightFloat;
-            if (mouseX >= (this.getWidth() / 2f - displayWidth / 2f) && mouseX < (this.getWidth() / 2f + displayWidth / 2f) && mouseY >= (this.getHeight() / 2f - displayHeight / 2f) && mouseY < (this.getHeight() / 2f + displayHeight / 2f)) {
-                float x = ((float) mouseX - (this.getWidth() / 2f - displayWidth / 2f)) * scale;
-                float y = ((float) mouseY - (this.getHeight() / 2f - displayHeight / 2f)) * scale;
-                Sprite icon = chooser.getIconAt(x, y);
-                if (icon != chooser.getMissingImage()) {
-                    this.waypoint.imageSuffix = icon.getIconName().replace("voxelmap:images/waypoints/waypoint", "").replace(".png", "");
-                    this.choosingIcon = false;
-                }
+            boolean acceptable = isWaypointAcceptable();
+            doneButton.active = acceptable;
+            if ((keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER) && acceptable) {
+                acceptWaypoint();
             }
         }
 
-        if (this.popupOpen() && this.dimensionList != null) {
-            this.dimensionList.mouseClicked(mouseX, mouseY, button);
+        if (keyCode == InputConstants.KEY_ESCAPE) {
+            closePopupAndCancelChanges();
         }
 
-        return true;
+        handlePopupEvents(widget -> widget.keyPressed(keyEvent));
+
+        return pressed;
     }
 
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (this.popupOpen() && this.dimensionList != null) {
-            this.dimensionList.mouseReleased(mouseX, mouseY, button);
+    @Override
+    public boolean charTyped(CharacterEvent characterEvent) {
+        boolean pressed = false;
+        if (!popupOpen()) {
+            pressed = super.charTyped(characterEvent);
+            doneButton.active = isWaypointAcceptable();
         }
 
-        return true;
+        handlePopupEvents(widget -> widget.charTyped(characterEvent));
+
+        return pressed;
     }
 
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
-        return !this.popupOpen() || this.dimensionList == null || this.dimensionList.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean doubleClick) {
+        double mouseX = mouseButtonEvent.x();
+        double mouseY = mouseButtonEvent.y();
+        int button = mouseButtonEvent.button();
+
+        if (!popupOpen()) {
+            boolean clicked = super.mouseClicked(mouseButtonEvent, doubleClick);
+            updateFocusedField();
+            return clicked;
+        }
+
+        handlePopupEvents(widget -> widget.mouseClicked(mouseButtonEvent, doubleClick));
+
+        if (choosingIcon && button == InputConstants.MOUSE_BUTTON_LEFT) {
+            Sprite pickedIcon = pickIcon((int) mouseX, (int) mouseY);
+            if (pickedIcon != null) {
+                pickedSuffix = WaypointManager.toSimpleName(pickedIcon.getIconName().toString()).replace("selectable/", "");
+            }
+        }
+
+        return false;
     }
 
+    private void updateFocusedField() {
+        if (waypointX.isFocused()) {
+            focusedField = 1;
+        } else if (waypointY.isFocused()) {
+            focusedField = 2;
+        } else if (waypointZ.isFocused()) {
+            focusedField = 3;
+        } else if (waypointName.isFocused()) {
+            focusedField = 0;
+        }
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent mouseButtonEvent) {
+        if (!popupOpen()) {
+            return super.mouseReleased(mouseButtonEvent);
+        }
+
+        handlePopupEvents(widget -> widget.mouseReleased(mouseButtonEvent));
+
+        return false;
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent mouseButtonEvent, double deltaX, double deltaY) {
+        if (!popupOpen()) {
+            return super.mouseDragged(mouseButtonEvent, deltaX, deltaY);
+        }
+
+        handlePopupEvents(widget -> widget.mouseDragged(mouseButtonEvent, deltaX, deltaY));
+
+        return false;
+    }
+
+    @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double amount) {
-        return !this.popupOpen() || this.dimensionList == null || this.dimensionList.mouseScrolled(mouseX, mouseY, 0, amount);
+        if (!popupOpen()) {
+            return super.mouseScrolled(mouseX, mouseY, horizontalAmount, amount);
+        }
+
+        handlePopupEvents(widget -> widget.mouseScrolled(mouseX, mouseY, horizontalAmount, amount));
+
+        return false;
+    }
+
+    private void handlePopupEvents(Consumer<GuiEventListener> action) {
+        action.accept(popupDoneButton);
+        action.accept(popupCancelButton);
+
+        if (choosingColor) {
+            action.accept(colorPicker);
+            action.accept(colorPickerModeButton);
+        }
     }
 
     @Override
     public boolean overPopup(int mouseX, int mouseY) {
-        return !this.choosingColor && !this.choosingIcon;
+        return popupOpen();
     }
 
     @Override
     public boolean popupOpen() {
-        return !this.choosingColor && !this.choosingIcon;
+        return choosingColor || choosingIcon;
     }
 
     @Override
     public void popupAction(Popup popup, int action) {
     }
 
-    public void render(GuiGraphics drawContext, int mouseX, int mouseY, float delta) {
-        float scScale = (float) VoxelConstants.getMinecraft().getWindow().getGuiScale();
-        this.tooltip = null;
-        this.buttonEnabled.setMessage(Component.literal(I18n.get("minimap.waypoints.enabled") + " " + (this.waypoint.enabled ? I18n.get("options.on") : I18n.get("options.off"))));
-        if (!this.choosingColor && !this.choosingIcon) {
-            this.renderTransparentBackground(drawContext);
+    @Override
+    protected void extractBlurredBackground(GuiGraphicsExtractor graphics) {
+        if (!popupOpen()) {
+            super.extractBlurredBackground(graphics);
         }
+    }
 
-        drawContext.drawCenteredString(this.getFontRenderer(), (this.parentGui == null || !this.parentGui.isEditing()) && !this.editing ? I18n.get("minimap.waypoints.new") : I18n.get("minimap.waypoints.edit"), this.getWidth() / 2, 20, 16777215);
-        drawContext.drawString(this.getFontRenderer(), I18n.get("minimap.waypoints.name"), this.getWidth() / 2 - 100, this.getHeight() / 6, 10526880);
-        drawContext.drawString(this.getFontRenderer(), I18n.get("X"), this.getWidth() / 2 - 100, this.getHeight() / 6 + 41, 10526880);
-        drawContext.drawString(this.getFontRenderer(), I18n.get("Z"), this.getWidth() / 2 - 28, this.getHeight() / 6 + 41, 10526880);
-        drawContext.drawString(this.getFontRenderer(), I18n.get("Y"), this.getWidth() / 2 + 44, this.getHeight() / 6 + 41, 10526880);
-        int buttonListY = this.getHeight() / 6 + 82 + 6;
-        super.render(drawContext, mouseX, mouseY, delta);
-        OpenGL.glColor4f(this.waypoint.red, this.waypoint.green, this.waypoint.blue, 1.0F);
-        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-        RenderSystem.setShaderTexture(0, this.blank);
-        drawContext.blit(this.blank, this.getWidth() / 2 - 25, buttonListY + 24 + 5, 0, 0, 16, 10);
-        TextureAtlas chooser = this.waypointManager.getTextureAtlasChooser();
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
-        OpenGL.Utils.disp2(chooser.getId());
-        OpenGL.glTexParameteri(OpenGL.GL11_GL_TEXTURE_2D, OpenGL.GL11_GL_TEXTURE_MIN_FILTER, OpenGL.GL11_GL_LINEAR);
-        Sprite icon = chooser.getAtlasSprite("voxelmap:images/waypoints/waypoint" + this.waypoint.imageSuffix + ".png");
-        this.drawTexturedModalRect((this.getWidth() / 2f - 25), (buttonListY + 48 + 2), icon, 16.0F, 16.0F);
-        if (this.choosingColor || this.choosingIcon) {
-            this.renderTransparentBackground(drawContext);
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        tooltip = null;
+
+        super.extractRenderState(graphics, popupOpen() ? 0 : mouseX, popupOpen() ? 0 : mouseY, delta);
+
+        graphics.centeredText(getFont(), (parentGui == null || !parentGui.isEditing()) && !editing ? I18n.get("minimap.waypoints.new") : I18n.get("minimap.waypoints.edit"), getWidth() / 2, 20, 0xFFFFFFFF);
+        graphics.text(getFont(), I18n.get("minimap.waypoints.name"), getWidth() / 2 - 100, getHeight() / 6, 0xFFFFFFFF);
+        graphics.text(getFont(), "X", getWidth() / 2 - 100, getHeight() / 6 + 41, 0xFFFFFFFF);
+        graphics.text(getFont(), "Y", getWidth() / 2 - 28, getHeight() / 6 + 41, 0xFFFFFFFF);
+        graphics.text(getFont(), "Z", getWidth() / 2 + 44, getHeight() / 6 + 41, 0xFFFFFFFF);
+
+        buttonEnabled.setMessage(Component.literal(I18n.get("minimap.waypoints.enabled") + " " + (enabled ? I18n.get("options.on") : I18n.get("options.off"))));
+
+        int buttonListY = getHeight() / 6 + 88;
+        int color = ARGB.colorFromFloat(1.0F, red, green, blue);
+
+        graphics.fill(getWidth() / 2 - 25, buttonListY + 24 + 5, getWidth() / 2 - 25 + 16, buttonListY + 24 + 5 + 10, color);
+
+        TextureAtlas chooser = waypointManager.getTextureAtlasChooser();
+        Sprite icon = chooser.getAtlasSprite("selectable/" + suffix);
+        if (icon == chooser.getMissingImage()) {
+            icon = chooser.getAtlasSprite(WaypointManager.fallbackIconLocation);
         }
+        icon.blit(graphics, RenderPipelines.GUI_TEXTURED, getWidth() / 2 - 25, buttonListY + 48 + 2, 16, 16, color);
 
-        if (this.choosingColor) {
-            OpenGL.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            OpenGL.Utils.img2(this.pickerResourceLocation);
-            OpenGL.glTexParameteri(OpenGL.GL11_GL_TEXTURE_2D, OpenGL.GL11_GL_TEXTURE_MIN_FILTER, OpenGL.GL11_GL_NEAREST);
-            RenderSystem.disableDepthTest();
-            drawContext.blit(pickerResourceLocation, this.getWidth() / 2 - 128, this.getHeight() / 2 - 128, 0, 0, 256, 256);
-            RenderSystem.enableDepthTest();
-        }
+        if (popupOpen()) {
+            graphics.nextStratum();
+            graphics.blurBeforeThisStratum();
 
-        if (this.choosingIcon) {
-            float scale = scScale / 2.0F;
-            float displayWidthFloat = chooser.getWidth() / scale;
-            float displayHeightFloat = chooser.getHeight() / scale;
-            if (displayWidthFloat > VoxelConstants.getMinecraft().getWindow().getWidth()) {
-                float adj = displayWidthFloat / VoxelConstants.getMinecraft().getWindow().getWidth();
-                displayWidthFloat /= adj;
-                displayHeightFloat /= adj;
+            extractTransparentBackground(graphics);
+
+            if (choosingColor) {
+                // render title
+                graphics.centeredText(getFont(), I18n.get("minimap.waypoints.colorPicker.title"), getWidth() / 2, 20, 0xFFFFFFFF);
+
+                // render color picker background
+                int x0 = colorPicker.getX() - (colorPicker.getWidth() / 2) - 30;
+                int y0 = colorPicker.getY() - (colorPicker.getHeight() / 2) - 10;
+                int x1 = colorPicker.getWidth() + 60;
+                int y1 = colorPicker.getHeight() + 30;
+                TooltipRenderUtil.extractTooltipBackground(graphics, x0, y0, x1, y1, null);
+
+                // render color picker
+                colorPicker.extractRenderState(graphics, mouseX, mouseY, delta);
+                int pickerColor = colorPicker.getColor();
+                int red = ARGB.red(pickerColor);
+                int green = ARGB.green(pickerColor);
+                int blue = ARGB.blue(pickerColor);
+
+                // render color text
+                String text = "R: " + red + ", G: " + green + ", B: " + blue + " (#" + String.format("%06X", pickerColor & 0xFFFFFF) + ")";
+                int textX = (getWidth() - colorPicker.getWidth()) / 2;
+                int textY = (getHeight() + colorPicker.getHeight()) / 2 + 10;
+                int textWidth = getFont().width(text);
+                graphics.fill(textX - 2, textY - 1, textX + textWidth + 2, textY + 9, pickerColor);
+                graphics.fill(textX - 1, textY, textX + textWidth + 1, textY + 8, ARGB.black(0.15F));
+                graphics.text(getFont(), text, textX, textY, 0xFFFFFFFF, false);
+
+                // render color picker mode button
+                int buttonX = (getWidth() + colorPicker.getWidth()) / 2 - colorPickerModeButton.getWidth() + 18;
+                int buttonY = (getHeight() + colorPicker.getHeight()) / 2 + 6;
+                colorPickerModeButton.setPosition(buttonX, buttonY);
+                colorPickerModeButton.extractRenderState(graphics, mouseX, mouseY, delta);
             }
 
-            if (displayHeightFloat > VoxelConstants.getMinecraft().getWindow().getHeight()) {
-                float adj = displayHeightFloat / VoxelConstants.getMinecraft().getWindow().getHeight();
-                displayWidthFloat /= adj;
-                displayHeightFloat /= adj;
-            }
+            if (choosingIcon) {
+                // render title
+                graphics.centeredText(getFont(), I18n.get("minimap.waypoints.iconPicker.title"), getWidth() / 2, 20, 0xFFFFFFFF);
 
-            int displayWidth = (int) displayWidthFloat;
-            int displayHeight = (int) displayHeightFloat;
-            RenderSystem.disableDepthTest();
-            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-            RenderSystem.setShaderTexture(0, this.blank);
-            OpenGL.glTexParameteri(OpenGL.GL11_GL_TEXTURE_2D, OpenGL.GL11_GL_TEXTURE_MIN_FILTER, OpenGL.GL11_GL_NEAREST);
-            OpenGL.glColor4f(0.0F, 0.0F, 0.0F, 1.0F);
-            drawContext.blit(blank, this.getWidth() / 2 - displayWidth / 2 - 1, this.getHeight() / 2 - displayHeight / 2 - 1, 0, 0, displayWidth + 2, displayHeight + 2);
-            OpenGL.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            drawContext.blit(blank, this.getWidth() / 2 - displayWidth / 2, this.getHeight() / 2 - displayHeight / 2, 0, 0, displayWidth, displayHeight);
-            OpenGL.glColor4f(this.waypoint.red, this.waypoint.green, this.waypoint.blue, 1.0F);
-            OpenGL.glEnable(OpenGL.GL11_GL_BLEND);
-            RenderSystem.setShader(GameRenderer::getPositionTexShader);
-            OpenGL.Utils.disp2(chooser.getId());
-            OpenGL.glTexParameteri(OpenGL.GL11_GL_TEXTURE_2D, OpenGL.GL11_GL_TEXTURE_MIN_FILTER, OpenGL.GL11_GL_LINEAR);
+                // render icon picker
+                int pickerX = (getWidth() - chooser.getWidth()) / 2;
+                int pickerY = (getHeight() - chooser.getHeight()) / 2;
+                for (Sprite pickerIcon : chooser.getUploadedSprites()) {
+                    pickerIcon.blit(graphics, RenderPipelines.GUI_TEXTURED, pickerIcon.getOriginX() + pickerX, pickerIcon.getOriginY() + pickerY, pickerIcon.getIconWidth(), pickerIcon.getIconHeight(), 0xBFFFFFFF);
+                }
 
-            this.drawTexturedModalRect(this.getWidth() / 2f - displayWidth / 2f, this.getHeight() / 2f - displayHeight / 2f, displayWidth, displayHeight);
-            if (mouseX >= this.getWidth() / 2 - displayWidth / 2 && mouseX <= this.getWidth() / 2 + displayWidth / 2 && mouseY >= this.getHeight() / 2 - displayHeight / 2 && mouseY <= this.getHeight() / 2 + displayHeight / 2) {
-                float x = (mouseX - (this.getWidth() / 2f - displayWidth / 2f)) * scale;
-                float y = (mouseY - (this.getHeight() / 2f - displayHeight / 2f)) * scale;
-                icon = chooser.getIconAt(x, y);
-                if (icon != chooser.getMissingImage()) {
-                    this.tooltip = Component.literal(icon.getIconName().replace("voxelmap:images/waypoints/waypoint", "").replace(".png", ""));
+                // render selected icon
+                Sprite currentIcon = chooser.getAtlasSprite("selectable/" + pickedSuffix);
+                if (currentIcon == chooser.getMissingImage()) {
+                    currentIcon = chooser.getAtlasSprite(WaypointManager.fallbackIconLocation);
+                }
+                int iconX = currentIcon.getOriginX() + pickerX;
+                int iconY = currentIcon.getOriginY() + pickerY;
+                currentIcon.blit(graphics, RenderPipelines.GUI_TEXTURED, iconX, iconY, currentIcon.getIconWidth(), currentIcon.getIconHeight(), color);
+
+                // render hovered icon
+                Sprite hoveredIcon = pickIcon(mouseX, mouseY);
+                if (hoveredIcon != null) {
+                    int iconColor = currentIcon.getIconName().equals(hoveredIcon.getIconName()) ? color : 0xFFFFFFFF;
+                    int iconWidth = (int) (hoveredIcon.getIconWidth() * 1.25F);
+                    int iconHeight = (int) (hoveredIcon.getIconHeight() * 1.25F);
+                    iconX = (hoveredIcon.getOriginX() + pickerX) - ((iconWidth - hoveredIcon.getIconWidth()) / 2);
+                    iconY = (hoveredIcon.getOriginY() + pickerY) - ((iconHeight - hoveredIcon.getIconHeight()) / 2);
+
+                    hoveredIcon.blit(graphics, RenderPipelines.GUI_TEXTURED, iconX, iconY, iconWidth, iconHeight, iconColor);
+
+                    tooltip = Component.translatable("minimap.waypoints.icon." + WaypointManager.toSimpleName(hoveredIcon.getIconName().toString()).replace("selectable/", ""));
                 }
             }
-            RenderSystem.enableDepthTest();
-            OpenGL.glDisable(OpenGL.GL11_GL_BLEND);
-            OpenGL.glTexParameteri(OpenGL.GL11_GL_TEXTURE_2D, OpenGL.GL11_GL_TEXTURE_MIN_FILTER, OpenGL.GL11_GL_NEAREST);
+
+            popupDoneButton.extractRenderState(graphics, mouseX, mouseY, delta);
+            popupCancelButton.extractRenderState(graphics, mouseX, mouseY, delta);
         }
 
-        if (this.tooltip != null) {
-            this.renderTooltip(drawContext, this.tooltip, mouseX, mouseY);
+        if (tooltip != null) {
+            renderTooltip(graphics, tooltip, mouseX, mouseY);
+        }
+    }
+
+    private Sprite pickIcon(int mouseX, int mouseY) {
+        TextureAtlas chooser = waypointManager.getTextureAtlasChooser();
+
+        int anchorX = (int) (getWidth() / 2.0F - chooser.getWidth() / 2.0F);
+        int anchorY = (int) (getHeight() / 2.0F - chooser.getHeight() / 2.0F);
+
+        Sprite icon = chooser.getIconAt(mouseX - anchorX, mouseY - anchorY);
+        if (icon == chooser.getMissingImage()) {
+            return null;
         }
 
+        return icon;
     }
 
     public void setSelectedDimension(DimensionContainer dimension) {
-        this.selectedDimension = dimension;
+        selectedDimension = dimension;
     }
 
     public void toggleDimensionSelected() {
-        if (this.waypoint.dimensions.size() > 1 && this.waypoint.dimensions.contains(this.selectedDimension) && this.selectedDimension != VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().level())) {
-            this.waypoint.dimensions.remove(this.selectedDimension);
-        } else
-            this.waypoint.dimensions.add(this.selectedDimension);
+        DimensionContainer currentDimension = VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().level());
+        if (dimensions.size() > 1 && dimensions.contains(selectedDimension) && selectedDimension != currentDimension) {
+            dimensions.remove(selectedDimension);
+        } else {
+            dimensions.add(selectedDimension);
+        }
 
     }
 
-    static void setTooltip(GuiAddWaypoint par0GuiWaypoint, Component par1Str) {
-        par0GuiWaypoint.tooltip = par1Str;
-    }
-
-    public void drawTexturedModalRect(float xCoord, float yCoord, Sprite icon, float widthIn, float heightIn) {
-        Tesselator tessellator = Tesselator.getInstance();
-        BufferBuilder vertexbuffer = tessellator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-        vertexbuffer.addVertex(xCoord + 0.0F, yCoord + heightIn, 0).setUv(icon.getMinU(), icon.getMaxV());
-        vertexbuffer.addVertex(xCoord + widthIn, yCoord + heightIn, 0).setUv(icon.getMaxU(), icon.getMaxV());
-        vertexbuffer.addVertex(xCoord + widthIn, yCoord + 0.0F, 0).setUv(icon.getMaxU(), icon.getMinV());
-        vertexbuffer.addVertex(xCoord + 0.0F, yCoord + 0.0F, 0).setUv(icon.getMinU(), icon.getMinV());
-        BufferUploader.drawWithShader(vertexbuffer.buildOrThrow());
-    }
-
-    public void drawTexturedModalRect(float x, float y, float width, float height) {
-        Tesselator tessellator = Tesselator.getInstance();
-        BufferBuilder vertexBuffer = tessellator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-        vertexBuffer.addVertex(x + 0.0F, y + height, 0).setUv(0.0F, 1.0F);
-        vertexBuffer.addVertex(x + width, y + height, 0).setUv(1.0F, 1.0F);
-        vertexBuffer.addVertex(x + width, y + 0.0F, 0).setUv(1.0F, 0.0F);
-        vertexBuffer.addVertex(x + 0.0F, y + 0.0F, 0).setUv(0.0F, 0.0F);
-        BufferUploader.drawWithShader(vertexBuffer.buildOrThrow());
+    protected void setTooltip(Component tooltip) {
+        this.tooltip = tooltip;
     }
 }

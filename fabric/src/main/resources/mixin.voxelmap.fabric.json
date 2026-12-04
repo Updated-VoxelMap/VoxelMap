@@ -1,8 +1,8 @@
 {
   "package": "com.mamiyaotaru.voxelmap.fabric.mixins",
   "required": true,
+  "minVersion": "0.8",
   "compatibilityLevel": "JAVA_21",
-  "refmap": "voxelmap.fabric.refmap.json",
   "injectors": {
     "defaultRequire": 1
   },
@@ -10,6 +10,6 @@
     "conformVisibility": true
   },
   "client": [
-    "MixinInGameHud"
+    "MixinRenderPipelines"
   ]
 }

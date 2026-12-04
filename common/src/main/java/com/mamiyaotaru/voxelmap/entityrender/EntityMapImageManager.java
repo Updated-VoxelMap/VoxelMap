@@ -34,7 +34,6 @@ import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.fish.Pufferfish;
@@ -80,14 +79,14 @@ public class EntityMapImageManager {
         entityVariantDataFactories.clear();
         customMobProperties.clear();
 
-        addVariantDataFactory(new EntityVariantDataFactory(EntityTypes.BOGGED, Identifier.withDefaultNamespace("textures/entity/skeleton/bogged_overlay.png"), 0xFFFFFFFF));
-        addVariantDataFactory(new EntityVariantDataFactory(EntityTypes.DROWNED, Identifier.withDefaultNamespace("textures/entity/zombie/drowned_outer_layer.png"), 0xFFFFFFFF));
-        addVariantDataFactory(new EntityVariantDataFactory(EntityTypes.ENDERMAN, Identifier.withDefaultNamespace("textures/entity/enderman/enderman_eyes.png"), 0xFFFFFFFF));
-        addVariantDataFactory(new EnderDragonVariantDataFactory(EntityTypes.ENDER_DRAGON));
-        addVariantDataFactory(new HorseVariantDataFactory(EntityTypes.HORSE));
-        addVariantDataFactory(new TropicalFishVariantDataFactory(EntityTypes.TROPICAL_FISH));
-        addVariantDataFactory(new VillagerVariantDataFactory(EntityTypes.VILLAGER));
-        addVariantDataFactory(new VillagerVariantDataFactory(EntityTypes.ZOMBIE_VILLAGER));
+        addVariantDataFactory(new EntityVariantDataFactory(EntityType.BOGGED, Identifier.withDefaultNamespace("textures/entity/skeleton/bogged_overlay.png"), 0xFFFFFFFF));
+        addVariantDataFactory(new EntityVariantDataFactory(EntityType.DROWNED, Identifier.withDefaultNamespace("textures/entity/zombie/drowned_outer_layer.png"), 0xFFFFFFFF));
+        addVariantDataFactory(new EntityVariantDataFactory(EntityType.ENDERMAN, Identifier.withDefaultNamespace("textures/entity/enderman/enderman_eyes.png"), 0xFFFFFFFF));
+        addVariantDataFactory(new EnderDragonVariantDataFactory(EntityType.ENDER_DRAGON));
+        addVariantDataFactory(new HorseVariantDataFactory(EntityType.HORSE));
+        addVariantDataFactory(new TropicalFishVariantDataFactory(EntityType.TROPICAL_FISH));
+        addVariantDataFactory(new VillagerVariantDataFactory(EntityType.VILLAGER));
+        addVariantDataFactory(new VillagerVariantDataFactory(EntityType.ZOMBIE_VILLAGER));
 
         addVariantDataFactory(new ArmorVariantDataFactory(Items.LEATHER_HELMET, Identifier.withDefaultNamespace("textures/entity/equipment/humanoid/leather_overlay.png"), 0xFFFFFFFF));
 

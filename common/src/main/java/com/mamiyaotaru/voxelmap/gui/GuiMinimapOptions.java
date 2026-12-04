@@ -198,7 +198,7 @@ public class GuiMinimapOptions extends GuiScreenMinimap {
         if (optionList != null)
             optionList.commitPendingText();
         String currentServer = VoxelConstants.getVoxelMapInstance().getWaypointManager().getServerName();
-        minecraft.gui.setScreen(new GuiServerAliases(this, currentServer));
+        minecraft.setScreen(new GuiServerAliases(this, currentServer));
     }
 
     private void openEntityTypeDialog() {

@@ -69,7 +69,7 @@ public class WaypointContainer {
         if (waypointManager == null) return;
         if (renderables.isEmpty()) return;
 
-        RenderTarget mainTarget = minecraft.gameRenderer.mainRenderTarget();
+        RenderTarget mainTarget = minecraft.getMainRenderTarget();
         try (SubmitPass pass = new SubmitPass("VoxelMap Waypoint Pass", mainTarget.getColorTextureView(), Optional.empty(), mainTarget.getDepthTextureView(), OptionalDouble.empty())) {
             if (options.showWaypointBeacons) {
                 renderWaypointBeams(pass, matrixStack, camera, partialTick);
@@ -99,7 +99,7 @@ public class WaypointContainer {
     }
 
     public void renderWaypointSigns(SubmitPass pass, Matrix4fStack matrixStack, Camera camera, float partialTick) {
-        if (minecraft.gui.hud.isHidden()) return;
+        if (minecraft.options.hideGui) return;
 
         Vec3 cameraPos = camera.position();
         sortWaypoints();

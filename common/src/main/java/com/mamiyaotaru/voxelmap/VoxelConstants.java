@@ -152,7 +152,7 @@ public final class VoxelConstants {
 
     public static Screen openConfigScreen(Screen parentGui) {
         Screen screen = new GuiMinimapOptions(parentGui);
-        VoxelConstants.getMinecraft().gui.setScreen(screen);
+        VoxelConstants.getMinecraft().setScreen(screen);
         return screen;
     }
 

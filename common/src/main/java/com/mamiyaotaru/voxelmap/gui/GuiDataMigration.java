@@ -62,10 +62,10 @@ public class GuiDataMigration extends GuiScreenMinimap {
             if (confirmed) {
                 this.onChoice.accept(Choice.DELETE);
             } else {
-                VoxelConstants.getMinecraft().gui.setScreen(this);
+                VoxelConstants.getMinecraft().setScreen(this);
             }
         }, title, explanation, Component.translatable("selectServer.deleteButton"), Component.translatable("gui.cancel"));
-        VoxelConstants.getMinecraft().gui.setScreen(confirmScreen);
+        VoxelConstants.getMinecraft().setScreen(confirmScreen);
     }
 
     @Override

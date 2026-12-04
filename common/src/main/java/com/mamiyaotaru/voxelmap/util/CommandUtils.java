@@ -575,9 +575,9 @@ public final class CommandUtils {
 
         Waypoint existingWaypoint = findWaypointAt(sharedWaypoint);
         if (existingWaypoint != null) {
-            VoxelConstants.getMinecraft().gui.setScreen(new GuiAddWaypoint(null, existingWaypoint, true));
+            VoxelConstants.getMinecraft().setScreen(new GuiAddWaypoint(null, existingWaypoint, true));
         } else {
-            VoxelConstants.getMinecraft().gui.setScreen(new GuiAddWaypoint(null, sharedWaypoint, false));
+            VoxelConstants.getMinecraft().setScreen(new GuiAddWaypoint(null, sharedWaypoint, false));
         }
     }
 
@@ -602,8 +602,8 @@ public final class CommandUtils {
     }
 
     public static void waypointClicked(String command) {
-        boolean control = InputConstants.isKeyDown(InputConstants.getKey("key.keyboard.left.control").getValue())
-                || InputConstants.isKeyDown(InputConstants.getKey("key.keyboard.right.control").getValue());
+        boolean control = InputConstants.isKeyDown(VoxelConstants.getMinecraft().getWindow(), InputConstants.getKey("key.keyboard.left.control").getValue())
+                || InputConstants.isKeyDown(VoxelConstants.getMinecraft().getWindow(), InputConstants.getKey("key.keyboard.right.control").getValue());
         String details = command.substring(NEW_WAYPOINT_COMMAND_LENGTH);
 
         if (control) {
@@ -640,12 +640,12 @@ public final class CommandUtils {
         }
 
         message = message + "]";
-        VoxelConstants.getMinecraft().gui.setScreen(new GuiSelectPlayer(null, message, true));
+        VoxelConstants.getMinecraft().setScreen(new GuiSelectPlayer(null, message, true));
     }
 
     public static void sendCoordinate(int x, int y, int z) {
         String message = String.format("[x:%s, y:%s, z:%s]", x, y, z);
-        VoxelConstants.getMinecraft().gui.setScreen(new GuiSelectPlayer(null, message, false));
+        VoxelConstants.getMinecraft().setScreen(new GuiSelectPlayer(null, message, false));
     }
 
     public static void teleport(String command) {

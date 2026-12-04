@@ -46,7 +46,7 @@ public final class WorldLoadMigrationHook {
             return false;
         }
 
-        Screen parent = minecraft.gui.screen();
+        Screen parent = minecraft.screen;
         Component title = Component.translatable("voxelmap.migration.singleplayer.title");
         Component description = Component.translatable("voxelmap.migration.singleplayer.description", saveId);
         VoxelMapMigrationFlow.start(parent, title, description, job, false, new VoxelMapMigrationFlow.Handler() {

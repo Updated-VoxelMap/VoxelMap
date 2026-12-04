@@ -24,7 +24,6 @@ import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.monster.slime.MagmaCubeModel;
 import net.minecraft.client.model.monster.slime.SlimeModel;
-import net.minecraft.client.model.monster.slime.SulfurCubeModel;
 import net.minecraft.client.model.monster.wither.WitherBossModel;
 import net.minecraft.client.model.monster.zombie.ZombieVillagerModel;
 import net.minecraft.client.model.npc.VillagerModel;
@@ -56,7 +55,6 @@ public class EntityMeshBuilder {
     private final Set<Class<?>> fullRenderModels;
     private final ModelPart humanoidModel;
     private final ModelPart slimeOuterModel;
-    private final ModelPart sulfurCubeInnerModel;
 
     private static final int LIGHT = LightCoordsUtil.FULL_BRIGHT;
     private static final int OVERLAY = OverlayTexture.NO_OVERLAY;
@@ -69,7 +67,6 @@ public class EntityMeshBuilder {
         LayerDefinition layerDefinition = LayerDefinition.create(HumanoidModel.createMesh(armorInflate, 0.0F), 64, 32);
         humanoidModel = layerDefinition.bakeRoot();
         slimeOuterModel = EntityModelSet.vanilla().bakeLayer(ModelLayers.SLIME_OUTER);
-        sulfurCubeInnerModel = EntityModelSet.vanilla().bakeLayer(ModelLayers.SULFUR_CUBE_INNER);
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
@@ -80,7 +77,7 @@ public class EntityMeshBuilder {
         }
 
         EntityRenderState renderState = renderer.createRenderState(entity, 0.5F);
-        renderer.submit(renderState, matrix, emptySubmitNodeCollector, minecraft.gameRenderer.gameRenderState().levelRenderState.cameraRenderState);
+        renderer.submit(renderState, matrix, emptySubmitNodeCollector, minecraft.gameRenderer.getGameRenderState().levelRenderState.cameraRenderState);
 
         ModelPart[] modelParts = getPartToRender(renderer);
         if (modelParts != null) {
@@ -102,7 +99,7 @@ public class EntityMeshBuilder {
                     skullModel.renderToBuffer(matrix, buffer, LIGHT, OVERLAY, 0xFFFFFFFF);
                 }
             } else {
-                matrix.rotateDegrees(Axis.ZP, 180.0F);
+                matrix.mulPose(Axis.ZP.rotationDegrees(180.0F));
                 matrix.scale(0.625F, 0.625F, 0.625F);
                 BlockStateModel blockModel = minecraft.getModelManager().getBlockStateModelSet().get(blockItem.getBlock().defaultBlockState());
                 renderBlockToBuffer(matrix, buffer, blockModel, LIGHT, OVERLAY, 0xFFFFFFFF);
@@ -154,9 +151,6 @@ public class EntityMeshBuilder {
             // slimes
             case SlimeModel slimeModel -> {
                 return new ModelPart[]{slimeModel.root(), slimeOuterModel};
-            }
-            case SulfurCubeModel sulfurCubeModel -> {
-                return new ModelPart[]{sulfurCubeModel.root(), sulfurCubeInnerModel};
             }
 
             // wither

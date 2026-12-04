@@ -87,7 +87,7 @@ public class GuiSelectPlayer extends GuiScreenMinimap implements BooleanConsumer
 
                 onClose();
             } else {
-                VoxelConstants.getMinecraft().gui.setScreen(this);
+                VoxelConstants.getMinecraft().setScreen(this);
             }
         }
 

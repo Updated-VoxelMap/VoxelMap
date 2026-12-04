@@ -250,7 +250,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
 
         this.oldNorth = mapOptions.oldNorth;
         this.centerAt(this.options.mapX, this.options.mapZ);
-        if (minecraft.gui.screen() == this) {
+        if (minecraft.screen == this) {
             this.closed = false;
         }
 
@@ -267,10 +267,10 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         this.buttonsX = this.getWidth() - CHROME_MARGIN - this.buttonsWidth;
         this.buttonsY = this.getHeight() - CHROME_MARGIN - 20;
         int buttonX = this.buttonsX;
-        this.buttonWaypoints = new PopupGuiButton(buttonX, this.buttonsY, this.buttonWidth, 20, waypointsLabel, button -> minecraft.gui.setScreen(new GuiWaypoints(this)), this);
+        this.buttonWaypoints = new PopupGuiButton(buttonX, this.buttonsY, this.buttonWidth, 20, waypointsLabel, button -> minecraft.setScreen(new GuiWaypoints(this)), this);
         this.addRenderableWidget(this.buttonWaypoints);
         buttonX += this.buttonWidth + this.buttonSeparation;
-        this.addRenderableWidget(new PopupGuiButton(buttonX, this.buttonsY, this.buttonWidth, 20, optionsLabel, button -> minecraft.gui.setScreen(new GuiMinimapOptions(this, "general")), this));
+        this.addRenderableWidget(new PopupGuiButton(buttonX, this.buttonsY, this.buttonWidth, 20, optionsLabel, button -> minecraft.setScreen(new GuiMinimapOptions(this, "general")), this));
         buttonX += this.buttonWidth + this.buttonSeparation;
         this.addRenderableWidget(new PopupGuiButton(buttonX, this.buttonsY, this.buttonWidth, 20, closeLabel, button -> this.onClose(), this));
 
@@ -298,7 +298,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         this.markingPanel = null;
         this.buttonMultiworld = null;
         if (!minecraft.hasSingleplayerServer() && !VoxelConstants.getVoxelMapInstance().getWaypointManager().receivedAutoSubworldName()) {
-            this.buttonMultiworld = this.toolButton(VoxelConstants.isRealmServer() ? "menu.online" : "options.worldmap.multiworld", "minecraft:icon/language", 15, button -> minecraft.gui.setScreen(new GuiSubworldsSelect(this)));
+            this.buttonMultiworld = this.toolButton(VoxelConstants.isRealmServer() ? "menu.online" : "options.worldmap.multiworld", "minecraft:icon/language", 15, button -> minecraft.setScreen(new GuiSubworldsSelect(this)));
         }
         this.categoryCount = -1;
         this.coordinates = new EditBox(this.getFont(), CHROME_MARGIN, CHROME_MARGIN, COORDINATES_WIDTH, LABEL_HEIGHT, Component.empty());
@@ -2024,7 +2024,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
                 dimensions.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().level()));
                 y = y > VoxelConstants.getPlayer().level().getMinY() ? y : 64;
                 this.newWaypoint = new Waypoint("", (int) (x * dimensionScale), (int) (z * dimensionScale), y, true, r, g, b, "", VoxelConstants.getVoxelMapInstance().getWaypointManager().getCurrentSubworldDescriptor(false), dimensions);
-                minecraft.gui.setScreen(new GuiAddWaypoint(this, this.newWaypoint, false));
+                minecraft.setScreen(new GuiAddWaypoint(this, this.newWaypoint, false));
             }
             case 1 -> {
                 if (selectedWaypoint != null) {
@@ -2060,7 +2060,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
             case 4 -> {
                 if (selectedWaypoint != null) {
                     this.editClicked = true;
-                    minecraft.gui.setScreen(new GuiAddWaypoint(this, selectedWaypoint, true));
+                    minecraft.setScreen(new GuiAddWaypoint(this, selectedWaypoint, true));
                 }
             }
             case 5 -> {
@@ -2071,7 +2071,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
                     Component affirm = Component.translatable("selectServer.deleteButton");
                     Component deny = Component.translatable("gui.cancel");
                     ConfirmScreen confirmScreen = new ConfirmScreen(this, title, explanation, affirm, deny);
-                    minecraft.gui.setScreen(confirmScreen);
+                    minecraft.setScreen(confirmScreen);
                 }
             }
             default -> VoxelConstants.getLogger().warn("unimplemented command");
@@ -2108,7 +2108,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
             }
         }
 
-        minecraft.gui.setScreen(this);
+        minecraft.setScreen(this);
     }
 
     private int textWidth(String string) {

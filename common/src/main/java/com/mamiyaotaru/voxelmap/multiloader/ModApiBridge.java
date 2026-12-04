@@ -1,16 +1,12 @@
 package com.mamiyaotaru.voxelmap.multiloader;
 
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.Biome.ClimateSettings;
+import java.util.Collections;
+import java.util.List;
+import net.minecraft.item.ItemStack;
 
 public interface ModApiBridge {
     default boolean isModEnabled(String modID) {
         return false;
-    }
-
-    default ClimateSettings getBiomeClimateSettings(Biome biome) {
-        return null;
     }
 
     default String getModLoader() {
@@ -23,5 +19,9 @@ public interface ModApiBridge {
 
     default String getArmorTexture(ItemStack stack, String defaultTexture) {
         return defaultTexture;
+    }
+
+    default List<String> listModResources(String directory) {
+        return Collections.emptyList();
     }
 }

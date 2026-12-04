@@ -1,94 +1,95 @@
 package com.mamiyaotaru.voxelmap.forge;
 
-import com.google.common.base.Joiner;
-import java.io.File;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mamiyaotaru.voxelmap.multiloader.MultiLoaderManager;
+import java.awt.image.BufferedImage;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
-import java.util.Collection;
-import java.util.Collections;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashSet;
 import java.util.Set;
-import java.util.function.Predicate;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.AbstractPackResources;
-import net.minecraft.server.packs.PackType;
+import net.minecraft.client.renderer.texture.TextureUtil;
+import net.minecraft.client.resources.IResourcePack;
+import net.minecraft.client.resources.data.IMetadataSection;
+import net.minecraft.client.resources.data.MetadataSerializer;
+import net.minecraft.client.resources.data.PackMetadataSection;
+import net.minecraft.util.ResourceLocation;
 
-public class PathResourcePack extends AbstractPackResources {
+public class PathResourcePack implements IResourcePack {
     private final String packName;
-    private final Path source;
+    private final String source;
+    private Set<String> domains;
 
-    public PathResourcePack(String packName, Path source) {
-        super(new File("dummy"));
+    public PathResourcePack(String packName, String source) {
         this.packName = packName;
-        this.source = source;
+        this.source = source.endsWith("/") ? source : source + "/";
     }
 
-    private Path resolve(String path) {
-        return source.resolve(path);
+    private InputStream open(String name) throws IOException {
+        InputStream stream = PathResourcePack.class.getClassLoader().getResourceAsStream(source + name);
+        if (stream == null) {
+            throw new FileNotFoundException(source + name);
+        }
+        return stream;
+    }
+
+    private static String path(ResourceLocation location) {
+        return "assets/" + location.getNamespace() + "/" + location.getPath();
     }
 
     @Override
-    protected InputStream getResource(String name) throws IOException {
-        Path path = resolve(name);
-        if (!Files.exists(path)) {
-            throw new FileNotFoundException(path.toString());
-        }
-        return Files.newInputStream(path, StandardOpenOption.READ);
+    public InputStream getInputStream(ResourceLocation location) throws IOException {
+        return open(path(location));
     }
 
     @Override
-    protected boolean hasResource(String name) {
-        return Files.exists(resolve(name));
+    public boolean resourceExists(ResourceLocation location) {
+        return PathResourcePack.class.getClassLoader().getResource(source + path(location)) != null;
     }
 
     @Override
-    public Collection<ResourceLocation> getResources(PackType type, String namespace, String path, int maxDepth, Predicate<String> filter) {
-        Path root = resolve(type.getDirectory()).resolve(namespace).toAbsolutePath();
-        if (!Files.isDirectory(root)) {
-            return Collections.emptyList();
+    public Set<String> getResourceDomains() {
+        if (domains == null) {
+            Set<String> found = new LinkedHashSet<>();
+            String assets = source + "assets/";
+            for (String file : MultiLoaderManager.getModApiBridge().listModResources(assets)) {
+                int end = file.indexOf('/', assets.length());
+                if (end > assets.length()) {
+                    found.add(file.substring(assets.length(), end));
+                }
+            }
+            domains = found;
         }
-        Path inputPath = root.getFileSystem().getPath(path);
-        try (Stream<Path> paths = Files.walk(root)) {
-            return paths.map(file -> root.relativize(file.toAbsolutePath()))
-                    .filter(file -> file.getNameCount() <= maxDepth)
-                    .filter(file -> !file.toString().endsWith(".mcmeta"))
-                    .filter(file -> file.startsWith(inputPath))
-                    .filter(file -> filter.test(file.getFileName().toString()))
-                    .map(file -> new ResourceLocation(namespace, Joiner.on('/').join(file)))
-                    .collect(Collectors.toList());
-        } catch (IOException e) {
-            return Collections.emptyList();
-        }
+        return domains;
     }
 
     @Override
-    public Set<String> getNamespaces(PackType type) {
-        Path root = resolve(type.getDirectory()).toAbsolutePath();
-        if (!Files.isDirectory(root)) {
-            return Collections.emptySet();
+    @SuppressWarnings("unchecked")
+    public <T extends IMetadataSection> T getPackMetadata(MetadataSerializer metadataSerializer, String metadataSectionName) throws IOException {
+        JsonObject json;
+        try (Reader reader = new InputStreamReader(open("pack.mcmeta"), StandardCharsets.UTF_8)) {
+            json = new JsonParser().parse(reader).getAsJsonObject();
+        } catch (RuntimeException e) {
+            throw new IOException(e);
         }
-        try (Stream<Path> paths = Files.walk(root, 1)) {
-            return paths.map(file -> root.relativize(file.toAbsolutePath()))
-                    .filter(file -> file.getNameCount() > 0)
-                    .map(file -> file.toString().replaceAll("/$", ""))
-                    .filter(name -> !name.isEmpty())
-                    .collect(Collectors.toSet());
-        } catch (IOException e) {
-            return Collections.emptySet();
+        T section = metadataSerializer.parseMetadataSection(metadataSectionName, json);
+        if (section instanceof PackMetadataSection pack) {
+            return (T) new PackMetadataSection(pack.getPackDescription(), 3);
         }
+        return section;
     }
 
     @Override
-    public String getName() {
+    public BufferedImage getPackImage() throws IOException {
+        return TextureUtil.readBufferedImage(open("pack.png"));
+    }
+
+    @Override
+    public String getPackName() {
         return packName;
-    }
-
-    @Override
-    public void close() {
     }
 }

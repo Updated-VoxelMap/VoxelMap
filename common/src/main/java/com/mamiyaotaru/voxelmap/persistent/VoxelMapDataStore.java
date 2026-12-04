@@ -4,15 +4,14 @@ import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.util.TextUtils;
 import java.io.File;
 import java.util.Optional;
-import net.minecraft.client.server.IntegratedServer;
-import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.server.integrated.IntegratedServer;
 
 public final class VoxelMapDataStore {
     private volatile File root;
     private volatile boolean worldRelative;
 
     public static File getGlobalRoot() {
-        return new File(VoxelConstants.getMinecraft().gameDirectory, "voxelmap");
+        return new File(VoxelConstants.getMinecraft().gameDir, "voxelmap");
     }
 
     public static File getWorldRelativeRoot(File saveFolder) {
@@ -21,7 +20,7 @@ public final class VoxelMapDataStore {
 
     public static Optional<File> getCurrentSaveFolder() {
         Optional<IntegratedServer> server = VoxelConstants.getIntegratedServer();
-        return server.map(integratedServer -> integratedServer.getWorldPath(LevelResource.ROOT).normalize().toFile());
+        return server.map(integratedServer -> new File(new File(VoxelConstants.getMinecraft().gameDir, "saves"), integratedServer.getFolderName()).getAbsoluteFile());
     }
 
     public void resolveForCurrentWorld() {
@@ -29,7 +28,7 @@ public final class VoxelMapDataStore {
     }
 
     private File computeRoot() {
-        if (VoxelConstants.getMinecraft().hasSingleplayerServer()) {
+        if (VoxelConstants.getMinecraft().isIntegratedServerRunning()) {
             Optional<File> saveFolder = getCurrentSaveFolder();
             if (saveFolder.isPresent()) {
                 this.worldRelative = true;

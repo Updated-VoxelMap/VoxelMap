@@ -2,22 +2,22 @@ package com.mamiyaotaru.voxelmap.overlay;
 
 import com.github.bsideup.jabel.Desugar;
 import java.util.ArrayList;
-import net.minecraft.util.Mth;
+import net.minecraft.util.math.MathHelper;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.network.NetHandlerPlayClient;
+import net.minecraft.client.network.NetworkPlayerInfo;
 import net.minecraft.client.resources.DefaultPlayerSkin;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ResourceLocation;
 
 public final class LivePlayers {
     @Desugar
     public record Entry(UUID id, String name, double fromX, double fromY, double fromZ, int x, int y, int z, long updatedAt, long lerpMillis, long expiresAt) {
         private double progress(long now) {
-            return this.lerpMillis <= 0 ? 1.0 : Mth.clamp((double) (now - this.updatedAt) / this.lerpMillis, 0.0, 1.0);
+            return this.lerpMillis <= 0 ? 1.0 : MathHelper.clamp((double) (now - this.updatedAt) / this.lerpMillis, 0.0, 1.0);
         }
 
         public double x(long now) {
@@ -57,9 +57,9 @@ public final class LivePlayers {
     }
 
     public static ResourceLocation skinTexture(UUID id) {
-        ClientPacketListener connection = Minecraft.getInstance().getConnection();
-        PlayerInfo info = connection == null ? null : connection.getPlayerInfo(id);
-        return info != null ? info.getSkinLocation() : DefaultPlayerSkin.getDefaultSkin(id);
+        NetHandlerPlayClient connection = Minecraft.getMinecraft().getConnection();
+        NetworkPlayerInfo info = connection == null ? null : connection.getPlayerInfo(id);
+        return info != null ? info.getLocationSkin() : DefaultPlayerSkin.getDefaultSkin(id);
     }
 
     public static List<Entry> current(long now) {

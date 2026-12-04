@@ -4,7 +4,6 @@ import com.mamiyaotaru.voxelmap.gui.overridden.EnumOptionsMinimap;
 import com.mamiyaotaru.voxelmap.interfaces.ISettingsManager;
 import com.mamiyaotaru.voxelmap.interfaces.ISubSettingsManager;
 import com.mamiyaotaru.voxelmap.util.MessageUtils;
-import com.mojang.blaze3d.platform.InputConstants;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
@@ -15,20 +14,28 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
-import net.minecraft.client.KeyMapping;
-import net.minecraft.client.resources.language.I18n;
-import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
-import org.lwjgl.glfw.GLFW;
+import java.util.Map;
+import java.util.Set;
+import net.minecraft.client.resources.I18n;
+import net.minecraft.client.settings.KeyBinding;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.text.TextComponentString;
+import net.minecraftforge.fml.client.registry.ClientRegistry;
+import org.lwjgl.input.Keyboard;
 
 public class MapSettingsManager implements ISettingsManager {
     public static final String ERROR_STRING = "§c???";
     public static MapSettingsManager instance;
 
     private File settingsFile;
+    private final Map<String, String> fileLines = new LinkedHashMap<>();
     private final List<ISubSettingsManager> subSettingsManagers = new ArrayList<>();
     private boolean somethingChanged;
 
@@ -105,31 +112,34 @@ public class MapSettingsManager implements ISettingsManager {
     public boolean map3dAllowed = true;
     public Double serverNetherScale;
 
-    public KeyMapping keyBindZoom;
-    public KeyMapping keyBindFullscreen;
-    public KeyMapping keyBindMenu;
-    public KeyMapping keyBindWaypointMenu;
-    public KeyMapping keyBindWaypoint;
-    public KeyMapping keyBindMobToggle;
-    public KeyMapping keyBindWaypointToggle;
-    public KeyMapping keyBindMinimapToggle;
-    public final KeyMapping[] keyBindings;
+    public KeyBinding keyBindZoom;
+    public KeyBinding keyBindFullscreen;
+    public KeyBinding keyBindMenu;
+    public KeyBinding keyBindWaypointMenu;
+    public KeyBinding keyBindWaypoint;
+    public KeyBinding keyBindMobToggle;
+    public KeyBinding keyBindWaypointToggle;
+    public KeyBinding keyBindMinimapToggle;
+    public final KeyBinding[] keyBindings;
 
     public MapSettingsManager() {
         instance = this;
         String category = "key.category.voxelmap.controls.title";
-        KeyMapping.CATEGORY_SORT_ORDER.putIfAbsent(category, KeyMapping.CATEGORY_SORT_ORDER.size() + 1);
 
-        keyBindings = new KeyMapping[] {
-                keyBindZoom = new KeyMapping("key.minimap.zoom", InputConstants.getKey("key.keyboard.z").getValue(), category),
-                keyBindFullscreen = new KeyMapping("key.minimap.toggleFullscreen", InputConstants.getKey("key.keyboard.x").getValue(), category),
-                keyBindMenu = new KeyMapping("key.minimap.voxelmapMenu", InputConstants.getKey("key.keyboard.m").getValue(), category),
-                keyBindWaypointMenu = new KeyMapping("key.minimap.waypointMenu", InputConstants.getKey("key.keyboard.u").getValue(), category),
-                keyBindWaypoint = new KeyMapping("key.minimap.waypointHotkey", InputConstants.getKey("key.keyboard.n").getValue(), category),
-                keyBindMobToggle = new KeyMapping("key.minimap.toggleMobs", InputConstants.UNKNOWN.getValue(), category),
-                keyBindWaypointToggle = new KeyMapping("key.minimap.toggleInGameWaypoints", InputConstants.UNKNOWN.getValue(), category),
-                keyBindMinimapToggle = new KeyMapping("key.minimap.toggleMinimap", InputConstants.getKey("key.keyboard.h").getValue(), category)
+        keyBindings = new KeyBinding[] {
+                keyBindZoom = new KeyBinding("key.minimap.zoom", Keyboard.KEY_Z, category),
+                keyBindFullscreen = new KeyBinding("key.minimap.toggleFullscreen", Keyboard.KEY_X, category),
+                keyBindMenu = new KeyBinding("key.minimap.voxelmapMenu", Keyboard.KEY_M, category),
+                keyBindWaypointMenu = new KeyBinding("key.minimap.waypointMenu", Keyboard.KEY_U, category),
+                keyBindWaypoint = new KeyBinding("key.minimap.waypointHotkey", Keyboard.KEY_N, category),
+                keyBindMobToggle = new KeyBinding("key.minimap.toggleMobs", Keyboard.KEY_NONE, category),
+                keyBindWaypointToggle = new KeyBinding("key.minimap.toggleInGameWaypoints", Keyboard.KEY_NONE, category),
+                keyBindMinimapToggle = new KeyBinding("key.minimap.toggleMinimap", Keyboard.KEY_H, category)
         };
+        for (KeyBinding keyBinding : keyBindings) {
+            ClientRegistry.registerKeyBinding(keyBinding);
+        }
+        VoxelConstants.getMinecraft().gameSettings.loadOptions();
     }
 
     public void addSubSettingsManager(ISubSettingsManager subSettingsManager) {
@@ -138,27 +148,32 @@ public class MapSettingsManager implements ISettingsManager {
 
     @Override
     public void loadAll() {
-        settingsFile = new File(VoxelConstants.getMinecraft().gameDirectory, "config/voxelmap.properties");
+        settingsFile = new File(VoxelConstants.getMinecraft().gameDir, "config/voxelmap.properties");
 
         try {
             if (settingsFile.exists()) {
                 BufferedReader in = new BufferedReader(new InputStreamReader(new FileInputStream(settingsFile), StandardCharsets.UTF_8.newDecoder()));
                 String sCurrentLine;
+                fileLines.clear();
                 while ((sCurrentLine = in.readLine()) != null) {
+                    int separator = sCurrentLine.indexOf(':');
+                    if (separator > 0) {
+                        fileLines.put(sCurrentLine.substring(0, separator), sCurrentLine.substring(separator + 1));
+                    }
                     String[] curLine = sCurrentLine.split(":");
                     switch (curLine[0]) {
                         case "Welcome Message" -> welcome = Boolean.parseBoolean(curLine[1]);
-                        case "Zoom Level" -> zoom = Mth.clamp(Integer.parseInt(curLine[1]), 0, 4);
+                        case "Zoom Level" -> zoom = MathHelper.clamp(Integer.parseInt(curLine[1]), 0, 4);
                         case "Old North" -> oldNorth = Boolean.parseBoolean(curLine[1]);
-                        case "Color Picker Mode" -> colorPickerMode = Mth.clamp(Integer.parseInt(curLine[1]), 0, 1);
+                        case "Color Picker Mode" -> colorPickerMode = MathHelper.clamp(Integer.parseInt(curLine[1]), 0, 1);
                         case "Real Time Torch Flicker" -> realTimeTorches = Boolean.parseBoolean(curLine[1]);
 
                         case "Hide Minimap" -> hide = Boolean.parseBoolean(curLine[1]);
                         case "Update Notifier" -> updateNotifier = Boolean.parseBoolean(curLine[1]);
                         case "Display Biome" -> showBiome = Boolean.parseBoolean(curLine[1]);
-                        case "Display Coordinates" -> coordsMode = Mth.clamp(Integer.parseInt(curLine[1]), 0, 2);
-                        case "Map Corner" -> mapCorner = Mth.clamp(Integer.parseInt(curLine[1]), 0, 3);
-                        case "Map Size" -> sizeModifier = Mth.clamp(Integer.parseInt(curLine[1]), -1, 4);
+                        case "Display Coordinates" -> coordsMode = MathHelper.clamp(Integer.parseInt(curLine[1]), 0, 2);
+                        case "Map Corner" -> mapCorner = MathHelper.clamp(Integer.parseInt(curLine[1]), 0, 3);
+                        case "Map Size" -> sizeModifier = MathHelper.clamp(Integer.parseInt(curLine[1]), -1, 4);
                         case "Square Map" -> squareMap = Boolean.parseBoolean(curLine[1]);
                         case "Rotation" -> rotates = Boolean.parseBoolean(curLine[1]);
                         case "Waypoint Beacons" -> showWaypointBeacons = Boolean.parseBoolean(curLine[1]);
@@ -173,51 +188,41 @@ public class MapSettingsManager implements ISettingsManager {
                         case "Water Transparency" -> waterTransparency = Boolean.parseBoolean(curLine[1]);
                         case "Block Transparency" -> blockTransparency = Boolean.parseBoolean(curLine[1]);
                         case "Biomes" -> biomes = Boolean.parseBoolean(curLine[1]);
-                        case "Biome Overlay" -> biomeOverlay = Mth.clamp(Integer.parseInt(curLine[1]), 0, 2);
+                        case "Biome Overlay" -> biomeOverlay = MathHelper.clamp(Integer.parseInt(curLine[1]), 0, 2);
                         case "Chunk Grid" -> chunkGrid = Boolean.parseBoolean(curLine[1]);
                         case "Slime Chunks" -> slimeChunks = Boolean.parseBoolean(curLine[1]);
                         case "World Border" -> worldBorder = Boolean.parseBoolean(curLine[1]);
                         case "Filtering" -> filtering = Boolean.parseBoolean(curLine[1]);
                         case "Teleport Command" -> teleportCommand = curLine[1];
 
-                        case "Waypoint Sort By" -> waypointSort = Mth.clamp(Integer.parseInt(curLine[1]), 1, 4);
-                        case "Waypoint Max Distance" -> maxWaypointDisplayDistance = Mth.clamp(Integer.parseInt(curLine[1]), -1, 10000);
-                        case "Waypoint Sign Scale" -> waypointSignScale = Mth.clamp(Float.parseFloat(curLine[1]), 0.5F, 1.5F);
+                        case "Waypoint Sort By" -> waypointSort = MathHelper.clamp(Integer.parseInt(curLine[1]), 1, 4);
+                        case "Waypoint Max Distance" -> maxWaypointDisplayDistance = MathHelper.clamp(Integer.parseInt(curLine[1]), -1, 10000);
+                        case "Waypoint Sign Scale" -> waypointSignScale = MathHelper.clamp(Float.parseFloat(curLine[1]), 0.5F, 1.5F);
                         case "Deathpoints" -> {
-                            deathpoints = Mth.clamp(Integer.parseInt(curLine[1]), 0, 2);
+                            deathpoints = MathHelper.clamp(Integer.parseInt(curLine[1]), 0, 2);
                             if (deathpoints == 2) {
                                 deathpoints = 1;
                                 deathpointsKeep = -1;
                             }
                         }
-                        case "Deathpoints Keep" -> deathpointsKeep = Mth.clamp(Integer.parseInt(curLine[1]), -1, 100);
-                        case "Deathpoints Shown" -> deathpointsShown = Mth.clamp(Integer.parseInt(curLine[1]), -1, 100);
+                        case "Deathpoints Keep" -> deathpointsKeep = MathHelper.clamp(Integer.parseInt(curLine[1]), -1, 100);
+                        case "Deathpoints Shown" -> deathpointsShown = MathHelper.clamp(Integer.parseInt(curLine[1]), -1, 100);
                         case "Show Server Regions" -> showRegions = Boolean.parseBoolean(curLine[1]);
                         case "Show Server Markers" -> showMarkers = Boolean.parseBoolean(curLine[1]);
                         case "Show Live Players" -> showLivePlayers = Boolean.parseBoolean(curLine[1]);
                         case "Minimap From Cache" -> minimapFromCache = Boolean.parseBoolean(curLine[1]);
-                        case "Nether Scale" -> netherScale = Mth.clamp(Double.parseDouble(curLine[1]), 0.0, 1024.0);
+                        case "Nether Scale" -> netherScale = MathHelper.clamp(Double.parseDouble(curLine[1]), 0.0, 1024.0);
                         case "Show Other Dimension Waypoints" -> showOtherDimensionWaypoints = Boolean.parseBoolean(curLine[1]);
                         case "Path Trail" -> pathTrail = Boolean.parseBoolean(curLine[1]);
-                        case "3D Capture" -> map3dCapture = Mth.clamp(Integer.parseInt(curLine[1]), 0, 3);
+                        case "3D Capture" -> map3dCapture = MathHelper.clamp(Integer.parseInt(curLine[1]), 0, 3);
                         case "3D Textured" -> map3dTextured = Boolean.parseBoolean(curLine[1]);
-                        case "3D Radius" -> map3dRadius = Mth.clamp(Integer.parseInt(curLine[1]), 2, 16);
-                        case "Waypoint Distance Unit Conversion" -> waypointDistanceConversion = Mth.clamp(Integer.parseInt(curLine[1]), 0, 2);
-                        case "Waypoint Sign Layout" -> waypointSignLayout = Mth.clamp(Integer.parseInt(curLine[1]), 0, 3);
+                        case "3D Radius" -> map3dRadius = MathHelper.clamp(Integer.parseInt(curLine[1]), 2, 16);
+                        case "Waypoint Distance Unit Conversion" -> waypointDistanceConversion = MathHelper.clamp(Integer.parseInt(curLine[1]), 0, 2);
+                        case "Waypoint Sign Layout" -> waypointSignLayout = MathHelper.clamp(Integer.parseInt(curLine[1]), 0, 3);
                         case "Highlight Sign on Focus" -> highlightSignOnFocus = Boolean.parseBoolean(curLine[1]);
-
-                        case "Zoom Key" -> bindKey(keyBindZoom, curLine[1]);
-                        case "Fullscreen Key" -> bindKey(keyBindFullscreen, curLine[1]);
-                        case "Menu Key" -> bindKey(keyBindMenu, curLine[1]);
-                        case "Waypoint Menu Key" -> bindKey(keyBindWaypointMenu, curLine[1]);
-                        case "Waypoint Key" -> bindKey(keyBindWaypoint, curLine[1]);
-                        case "Mob Key" -> bindKey(keyBindMobToggle, curLine[1]);
-                        case "In-game Waypoint Key" -> bindKey(keyBindWaypointToggle, curLine[1]);
-                        case "Toggle Minimap Key" -> bindKey(keyBindMinimapToggle, curLine[1]);
 
                     }
                 }
-                KeyMapping.resetMapping();
                 for (ISubSettingsManager subSettingsManager : subSettingsManagers) {
                     subSettingsManager.loadAll(settingsFile);
                 }
@@ -234,7 +239,7 @@ public class MapSettingsManager implements ISettingsManager {
 
     @Override
     public void saveAll() {
-        File settingsFileDir = new File(VoxelConstants.getMinecraft().gameDirectory, "/config/");
+        File settingsFileDir = new File(VoxelConstants.getMinecraft().gameDir, "/config/");
         if (!settingsFileDir.exists()) {
             settingsFileDir.mkdirs();
         }
@@ -242,7 +247,8 @@ public class MapSettingsManager implements ISettingsManager {
         settingsFile = new File(settingsFileDir, "voxelmap.properties");
 
         try {
-            PrintWriter out = new PrintWriter(new BufferedWriter(new OutputStreamWriter(new FileOutputStream(settingsFile), StandardCharsets.UTF_8.newEncoder())));
+            StringWriter written = new StringWriter();
+            PrintWriter out = new PrintWriter(written);
 
             out.println("Welcome Message:" + welcome);
             out.println("Zoom Level:" + zoom);
@@ -296,20 +302,28 @@ public class MapSettingsManager implements ISettingsManager {
             out.println("Waypoint Sign Layout:" + waypointSignLayout);
             out.println("Highlight Sign on Focus:" + highlightSignOnFocus);
 
-            out.println("Zoom Key:" + keyBindZoom.saveString());
-            out.println("Fullscreen Key:" + keyBindFullscreen.saveString());
-            out.println("Menu Key:" + keyBindMenu.saveString());
-            out.println("Waypoint Menu Key:" + keyBindWaypointMenu.saveString());
-            out.println("Waypoint Key:" + keyBindWaypoint.saveString());
-            out.println("Mob Key:" + keyBindMobToggle.saveString());
-            out.println("In-game Waypoint Key:" + keyBindWaypointToggle.saveString());
-            out.println("Toggle Minimap Key:" + keyBindMinimapToggle.saveString());
-
             for (ISubSettingsManager subSettingsManager : subSettingsManagers) {
                 subSettingsManager.saveAll(out);
             }
 
+            out.flush();
+            Set<String> writtenKeys = new HashSet<>();
+            for (String line : written.toString().split("\\R")) {
+                int separator = line.indexOf(':');
+                if (separator > 0) {
+                    writtenKeys.add(line.substring(0, separator));
+                }
+            }
+            for (Map.Entry<String, String> entry : fileLines.entrySet()) {
+                if (!writtenKeys.contains(entry.getKey())) {
+                    out.println(entry.getKey() + ":" + entry.getValue());
+                }
+            }
+
             out.close();
+            PrintWriter fileOut = new PrintWriter(new BufferedWriter(new OutputStreamWriter(new FileOutputStream(settingsFile), StandardCharsets.UTF_8.newEncoder())));
+            fileOut.print(written);
+            fileOut.close();
         } catch (FileNotFoundException exception) {
             VoxelConstants.getLogger().error(exception);
             MessageUtils.chatInfo("§EError Saving Settings " + exception.getLocalizedMessage());
@@ -383,78 +397,78 @@ public class MapSettingsManager implements ISettingsManager {
         switch (option) {
             case COLOR_PICKER_MODE -> {
                 return parseListValue(0, colorPickerMode,
-                        I18n.get("options.minimap.colorPickerMode.simple"),
-                        I18n.get("options.minimap.colorPickerMode.full"));
+                        I18n.format("options.minimap.colorPickerMode.simple"),
+                        I18n.format("options.minimap.colorPickerMode.full"));
             }
 
             case SHOW_COORDS -> {
                 return parseListValue(0, coordsMode,
-                        I18n.get("options.off"),
-                        I18n.get("options.minimap.showCoordinates.classic"),
-                        I18n.get("options.minimap.showCoordinates.horizontal"));
+                        I18n.format("options.off"),
+                        I18n.format("options.minimap.showCoordinates.classic"),
+                        I18n.format("options.minimap.showCoordinates.horizontal"));
             }
             case LOCATION -> {
                 return parseListValue(0, mapCorner,
-                        I18n.get("options.minimap.location.topLeft"),
-                        I18n.get("options.minimap.location.topRight"),
-                        I18n.get("options.minimap.location.bottomRight"),
-                        I18n.get("options.minimap.location.bottomLeft"));
+                        I18n.format("options.minimap.location.topLeft"),
+                        I18n.format("options.minimap.location.topRight"),
+                        I18n.format("options.minimap.location.bottomRight"),
+                        I18n.format("options.minimap.location.bottomLeft"));
             }
             case SIZE -> {
                 return parseListValue(-1, sizeModifier,
-                        I18n.get("options.minimap.size.small"),
-                        I18n.get("options.minimap.size.medium"),
-                        I18n.get("options.minimap.size.large"),
-                        I18n.get("options.minimap.size.xl"),
-                        I18n.get("options.minimap.size.xxl"),
-                        I18n.get("options.minimap.size.xxxl"));
+                        I18n.format("options.minimap.size.small"),
+                        I18n.format("options.minimap.size.medium"),
+                        I18n.format("options.minimap.size.large"),
+                        I18n.format("options.minimap.size.xl"),
+                        I18n.format("options.minimap.size.xxl"),
+                        I18n.format("options.minimap.size.xxxl"));
             }
             case IN_GAME_WAYPOINTS -> {
                 if (waypointsAllowed && showWaypointBeacons && showWaypointSigns) {
-                    return I18n.get("options.minimap.inGameWaypoints.both");
+                    return I18n.format("options.minimap.inGameWaypoints.both");
                 } else if (waypointsAllowed && showWaypointBeacons) {
-                    return I18n.get("options.minimap.inGameWaypoints.beacons");
+                    return I18n.format("options.minimap.inGameWaypoints.beacons");
                 } else if (waypointsAllowed && showWaypointSigns) {
-                    return I18n.get("options.minimap.inGameWaypoints.signs");
+                    return I18n.format("options.minimap.inGameWaypoints.signs");
                 }
-                return I18n.get("options.off");
+                return I18n.format("options.off");
             }
 
             case TERRAIN_DEPTH -> {
                 if (slopemap && heightmap) {
-                    return I18n.get("options.minimap.terrain.both");
+                    return I18n.format("options.minimap.terrain.both");
                 } else if (heightmap) {
-                    return I18n.get("options.minimap.terrain.height");
+                    return I18n.format("options.minimap.terrain.height");
                 } else if (slopemap) {
-                    return I18n.get("options.minimap.terrain.slope");
+                    return I18n.format("options.minimap.terrain.slope");
                 }
-                return I18n.get("options.off");
+                return I18n.format("options.off");
             }
             case BIOME_OVERLAY -> {
                 return parseListValue(0, biomeOverlay,
-                        I18n.get("options.off"),
-                        I18n.get("options.minimap.biomeOverlay.solid"),
-                        I18n.get("options.minimap.biomeOverlay.transparent"));
+                        I18n.format("options.off"),
+                        I18n.format("options.minimap.biomeOverlay.solid"),
+                        I18n.format("options.minimap.biomeOverlay.transparent"));
             }
 
             case DEATHPOINTS -> {
                 return parseListValue(0, deathpoints,
-                        I18n.get("options.off"),
-                        I18n.get("options.minimap.waypoints.deathpoints.mostRecent"),
-                        I18n.get("options.minimap.waypoints.deathpoints.all"));
+                        I18n.format("options.off"),
+                        I18n.format("options.minimap.waypoints.deathpoints.mostRecent"),
+                        I18n.format("options.minimap.waypoints.deathpoints.all"));
             }
             case WAYPOINT_DISTANCE_UNIT_CONVERSION -> {
                 return parseListValue(0, waypointDistanceConversion,
-                        I18n.get("options.off"),
-                        I18n.get("options.minimap.waypoints.distanceUnitConversion.from1000m"),
-                        I18n.get("options.minimap.waypoints.distanceUnitConversion.from10000m"));
+                        I18n.format("options.off"),
+                        I18n.format("options.minimap.waypoints.distanceUnitConversion.from1000m"),
+                        I18n.format("options.minimap.waypoints.distanceUnitConversion.from10000m"));
             }
             case WAYPOINT_SIGN_LAYOUT -> {
                 return parseListValue(0, waypointSignLayout,
-                        I18n.get("options.off"),
-                        I18n.get("test_default"),
-                        I18n.get("test_classic_top"),
-                        I18n.get("test_classic_bottom"));
+                        I18n.format("options.off"),
+                        I18n.format("test_default"),
+                        I18n.format("test_classic_top"),
+                        I18n.format("test_classic_bottom"));
             }
 
             default -> throw new IllegalArgumentException("Invalid list value! Add code to handle EnumOptionMinimap: " + option.getName());
@@ -524,7 +538,7 @@ public class MapSettingsManager implements ISettingsManager {
     public void setFloatValue(EnumOptionsMinimap option, float value) {
         switch (option) {
             case WAYPOINT_DISTANCE -> {
-                float distance = Mth.lerp(value, 50.0F, 10001.0F);
+                float distance = 50.0F + value * (10001.0F - 50.0F);
                 if (distance > 10000.0F) {
                     distance = -1.0F;
                 }
@@ -535,7 +549,7 @@ public class MapSettingsManager implements ISettingsManager {
                 int stepCount = 100;
                 float value2 = Math.round(value * stepCount) / (float) stepCount;
 
-                waypointSignScale = Mth.lerp(value2, 0.5F, 1.5F);
+                waypointSignScale = 0.5F + value2 * (1.5F - 0.5F);
             }
 
             default -> throw new IllegalArgumentException("Invalid float value! Add code to handle EnumOptionMinimap: " + option.getName());
@@ -568,50 +582,36 @@ public class MapSettingsManager implements ISettingsManager {
         }
     }
 
-    private void bindKey(KeyMapping keyBinding, String id) {
-        try {
-            InputConstants.Key input = InputConstants.getKey(id);
-            InputConstants.Key sanitizedInput = sanitizeKey(input);
-            if (input != sanitizedInput) {
-                VoxelConstants.getLogger().warn("{} is not a valid keybinding; resetting it to unbound", id);
-            }
-            keyBinding.setKey(sanitizedInput);
-        } catch (RuntimeException var4) {
-            VoxelConstants.getLogger().warn(id + " is not a valid keybinding");
-        }
-
-    }
-
-    public void setKeyBinding(KeyMapping keyBinding, InputConstants.Key input) {
-        keyBinding.setKey(sanitizeKey(input));
+    public void setKeyBinding(KeyBinding keyBinding, int keyCode) {
+        keyBinding.setKeyCode(sanitizeKey(keyCode));
+        VoxelConstants.getMinecraft().gameSettings.saveOptions();
         saveAll();
     }
 
-    static InputConstants.Key sanitizeKey(InputConstants.Key input) {
-        if (input.getType() == InputConstants.Type.KEYSYM
-                && (input.getValue() < GLFW.GLFW_KEY_UNKNOWN || input.getValue() > GLFW.GLFW_KEY_LAST)) {
-            return InputConstants.UNKNOWN;
+    static int sanitizeKey(int keyCode) {
+        if (keyCode >= Keyboard.KEYBOARD_SIZE || keyCode < -100) {
+            return Keyboard.KEY_NONE;
         }
 
-        return input;
+        return keyCode;
     }
 
     public String getKeyBindingDescription(int keybindIndex) {
-        String rawName = keyBindings[keybindIndex].getName();
+        String rawName = keyBindings[keybindIndex].getKeyDescription();
         if (rawName.equals("key.minimap.voxelmapMenu")) {
-            return I18n.get("key.minimap.menu");
+            return I18n.format("key.minimap.menu");
         }
 
-        return I18n.get(rawName);
+        return I18n.format(rawName);
     }
 
-    public Component getKeybindDisplayString(int keybindIndex) {
-        KeyMapping keyBinding = keyBindings[keybindIndex];
+    public ITextComponent getKeybindDisplayString(int keybindIndex) {
+        KeyBinding keyBinding = keyBindings[keybindIndex];
         return getKeybindDisplayString(keyBinding);
     }
 
-    public Component getKeybindDisplayString(KeyMapping keyBinding) {
-        return keyBinding.getTranslatedKeyMessage();
+    public ITextComponent getKeybindDisplayString(KeyBinding keyBinding) {
+        return new TextComponentString(keyBinding.getDisplayName());
     }
 
     public boolean isWelcomeTutorialPending() {

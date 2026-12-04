@@ -1,30 +1,47 @@
 package com.mamiyaotaru.voxelmap.forge;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
-import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraftforge.fml.common.event.FMLInitializationEvent;
+import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
+import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
+import net.minecraftforge.fml.common.event.FMLServerStoppedEvent;
 
-@Mod(VoxelConstants.MOD_ID)
+@Mod(modid = VoxelConstants.MOD_ID, name = "VoxelMap", useMetadata = true, acceptedMinecraftVersions = "[1.12.2]", acceptableRemoteVersions = "*", guiFactory = "com.mamiyaotaru.voxelmap.forge.VoxelMapGuiFactory")
 public class VoxelMapForgeMod {
-    private static IEventBus modBusGroup;
+    private VoxelMapForgeServerMod serverMod;
 
-    public VoxelMapForgeMod() {
-        FMLJavaModLoadingContext context = FMLJavaModLoadingContext.get();
-        VoxelMapForgeMod.modBusGroup = context.getModEventBus();
+    @Mod.EventHandler
+    public void preInit(FMLPreInitializationEvent event) {
         ForgePacketHandler.register();
 
-        if (FMLEnvironment.dist == Dist.CLIENT) {
-            VoxelMapForgeClientMod.init(context);
-        }
-        if (FMLEnvironment.dist == Dist.DEDICATED_SERVER) {
-            new VoxelMapForgeServerMod().init();
+        if (event.getSide().isClient()) {
+            VoxelMapForgeClientMod.init();
         }
     }
 
-    public static IEventBus getModBusGroup() {
-        return modBusGroup;
+    @Mod.EventHandler
+    public void init(FMLInitializationEvent event) {
+        if (event.getSide().isClient()) {
+            VoxelMapForgeClientMod.postInit();
+        }
+    }
+
+    @Mod.EventHandler
+    public void serverStarting(FMLServerStartingEvent event) {
+        if (event.getServer().isDedicatedServer()) {
+            if (serverMod == null) {
+                serverMod = new VoxelMapForgeServerMod();
+                serverMod.init();
+            }
+            serverMod.onServerStarting(event);
+        }
+    }
+
+    @Mod.EventHandler
+    public void serverStopped(FMLServerStoppedEvent event) {
+        if (serverMod != null) {
+            serverMod.onServerStopped();
+        }
     }
 }

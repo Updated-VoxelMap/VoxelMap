@@ -1,7 +1,7 @@
 package com.mamiyaotaru.voxelmap.packets;
 
 import com.github.bsideup.jabel.Desugar;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ResourceLocation;
 
 public interface CustomPacketPayload {
     Type<? extends CustomPacketPayload> type();

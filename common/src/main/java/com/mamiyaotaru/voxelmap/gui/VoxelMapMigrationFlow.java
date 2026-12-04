@@ -3,10 +3,10 @@ package com.mamiyaotaru.voxelmap.gui;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.persistent.VoxelMapMigration;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.ConfirmScreen;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.TranslatableComponent;
-import net.minecraft.network.chat.Component;
+import com.mamiyaotaru.voxelmap.gui.overridden.ConfirmScreen;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.text.TextComponentTranslation;
 import org.jetbrains.annotations.Nullable;
 
 public final class VoxelMapMigrationFlow {
@@ -21,16 +21,16 @@ public final class VoxelMapMigrationFlow {
 
     private VoxelMapMigrationFlow() {}
 
-    public static void start(Screen parent, Component title, Component description, VoxelMapMigration job, boolean showKeepLegacy, Handler handler) {
+    public static void start(GuiScreen parent, ITextComponent title, ITextComponent description, VoxelMapMigration job, boolean showKeepLegacy, Handler handler) {
         start(parent, title, description, job, showKeepLegacy, handler, null);
     }
 
-    public static void start(Screen parent, Component title, Component description, VoxelMapMigration job, boolean showKeepLegacy, Handler handler, @Nullable Runnable onCancel) {
+    public static void start(GuiScreen parent, ITextComponent title, ITextComponent description, VoxelMapMigration job, boolean showKeepLegacy, Handler handler, @Nullable Runnable onCancel) {
         GuiDataMigration dialog = new GuiDataMigration(parent, title, description, showKeepLegacy, choice -> onChoice(title, job, handler, choice), onCancel);
-        VoxelConstants.getMinecraft().setScreen(dialog);
+        VoxelConstants.getMinecraft().displayGuiScreen(dialog);
     }
 
-    private static void onChoice(Component title, VoxelMapMigration job, Handler handler, GuiDataMigration.Choice choice) {
+    private static void onChoice(ITextComponent title, VoxelMapMigration job, Handler handler, GuiDataMigration.Choice choice) {
         switch (choice) {
             case KEEP_LEGACY -> {
                 handler.onKeepLegacy();
@@ -45,13 +45,13 @@ public final class VoxelMapMigrationFlow {
         }
     }
 
-    private static void startCopy(Component title, VoxelMapMigration job, Handler handler) {
+    private static void startCopy(ITextComponent title, VoxelMapMigration job, Handler handler) {
         Minecraft minecraft = VoxelConstants.getMinecraft();
         VoxelMapMigration.Progress progress = new VoxelMapMigration.Progress();
         GuiMigrationProgress progressScreen = new GuiMigrationProgress(title, progress);
-        minecraft.setScreen(progressScreen);
+        minecraft.displayGuiScreen(progressScreen);
 
-        job.copyAsync(progress, () -> minecraft.execute(() -> {
+        job.copyAsync(progress, () -> minecraft.addScheduledTask(() -> {
             if (progress.failed) {
                 handler.onKeepLegacy();
                 handler.resolved();
@@ -70,8 +70,8 @@ public final class VoxelMapMigrationFlow {
 
             handler.onMigrated();
             handler.resolved();
-        }, new TranslatableComponent("voxelmap.migration.postCopy.title"), new TranslatableComponent("voxelmap.migration.postCopy.text"),
-                new TranslatableComponent("gui.yes"), new TranslatableComponent("gui.no"));
-        VoxelConstants.getMinecraft().setScreen(prompt);
+        }, new TextComponentTranslation("voxelmap.migration.postCopy.title"), new TextComponentTranslation("voxelmap.migration.postCopy.text"),
+                new TextComponentTranslation("gui.yes"), new TextComponentTranslation("gui.no"));
+        VoxelConstants.getMinecraft().displayGuiScreen(prompt);
     }
 }

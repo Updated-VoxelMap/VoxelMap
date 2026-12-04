@@ -5,25 +5,25 @@ import com.mamiyaotaru.voxelmap.persistent.VoxelMapDataConfig;
 import com.mamiyaotaru.voxelmap.persistent.VoxelMapMigration;
 import java.io.File;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.TranslatableComponent;
-import net.minecraft.network.chat.Component;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.text.TextComponentTranslation;
 
 public final class WorldLoadMigrationHook {
     private static boolean bypass;
 
     private WorldLoadMigrationHook() {}
 
-    public static boolean interceptWorldLoad(Minecraft flows, String levelId, Screen lastScreen) {
+    public static boolean interceptWorldLoad(String levelId, GuiScreen lastScreen, Runnable resume) {
         if (bypass) {
             return false;
         }
 
         Minecraft minecraft = VoxelConstants.getMinecraft();
-        Runnable onCancel = () -> minecraft.setScreen(lastScreen);
+        Runnable onCancel = () -> minecraft.displayGuiScreen(lastScreen);
         File saveFolder;
         try {
-            saveFolder = minecraft.getLevelSource().getBaseDir().resolve(levelId).toFile();
+            saveFolder = new File(new File(minecraft.gameDir, "saves"), levelId);
         } catch (RuntimeException e) {
             VoxelConstants.getLogger().error("Could not resolve save folder for " + levelId + ", skipping migration check", e);
             return false;
@@ -47,9 +47,9 @@ public final class WorldLoadMigrationHook {
             return false;
         }
 
-        Screen parent = minecraft.screen;
-        Component title = new TranslatableComponent("voxelmap.migration.singleplayer.title");
-        Component description = new TranslatableComponent("voxelmap.migration.singleplayer.description", saveId);
+        GuiScreen parent = minecraft.currentScreen;
+        ITextComponent title = new TextComponentTranslation("voxelmap.migration.singleplayer.title");
+        ITextComponent description = new TextComponentTranslation("voxelmap.migration.singleplayer.description", saveId);
         VoxelMapMigrationFlow.start(parent, title, description, job, false, new VoxelMapMigrationFlow.Handler() {
             @Override
             public void onKeepLegacy() {
@@ -62,17 +62,17 @@ public final class WorldLoadMigrationHook {
 
             @Override
             public void resolved() {
-                resumeWorldLoad(flows, levelId, lastScreen);
+                resumeWorldLoad(resume);
             }
         }, onCancel);
 
         return true;
     }
 
-    private static void resumeWorldLoad(Minecraft flows, String levelId, Screen lastScreen) {
+    private static void resumeWorldLoad(Runnable resume) {
         bypass = true;
         try {
-            flows.loadLevel(levelId);
+            resume.run();
         } finally {
             bypass = false;
         }

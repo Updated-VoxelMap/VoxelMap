@@ -42,7 +42,7 @@ public final class VoxelMapDataConfig {
     }
 
     private static File getConfigFile() {
-        File dir = new File(VoxelConstants.getMinecraft().gameDirectory, "config/voxelmap");
+        File dir = new File(VoxelConstants.getMinecraft().gameDir, "config/voxelmap");
         if (!dir.exists()) {
             dir.mkdirs();
         }

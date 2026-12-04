@@ -1,10 +1,8 @@
-package com.mamiyaotaru.voxelmap.paper;
+package com.mamiyaotaru.voxelmap.bukkit;
 
-import com.mamiyaotaru.voxelmap.server.VoxelmapServerConfigManager;
-import com.mamiyaotaru.voxelmap.server.VoxelmapServerSettings;
-import com.mamiyaotaru.voxelmap.server.overlay.LivePlayerTracker;
 import java.util.UUID;
 import java.util.function.BiPredicate;
+
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.entity.Player;
@@ -20,6 +18,10 @@ import org.bukkit.event.server.PluginDisableEvent;
 import org.bukkit.metadata.MetadataValue;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
+
+import com.mamiyaotaru.voxelmap.server.VoxelmapServerConfigManager;
+import com.mamiyaotaru.voxelmap.server.VoxelmapServerSettings;
+import com.mamiyaotaru.voxelmap.server.overlay.LivePlayerTracker;
 
 final class VoxelmapLivePlayers implements Listener, LivePlayerTracker.Access<Player> {
     static final String HIDDEN_PERMISSION = "voxelmap.livemap.hidden";
@@ -37,7 +39,7 @@ final class VoxelmapLivePlayers implements Listener, LivePlayerTracker.Access<Pl
     void start() {
         Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             ticks += LivePlayerTracker.CHECK_PERIOD_TICKS;
-            tracker.tick(Bukkit.getOnlinePlayers(), ticks);
+            tracker.tick(Worlds.onlinePlayers(), ticks);
         }, LivePlayerTracker.CHECK_PERIOD_TICKS, LivePlayerTracker.CHECK_PERIOD_TICKS);
     }
 
@@ -60,7 +62,7 @@ final class VoxelmapLivePlayers implements Listener, LivePlayerTracker.Access<Pl
 
     void setFilter(Plugin owner, BiPredicate<Player, Player> filter) {
         tracker.setFilter(owner.getName(), filter);
-        onMain(() -> tracker.prune(Bukkit.getOnlinePlayers()));
+        onMain(() -> tracker.prune(Worlds.onlinePlayers()));
     }
 
     private void onMain(Runnable task) {
@@ -85,7 +87,7 @@ final class VoxelmapLivePlayers implements Listener, LivePlayerTracker.Access<Pl
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onTeleport(PlayerTeleportEvent event) {
-        if (event.getTo().getWorld() != null && !event.getTo().getWorld().equals(event.getFrom().getWorld())) {
+        if (event.getTo() != null && event.getTo().getWorld() != null && !event.getTo().getWorld().equals(event.getFrom().getWorld())) {
             removeEverywhere(event.getPlayer().getUniqueId());
         }
     }
@@ -108,7 +110,7 @@ final class VoxelmapLivePlayers implements Listener, LivePlayerTracker.Access<Pl
     }
 
     private void removeEverywhere(UUID id) {
-        tracker.remove(id, Bukkit.getOnlinePlayers());
+        tracker.remove(id, Worlds.onlinePlayers());
     }
 
     private VoxelmapServerSettings settings(Player player) {
@@ -127,7 +129,7 @@ final class VoxelmapLivePlayers implements Listener, LivePlayerTracker.Access<Pl
 
     @Override
     public String world(Player player) {
-        return player.getWorld().getKey().toString();
+        return Worlds.worldId(player.getWorld());
     }
 
     @Override

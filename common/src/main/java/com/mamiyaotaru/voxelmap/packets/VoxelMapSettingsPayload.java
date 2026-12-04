@@ -6,22 +6,22 @@ import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.overlay.LivePlayers;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.PacketBuffer;
+import net.minecraft.util.ResourceLocation;
 
 @Desugar
 public record VoxelMapSettingsPayload(String settingsJson) implements CustomPacketPayload {
     public static final CustomPacketPayload.Type<VoxelMapSettingsPayload> PACKET_ID = new CustomPacketPayload.Type<>(new ResourceLocation(VoxelConstants.MOD_ID, "settings"));
-    public static final StreamCodec<FriendlyByteBuf, VoxelMapSettingsPayload> PACKET_CODEC = StreamCodec.ofMember(VoxelMapSettingsPayload::encode, VoxelMapSettingsPayload::decode);
+    public static final StreamCodec<PacketBuffer, VoxelMapSettingsPayload> PACKET_CODEC = StreamCodec.ofMember(VoxelMapSettingsPayload::encode, VoxelMapSettingsPayload::decode);
 
-    public static VoxelMapSettingsPayload decode(FriendlyByteBuf buf) {
+    public static VoxelMapSettingsPayload decode(PacketBuffer buf) {
         buf.readByte();
-        return new VoxelMapSettingsPayload(buf.readUtf());
+        return new VoxelMapSettingsPayload(buf.readString(32767));
     }
 
-    public void encode(FriendlyByteBuf buf) {
+    public void encode(PacketBuffer buf) {
         buf.writeByte(0);
-        buf.writeUtf(settingsJson);
+        buf.writeString(settingsJson);
     }
 
     @Override
@@ -39,7 +39,7 @@ public record VoxelMapSettingsPayload(String settingsJson) implements CustomPack
                 case "serverIdentity" -> {
                     if (value == null || value instanceof String) {
                         String serverIdentity = (String) value;
-                        Minecraft.getInstance().execute(() -> {
+                        Minecraft.getMinecraft().addScheduledTask(() -> {
                             if (serverIdentity != null && !serverIdentity.trim().isEmpty()) {
                                 VoxelConstants.getLogger().info("Received server identity from settings: " + serverIdentity);
                             }
@@ -52,7 +52,7 @@ public record VoxelMapSettingsPayload(String settingsJson) implements CustomPack
                 }
                 case "worldName" -> {
                     if (value instanceof String worldName) {
-                        Minecraft.getInstance().execute(() -> {
+                        Minecraft.getMinecraft().addScheduledTask(() -> {
                             VoxelConstants.getLogger().info("Received world name from settings: " + worldName);
                             VoxelConstants.getVoxelMapInstance().newSubWorldName(worldName, true);
                         });
@@ -72,7 +72,7 @@ public record VoxelMapSettingsPayload(String settingsJson) implements CustomPack
                 case "markersAllowed" -> VoxelConstants.getVoxelMapInstance().getMapOptions().markersAllowed = (Boolean) value;
                 case "livePlayers" -> {
                     if (!Boolean.TRUE.equals(value)) {
-                        Minecraft.getInstance().execute(LivePlayers::clear);
+                        Minecraft.getMinecraft().addScheduledTask(LivePlayers::clear);
                     }
                 }
                 case "minimapCacheAllowed" -> VoxelConstants.getVoxelMapInstance().getMapOptions().minimapCacheAllowed = (Boolean) value;
@@ -90,7 +90,9 @@ public record VoxelMapSettingsPayload(String settingsJson) implements CustomPack
                 case "worldDisplayName" -> {
                     if (value == null || value instanceof String) {
                         String displayName = (String) value;
-                        Minecraft.getInstance().execute(() -> VoxelConstants.getVoxelMapInstance().getMapOptions().serverWorldDisplayName = displayName);
+                        Minecraft.getMinecraft().addScheduledTask(() -> {
+                            VoxelConstants.getVoxelMapInstance().getMapOptions().serverWorldDisplayName = displayName;
+                        });
                     } else {
                         VoxelConstants.getLogger().warn("Invalid world display name: " + value);
                     }

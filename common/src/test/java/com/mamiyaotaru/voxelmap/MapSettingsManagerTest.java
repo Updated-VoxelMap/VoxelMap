@@ -1,30 +1,24 @@
 package com.mamiyaotaru.voxelmap;
 
-import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import org.junit.jupiter.api.Test;
-import org.lwjgl.glfw.GLFW;
+import org.lwjgl.input.Keyboard;
 
 class MapSettingsManagerTest {
     @Test
-    void migratesLegacyNegativeKeyboardBindingToUnknown() {
-        InputConstants.Key legacyUnbound = InputConstants.Type.KEYSYM.getOrCreate(-1);
-
-        assertSame(InputConstants.UNKNOWN, MapSettingsManager.sanitizeKey(legacyUnbound));
+    void keepsMouseBinding() {
+        assertEquals(-100, MapSettingsManager.sanitizeKey(-100));
     }
 
     @Test
-    void rejectsKeyboardBindingOutsideGlfwKeyRange() {
-        InputConstants.Key outOfRange = InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_LAST + 1);
-
-        assertSame(InputConstants.UNKNOWN, MapSettingsManager.sanitizeKey(outOfRange));
+    void rejectsKeyboardBindingOutsideLwjglKeyRange() {
+        assertEquals(Keyboard.KEY_NONE, MapSettingsManager.sanitizeKey(Keyboard.KEYBOARD_SIZE));
+        assertEquals(Keyboard.KEY_NONE, MapSettingsManager.sanitizeKey(-101));
     }
 
     @Test
     void preservesValidKeyboardBinding() {
-        InputConstants.Key z = InputConstants.getKey("key.keyboard.z");
-
-        assertSame(z, MapSettingsManager.sanitizeKey(z));
+        assertEquals(Keyboard.KEY_Z, MapSettingsManager.sanitizeKey(Keyboard.KEY_Z));
     }
 }

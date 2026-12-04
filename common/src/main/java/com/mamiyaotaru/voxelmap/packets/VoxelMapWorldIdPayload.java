@@ -3,8 +3,8 @@ package com.mamiyaotaru.voxelmap.packets;
 import com.github.bsideup.jabel.Desugar;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import java.nio.charset.StandardCharsets;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.PacketBuffer;
+import net.minecraft.util.ResourceLocation;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -12,9 +12,9 @@ import org.apache.logging.log4j.Logger;
 public record VoxelMapWorldIdPayload(String worldName) implements CustomPacketPayload {
     private static final Logger LOGGER = LogManager.getLogger("VoxelMap");
     public static final CustomPacketPayload.Type<VoxelMapWorldIdPayload> PACKET_ID = new CustomPacketPayload.Type<>(new ResourceLocation("worldinfo", "world_id"));
-    public static final StreamCodec<FriendlyByteBuf, VoxelMapWorldIdPayload> PACKET_CODEC = StreamCodec.ofMember(VoxelMapWorldIdPayload::encode, VoxelMapWorldIdPayload::decode);
+    public static final StreamCodec<PacketBuffer, VoxelMapWorldIdPayload> PACKET_CODEC = StreamCodec.ofMember(VoxelMapWorldIdPayload::encode, VoxelMapWorldIdPayload::decode);
 
-    public static VoxelMapWorldIdPayload decode(FriendlyByteBuf buf) {
+    public static VoxelMapWorldIdPayload decode(PacketBuffer buf) {
         buf.readByte(); // ignore
         int length;
         int b = buf.readUnsignedByte();
@@ -36,7 +36,7 @@ public record VoxelMapWorldIdPayload(String worldName) implements CustomPacketPa
         return new VoxelMapWorldIdPayload(worldName);
     }
 
-    public void encode(FriendlyByteBuf buf) {
+    public void encode(PacketBuffer buf) {
         buf.writeByte(0);
         buf.writeByte(42);
         buf.writeByte(0);

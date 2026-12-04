@@ -4,9 +4,7 @@ import com.mamiyaotaru.voxelmap.VoxelConstants;
 import java.io.Serializable;
 import java.util.Locale;
 import java.util.TreeSet;
-import net.minecraft.client.Camera;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.entity.Entity;
 
 public class Waypoint implements Serializable, Comparable<Waypoint> {
     private static final long serialVersionUID = 8136790917447997951L;
@@ -51,11 +49,11 @@ public class Waypoint implements Serializable, Comparable<Waypoint> {
     }
 
     public int getX() {
-        return (int) (this.x / DimensionScale.of(VoxelConstants.getPlayer().level.dimensionType()));
+        return (int) (this.x / DimensionScale.of(VoxelConstants.getPlayer().world.provider.getDimensionType()));
     }
 
     public int getZ() {
-        return (int) (this.z / DimensionScale.of(VoxelConstants.getPlayer().level.dimensionType()));
+        return (int) (this.z / DimensionScale.of(VoxelConstants.getPlayer().world.provider.getDimensionType()));
     }
 
     public int getY() {
@@ -63,11 +61,11 @@ public class Waypoint implements Serializable, Comparable<Waypoint> {
     }
 
     public void setX(int x) {
-        this.x = (int) (x * DimensionScale.of(VoxelConstants.getPlayer().level.dimensionType()));
+        this.x = (int) (x * DimensionScale.of(VoxelConstants.getPlayer().world.provider.getDimensionType()));
     }
 
     public void setZ(int z) {
-        this.z = (int) (z * DimensionScale.of(VoxelConstants.getPlayer().level.dimensionType()));
+        this.z = (int) (z * DimensionScale.of(VoxelConstants.getPlayer().world.provider.getDimensionType()));
     }
 
     public void setY(int y) {
@@ -82,17 +80,16 @@ public class Waypoint implements Serializable, Comparable<Waypoint> {
     }
 
     public double getDistanceSqToEntity(Entity par1Entity) {
-        double var2 = this.getX() + 0.5 - par1Entity.getX();
-        double var4 = this.getY() + 0.5 - par1Entity.getY();
-        double var6 = this.getZ() + 0.5 - par1Entity.getZ();
+        double var2 = this.getX() + 0.5 - par1Entity.posX;
+        double var4 = this.getY() + 0.5 - par1Entity.posY;
+        double var6 = this.getZ() + 0.5 - par1Entity.posZ;
         return var2 * var2 + var4 * var4 + var6 * var6;
     }
 
-    public double getDistanceSqToCamera(Camera par1Entity) {
-        Vec3 pos = par1Entity.getPosition();
-        double var2 = this.getX() + 0.5 - pos.x;
-        double var4 = this.getY() + 0.5 - pos.y;
-        double var6 = this.getZ() + 0.5 - pos.z;
+    public double getDistanceSqToCamera(double cameraX, double cameraY, double cameraZ) {
+        double var2 = this.getX() + 0.5 - cameraX;
+        double var4 = this.getY() + 0.5 - cameraY;
+        double var6 = this.getZ() + 0.5 - cameraZ;
         return var2 * var2 + var4 * var4 + var6 * var6;
     }
 

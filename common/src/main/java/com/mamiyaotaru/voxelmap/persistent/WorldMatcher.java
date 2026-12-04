@@ -6,15 +6,15 @@ import com.mamiyaotaru.voxelmap.util.TextUtils;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Iterator;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.resources.language.I18n;
+import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.client.resources.I18n;
 
 public class WorldMatcher {
     private final PersistentMap map;
-    private final ClientLevel world;
+    private final WorldClient world;
     private volatile boolean cancelled;
 
-    public WorldMatcher(PersistentMap map, ClientLevel world) {
+    public WorldMatcher(PersistentMap map, WorldClient world) {
         this.map = map;
         this.world = world;
     }
@@ -42,9 +42,9 @@ public class WorldMatcher {
                 ArrayList<String> knownSubworldNames = new ArrayList<>(VoxelConstants.getVoxelMapInstance().getWaypointManager().getKnownSubworldNames());
                 String[] subworldNamesArray = new String[knownSubworldNames.size()];
                 knownSubworldNames.toArray(subworldNamesArray);
-                MessageUtils.printDebug("player coords " + VoxelConstants.getPlayer().getX() + " " + VoxelConstants.getPlayer().getZ() + " in world " + VoxelConstants.getVoxelMapInstance().getWaypointManager().getCurrentWorldName());
-                this.x = (int) Math.floor(VoxelConstants.getPlayer().getX() / 256.0);
-                this.z = (int) Math.floor(VoxelConstants.getPlayer().getZ() / 256.0);
+                MessageUtils.printDebug("player coords " + VoxelConstants.getPlayer().posX + " " + VoxelConstants.getPlayer().posZ + " in world " + VoxelConstants.getVoxelMapInstance().getWaypointManager().getCurrentWorldName());
+                this.x = (int) Math.floor(VoxelConstants.getPlayer().posX / 256.0);
+                this.z = (int) Math.floor(VoxelConstants.getPlayer().posZ / 256.0);
                 this.loadRegions(subworldNamesArray);
                 int attempts = 0;
 
@@ -57,16 +57,16 @@ public class WorldMatcher {
                         VoxelConstants.getLogger().error(var7);
                     }
 
-                    if (this.x == (int) Math.floor(VoxelConstants.getPlayer().getX() / 256.0) && this.z == (int) Math.floor(VoxelConstants.getPlayer().getZ() / 256.0)) {
+                    if (this.x == (int) Math.floor(VoxelConstants.getPlayer().posX / 256.0) && this.z == (int) Math.floor(VoxelConstants.getPlayer().posZ / 256.0)) {
                         if (!this.candidateRegions.isEmpty()) {
                             MessageUtils.printDebug("going to load current region");
                             this.region.loadCurrent();
                             MessageUtils.printDebug("loaded chunks in local region: " + this.region.getLoadedChunks());
                         }
                     } else {
-                        this.x = (int) Math.floor(VoxelConstants.getPlayer().getX() / 256.0);
-                        this.z = (int) Math.floor(VoxelConstants.getPlayer().getZ() / 256.0);
-                        MessageUtils.printDebug("player coords changed to " + VoxelConstants.getPlayer().getX() + " " + VoxelConstants.getPlayer().getZ() + " in world " + VoxelConstants.getVoxelMapInstance().getWaypointManager().getCurrentWorldName());
+                        this.x = (int) Math.floor(VoxelConstants.getPlayer().posX / 256.0);
+                        this.z = (int) Math.floor(VoxelConstants.getPlayer().posZ / 256.0);
+                        MessageUtils.printDebug("player coords changed to " + VoxelConstants.getPlayer().posX + " " + VoxelConstants.getPlayer().posZ + " in world " + VoxelConstants.getVoxelMapInstance().getWaypointManager().getCurrentWorldName());
                         this.loadRegions(subworldNamesArray);
                     }
 
@@ -99,10 +99,10 @@ public class WorldMatcher {
                 MessageUtils.printDebug("remaining regions: " + this.candidateRegions.size());
                 if (!WorldMatcher.this.cancelled && this.candidateRegions.size() == 1 && !VoxelConstants.getVoxelMapInstance().getWaypointManager().receivedAutoSubworldName()) {
                     VoxelConstants.getVoxelMapInstance().newSubWorldName(this.candidateRegions.get(0).getSubworldName(), false);
-                    MessageUtils.chatInfo(I18n.get("worldmap.multiworld.foundWorld1") + ":" + " §a" + this.candidateRegions.get(0).getSubworldName() + ".§r" + " " + I18n.get("worldmap.multiworld.foundWorld2"));
+                    MessageUtils.chatInfo(I18n.format("worldmap.multiworld.foundWorld1") + ":" + " §a" + this.candidateRegions.get(0).getSubworldName() + ".§r" + " " + I18n.format("worldmap.multiworld.foundWorld2"));
                 } else if (!WorldMatcher.this.cancelled && !VoxelConstants.getVoxelMapInstance().getWaypointManager().receivedAutoSubworldName()) {
                     MessageUtils.printDebug("remaining regions: " + this.candidateRegions.size());
-                    MessageUtils.chatInfo("§4VoxelMap§r" + ":" + " " + I18n.get("worldmap.multiworld.unknownSubworld"));
+                    MessageUtils.chatInfo("§4VoxelMap§r" + ":" + " " + I18n.format("worldmap.multiworld.unknownSubworld"));
                 }
 
             }

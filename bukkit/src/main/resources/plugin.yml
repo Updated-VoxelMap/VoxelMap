@@ -1,8 +1,7 @@
 name: VoxelMap
 version: ${version}
-main: com.mamiyaotaru.voxelmap.paper.VoxelmapPaperPlugin
+main: com.mamiyaotaru.voxelmap.bukkit.VoxelmapBukkitPlugin
 description: Sends server-side VoxelMap settings and map overlays to VoxelMap clients
-api-version: '1.14'
 commands:
   voxelmap:
     description: Reloads the VoxelMap server settings

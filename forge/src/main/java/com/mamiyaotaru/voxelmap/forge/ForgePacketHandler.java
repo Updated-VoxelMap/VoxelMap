@@ -1,94 +1,120 @@
 package com.mamiyaotaru.voxelmap.forge;
 
+import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.overlay.OverlayManager;
 import com.mamiyaotaru.voxelmap.packets.StreamCodec;
-import com.mamiyaotaru.voxelmap.packets.VoxelMapIconRequestPayload;
 import com.mamiyaotaru.voxelmap.packets.VoxelMapOverlayPayload;
 import com.mamiyaotaru.voxelmap.packets.VoxelMapSettingsPayload;
 import com.mamiyaotaru.voxelmap.packets.VoxelMapWorldIdPayload;
 import io.netty.buffer.Unpooled;
 import java.util.function.Consumer;
-import net.minecraft.network.Connection;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.protocol.game.ClientboundCustomPayloadPacket;
-import net.minecraft.network.protocol.game.ServerboundCustomPayloadPacket;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.fml.network.NetworkEvent;
-import net.minecraftforge.fml.network.NetworkRegistry;
-import net.minecraftforge.fml.network.event.EventNetworkChannel;
+import net.minecraft.client.Minecraft;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.network.PacketBuffer;
+import net.minecraft.util.ResourceLocation;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.network.FMLEventChannel;
+import net.minecraftforge.fml.common.network.FMLNetworkEvent;
+import net.minecraftforge.fml.common.network.NetworkRegistry;
+import net.minecraftforge.fml.common.network.internal.FMLProxyPacket;
 
 public class ForgePacketHandler {
+    static final String[] CHANNELS = {"voxelmap:settings", "voxelmap:overlay", "voxelmap:icons", "worldinfo:world_id"};
+
     private ForgePacketHandler() {
     }
 
-    private static EventNetworkChannel settingsChannel;
-    private static EventNetworkChannel worldIdChannel;
-    private static EventNetworkChannel overlayChannel;
-    private static EventNetworkChannel iconRequestChannel;
+    private static FMLEventChannel settingsChannel;
+    private static FMLEventChannel worldIdChannel;
+    private static FMLEventChannel overlayChannel;
+    private static FMLEventChannel iconRequestChannel;
 
     public static void register() {
-        settingsChannel = channel(VoxelMapSettingsPayload.PACKET_ID.id());
-        worldIdChannel = channel(VoxelMapWorldIdPayload.PACKET_ID.id());
-        overlayChannel = channel(VoxelMapOverlayPayload.PACKET_ID.id());
-        iconRequestChannel = channel(VoxelMapIconRequestPayload.PACKET_ID.id());
-
-        clientReceiver(settingsChannel, VoxelMapSettingsPayload.PACKET_CODEC, VoxelMapSettingsPayload::parse);
-        clientReceiver(worldIdChannel, VoxelMapWorldIdPayload.PACKET_CODEC, VoxelMapWorldIdPayload::parse);
-        clientReceiver(overlayChannel, VoxelMapOverlayPayload.PACKET_CODEC, payload -> OverlayManager.receive(payload.data()));
+        settingsChannel = NetworkRegistry.INSTANCE.newEventDrivenChannel(CHANNELS[0]);
+        overlayChannel = NetworkRegistry.INSTANCE.newEventDrivenChannel(CHANNELS[1]);
+        iconRequestChannel = NetworkRegistry.INSTANCE.newEventDrivenChannel(CHANNELS[2]);
+        worldIdChannel = NetworkRegistry.INSTANCE.newEventDrivenChannel(CHANNELS[3]);
     }
 
-    private static EventNetworkChannel channel(ResourceLocation id) {
-        return NetworkRegistry.ChannelBuilder.named(id)
-                .networkProtocolVersion(() -> "1")
-                .clientAcceptedVersions(version -> true)
-                .serverAcceptedVersions(version -> true)
-                .eventNetworkChannel();
+    public static void registerClient() {
+        ClientReceiver receiver = new ClientReceiver();
+        settingsChannel.register(receiver);
+        worldIdChannel.register(receiver);
+        overlayChannel.register(receiver);
     }
 
-    private static <T> void clientReceiver(EventNetworkChannel channel, StreamCodec<FriendlyByteBuf, T> codec, Consumer<T> handler) {
-        channel.addListener((NetworkEvent event) -> {
-            if (!(event instanceof NetworkEvent.ServerCustomPayloadEvent) || event instanceof NetworkEvent.ServerCustomPayloadLoginEvent || event.getPayload() == null) {
-                return;
-            }
-            NetworkEvent.Context context = event.getSource().get();
-            T payload = codec.decode(event.getPayload());
-            if (payload != null) {
-                context.enqueueWork(() -> handler.accept(payload));
-            }
-            context.setPacketHandled(true);
-        });
+    static PacketBuffer copy(FMLProxyPacket packet) {
+        return new PacketBuffer(packet.payload().duplicate());
     }
 
-    static <T> FriendlyByteBuf encode(StreamCodec<FriendlyByteBuf, T> codec, T payload) {
-        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+    static <T> PacketBuffer encode(StreamCodec<PacketBuffer, T> codec, T payload) {
+        PacketBuffer buf = new PacketBuffer(Unpooled.buffer());
         codec.encode(buf, payload);
         return buf;
     }
 
-    static <T> void sendToServer(EventNetworkChannel channel, Connection connection, ResourceLocation id, StreamCodec<FriendlyByteBuf, T> codec, T payload) {
-        if (channel.isRemotePresent(connection)) {
-            connection.send(new ServerboundCustomPayloadPacket(id, encode(codec, payload)));
+    static <T> void sendToServer(FMLEventChannel channel, ResourceLocation id, StreamCodec<PacketBuffer, T> codec, T payload) {
+        if (channel != null) {
+            channel.sendToServer(new FMLProxyPacket(encode(codec, payload), id.toString()));
         }
     }
 
-    static <T> boolean sendToPlayer(EventNetworkChannel channel, ServerPlayer player, ResourceLocation id, StreamCodec<FriendlyByteBuf, T> codec, T payload) {
-        if (channel == null || !channel.isRemotePresent(player.connection.connection)) {
+    static <T> boolean sendToPlayer(FMLEventChannel channel, EntityPlayerMP player, ResourceLocation id, StreamCodec<PacketBuffer, T> codec, T payload) {
+        if (channel == null || player.connection == null) {
             return false;
         }
-        player.connection.send(new ClientboundCustomPayloadPacket(id, encode(codec, payload)));
+        channel.sendTo(new FMLProxyPacket(encode(codec, payload), id.toString()), player);
         return true;
     }
 
-    public static EventNetworkChannel settingsChannel() {
+    static boolean sendToPlayer(FMLEventChannel channel, EntityPlayerMP player, String id, byte[] data) {
+        if (channel == null || player.connection == null) {
+            return false;
+        }
+        channel.sendTo(new FMLProxyPacket(new PacketBuffer(Unpooled.wrappedBuffer(data)), id), player);
+        return true;
+    }
+
+    public static FMLEventChannel settingsChannel() {
         return settingsChannel;
     }
 
-    public static EventNetworkChannel worldIdChannel() {
+    public static FMLEventChannel worldIdChannel() {
         return worldIdChannel;
     }
 
-    public static EventNetworkChannel iconRequestChannel() {
+    public static FMLEventChannel overlayChannel() {
+        return overlayChannel;
+    }
+
+    public static FMLEventChannel iconRequestChannel() {
         return iconRequestChannel;
+    }
+
+    public static final class ClientReceiver {
+        @SubscribeEvent
+        public void onPacket(FMLNetworkEvent.ClientCustomPacketEvent event) {
+            String channel = event.getPacket().channel();
+            if (VoxelMapSettingsPayload.PACKET_ID.id().toString().equals(channel)) {
+                receive(event, VoxelMapSettingsPayload.PACKET_CODEC, VoxelMapSettingsPayload::parse);
+            } else if (VoxelMapWorldIdPayload.PACKET_ID.id().toString().equals(channel)) {
+                receive(event, VoxelMapWorldIdPayload.PACKET_CODEC, VoxelMapWorldIdPayload::parse);
+            } else if (VoxelMapOverlayPayload.PACKET_ID.id().toString().equals(channel)) {
+                receive(event, VoxelMapOverlayPayload.PACKET_CODEC, payload -> OverlayManager.receive(payload.data()));
+            }
+        }
+
+        private static <T> void receive(FMLNetworkEvent.ClientCustomPacketEvent event, StreamCodec<PacketBuffer, T> codec, Consumer<T> handler) {
+            T payload;
+            try {
+                payload = codec.decode(copy(event.getPacket()));
+            } catch (RuntimeException e) {
+                VoxelConstants.getLogger().warn("Ignoring malformed VoxelMap payload on " + event.getPacket().channel() + ": " + e.getMessage());
+                return;
+            }
+            if (payload != null) {
+                Minecraft.getMinecraft().addScheduledTask(() -> handler.accept(payload));
+            }
+        }
     }
 }

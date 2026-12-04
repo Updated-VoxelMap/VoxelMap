@@ -6,23 +6,21 @@ import com.mamiyaotaru.voxelmap.persistent.ThreadManager;
 import com.mamiyaotaru.voxelmap.util.BiomeRepository;
 import com.mamiyaotaru.voxelmap.util.CommandUtils;
 import java.util.Optional;
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.entity.EntityPlayerSP;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.server.IntegratedServer;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.level.Level;
+import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.client.network.NetHandlerPlayClient;
+import net.minecraft.server.integrated.IntegratedServer;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.world.World;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jetbrains.annotations.NotNull;
-import org.joml.Matrix4fStack;
 
 public final class VoxelConstants {
     private static final Logger LOGGER = LogManager.getLogger("VoxelMap");
@@ -38,13 +36,13 @@ public final class VoxelConstants {
     private VoxelConstants() {}
 
     @NotNull
-    public static Minecraft getMinecraft() { return Minecraft.getInstance(); }
+    public static Minecraft getMinecraft() { return Minecraft.getMinecraft(); }
 
-    public static boolean isSinglePlayer() { return getMinecraft().isLocalServer(); }
+    public static boolean isSinglePlayer() { return getMinecraft().isIntegratedServerRunning(); }
 
     public static boolean isRealmServer() {
-        ClientPacketListener playNetworkHandler = getMinecraft().getConnection();
-        ServerData serverInfo = playNetworkHandler != null ? getMinecraft().getCurrentServer() : null;
+        NetHandlerPlayClient playNetworkHandler = getMinecraft().getConnection();
+        ServerData serverInfo = playNetworkHandler != null ? getMinecraft().getCurrentServerData() : null;
         return serverInfo != null && getMinecraft().isConnectedToRealms();
     }
 
@@ -60,17 +58,17 @@ public final class VoxelConstants {
     public static Logger getLogger() { return LOGGER; }
 
     @NotNull
-    public static Optional<IntegratedServer> getIntegratedServer() { return Optional.ofNullable(getMinecraft().getSingleplayerServer()); }
+    public static Optional<IntegratedServer> getIntegratedServer() { return Optional.ofNullable(getMinecraft().getIntegratedServer()); }
 
     @NotNull
-    public static Optional<Level> getWorldByKey(ResourceKey<Level> key) { return getIntegratedServer().map(integratedServer -> integratedServer.getLevel(key)); }
+    public static Optional<World> getWorldByKey(int dimension) { return getIntegratedServer().map(integratedServer -> integratedServer.getWorld(dimension)); }
 
     @NotNull
-    public static ClientLevel getClientWorld() { return (ClientLevel) getPlayer().level; }
+    public static WorldClient getClientWorld() { return (WorldClient) getPlayer().world; }
 
     @NotNull
-    public static LocalPlayer getPlayer() {
-        LocalPlayer player = getMinecraft().player;
+    public static EntityPlayerSP getPlayer() {
+        EntityPlayerSP player = getMinecraft().player;
 
         if (player == null) {
             String error = "Attempted to fetch player entity while not in-game!";
@@ -112,7 +110,7 @@ public final class VoxelConstants {
         }
     }
 
-    public static Component getModifiedChatMessage(Component chat) {
+    public static ITextComponent getModifiedChatMessage(ITextComponent chat) {
         return CommandUtils.checkForWaypoints(chat);
     }
 
@@ -130,9 +128,13 @@ public final class VoxelConstants {
         }
     }
 
-    public static void onRenderWaypoints(Matrix4fStack matrixStack, Camera camera, float partialTick) {
+    public static void onRenderWaypoints(float partialTick) {
+        if (!VoxelConstants.getVoxelMapInstance().isRunning()) {
+            return;
+        }
+
         try {
-            VoxelConstants.getVoxelMapInstance().getWaypointManager().renderWaypoints(matrixStack, camera, partialTick);
+            VoxelConstants.getVoxelMapInstance().getWaypointManager().renderWaypoints(partialTick);
         } catch (RuntimeException e) {
             VoxelConstants.getLogger().log(org.apache.logging.log4j.Level.ERROR, "Error while render waypoints", e);
         }
@@ -150,17 +152,17 @@ public final class VoxelConstants {
         }
     }
 
-    public static Screen openConfigScreen(Screen parentGui) {
-        Screen screen = new GuiMinimapOptions(parentGui);
-        VoxelConstants.getMinecraft().setScreen(screen);
+    public static GuiScreen openConfigScreen(GuiScreen parentGui) {
+        GuiScreen screen = new GuiMinimapOptions(parentGui);
+        VoxelConstants.getMinecraft().displayGuiScreen(screen);
         return screen;
     }
 
     public static void playerRunTeleportCommand(double x, double y, double z) {
         MapSettingsManager mapSettingsManager = VoxelConstants.getVoxelMapInstance().getMapOptions();
         String cmd = mapSettingsManager.serverTeleportCommand == null ? mapSettingsManager.teleportCommand : mapSettingsManager.serverTeleportCommand;
-        cmd = cmd.replace("%p", VoxelConstants.getPlayer().getName().getString()).replace("%x", String.valueOf(x + 0.5)).replace("%y", String.valueOf(y)).replace("%z", String.valueOf(z + 0.5));
-        VoxelConstants.getPlayer().chat("/" + cmd);
+        cmd = cmd.replace("%p", VoxelConstants.getPlayer().getName()).replace("%x", String.valueOf(x + 0.5)).replace("%y", String.valueOf(y)).replace("%z", String.valueOf(z + 0.5));
+        VoxelConstants.getPlayer().sendChatMessage("/" + cmd);
     }
 
     public static int moveScoreboard(int bottomX, int entriesHeight) {
@@ -169,10 +171,10 @@ public final class VoxelConstants {
         if (mapSettingsManager.hide || !mapSettingsManager.minimapAllowed || mapSettingsManager.mapCorner != 1 || !mapSettingsManager.moveScoreboardBelowMap || !Double.isFinite(unscaledHeight)) {
             return bottomX;
         }
-        double scaleFactor = Minecraft.getInstance().getWindow().getGuiScale(); // 1x 2x 3x, ...
+        double scaleFactor = new ScaledResolution(Minecraft.getMinecraft()).getScaleFactor(); // 1x 2x 3x, ...
         double mapHeightScaled = unscaledHeight * 1.37 / scaleFactor; // * 1.37 because unscaledHeight is just the map without the text around it
 
-        int fontHeight = Minecraft.getInstance().font.lineHeight; // height of the title line
+        int fontHeight = Minecraft.getMinecraft().fontRenderer.FONT_HEIGHT; // height of the title line
         float statusIconOffset = Map.getStatusIconOffset();
         int statusIconOffsetInt = Float.isFinite(statusIconOffset) ? (int) statusIconOffset : 0;
         int minBottom = (int) (mapHeightScaled + entriesHeight + fontHeight + statusIconOffsetInt);

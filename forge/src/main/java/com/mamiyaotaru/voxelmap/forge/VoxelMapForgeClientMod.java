@@ -1,21 +1,23 @@
 package com.mamiyaotaru.voxelmap.forge;
 
-import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.multiloader.MultiLoaderManager;
-import net.minecraftforge.fml.ExtensionPoint;
-import net.minecraftforge.fml.ModLoadingContext;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 
 public final class VoxelMapForgeClientMod {
+    private static ForgeEvents events;
+
     private VoxelMapForgeClientMod() {
     }
 
-    public static void init(FMLJavaModLoadingContext context) {
-        MultiLoaderManager.setEvents(new ForgeEvents());
-        MultiLoaderManager.setPacketBridge(new ForgePacketBridge());
+    public static void init() {
+        ForgePacketHandler.registerClient();
         MultiLoaderManager.setModApiBride(new ForgeModApiBridge());
+        MultiLoaderManager.setPacketBridge(new ForgePacketBridge());
         MultiLoaderManager.setPackRegistrar(new ForgePackRegistrar());
+        events = new ForgeEvents();
+        MultiLoaderManager.setEvents(events);
+    }
 
-        ModLoadingContext.get().registerExtensionPoint(ExtensionPoint.CONFIGGUIFACTORY, () -> (ignored, parentGui) -> VoxelConstants.openConfigScreen(parentGui));
+    public static void postInit() {
+        events.postInit();
     }
 }

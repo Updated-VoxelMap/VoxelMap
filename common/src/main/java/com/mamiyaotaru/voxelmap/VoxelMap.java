@@ -26,23 +26,15 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Properties;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Executor;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.network.chat.TranslatableComponent;
-import net.minecraft.network.chat.TextComponent;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.packs.resources.PreparableReloadListener;
-import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.util.Unit;
-import net.minecraft.util.profiling.ProfilerFiller;
-import net.minecraft.world.level.Level;
+import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.client.resources.IResourceManager;
+import net.minecraft.client.resources.IResourceManagerReloadListener;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.text.TextComponentString;
+import net.minecraft.util.text.TextComponentTranslation;
 
-public class VoxelMap implements PreparableReloadListener {
+public class VoxelMap implements IResourceManagerReloadListener {
     private static final boolean SHOW_UNDER_MENUS = true;
     private static final boolean IS_FAIR = false;
 
@@ -63,7 +55,7 @@ public class VoxelMap implements PreparableReloadListener {
     private WaypointManager waypointManager;
     private DimensionManager dimensionManager;
 
-    private ClientLevel world;
+    private WorldClient world;
     private String worldName = "";
     private String passMessage;
     private Properties imageProperties;
@@ -71,7 +63,7 @@ public class VoxelMap implements PreparableReloadListener {
     private final VoxelMapDataStore dataStore = new VoxelMapDataStore();
     private final ArrayDeque<Runnable> executionQueue = new ArrayDeque<>();
     private final ArrayDeque<Runnable> runOnWorldSet = new ArrayDeque<>();
-    private final HashMap<ResourceKey<Level>, String> serverSubworldNames = new HashMap<>();
+    private final HashMap<Integer, String> serverSubworldNames = new HashMap<>();
     private final ArrayList<IReloadListener> reloadListeners = new ArrayList<>();
 
 
@@ -148,11 +140,11 @@ public class VoxelMap implements PreparableReloadListener {
     }
 
     @Override
-    public CompletableFuture<Void> reload(PreparationBarrier preparationBarrier, ResourceManager resourceManager, ProfilerFiller preparationsProfiler, ProfilerFiller reloadProfiler, Executor executor, Executor executor2) {
-        return preparationBarrier.wait((Object) Unit.INSTANCE).thenRunAsync(() -> apply(resourceManager), executor2);
+    public void onResourceManagerReload(IResourceManager resourceManager) {
+        apply(resourceManager);
     }
 
-    private void apply(ResourceManager resourceManager) {
+    private void apply(IResourceManager resourceManager) {
         execute(() -> {
             imageProperties = new Properties();
             ResourceLocation location = new ResourceLocation(VoxelConstants.MOD_ID, "configs/images.properties");
@@ -178,7 +170,7 @@ public class VoxelMap implements PreparableReloadListener {
     }
 
     public void registerPacks(PackRegistrar registrar) {
-        registrar.registerPack(new ResourceLocation(VoxelConstants.MOD_ID, "voxelmap_legacy"), new TranslatableComponent("resourcePack.minimap.voxelmapLegacy.title"));
+        registrar.registerPack(new ResourceLocation(VoxelConstants.MOD_ID, "voxelmap_legacy"), new TextComponentTranslation("resourcePack.minimap.voxelmapLegacy.title"));
     }
 
     public void onEventsSet(Events events) {
@@ -190,7 +182,7 @@ public class VoxelMap implements PreparableReloadListener {
 
         map.onTickInGame(graphics);
         if (passMessage != null) {
-            VoxelConstants.getMinecraft().gui.getChat().addMessage(new TextComponent(passMessage));
+            VoxelConstants.getMinecraft().ingameGUI.getChatGUI().printChatMessage(new TextComponentString(passMessage));
             passMessage = null;
         }
 
@@ -206,11 +198,11 @@ public class VoxelMap implements PreparableReloadListener {
             executionQueue.removeFirst().run();
         }
 
-        ClientLevel newWorld = GameVariableAccessShim.getWorld();
+        WorldClient newWorld = GameVariableAccessShim.getWorld();
         if (world != newWorld) {
             world = newWorld;
             waypointManager.newWorld(world);
-            String serverSubworldName = world == null ? null : serverSubworldNames.get(world.dimension());
+            String serverSubworldName = world == null ? null : serverSubworldNames.get(world.provider.getDimension());
             if (serverSubworldName != null) {
                 waypointManager.setSubworldName(serverSubworldName, true);
             }
@@ -303,7 +295,7 @@ public class VoxelMap implements PreparableReloadListener {
     public synchronized void newSubWorldName(String name, boolean fromServer) {
         runOnWorldSet(() -> {
             if (fromServer) {
-                serverSubworldNames.put(world.dimension(), name);
+                serverSubworldNames.put(world.provider.getDimension(), name);
             }
             waypointManager.setSubworldName(name, fromServer);
             map.newWorldName();
@@ -326,7 +318,7 @@ public class VoxelMap implements PreparableReloadListener {
 
     public String getWorldSeed() {
         if (!initialized) return "";
-        return waypointManager.getWorldSeed().isEmpty() ? VoxelConstants.getWorldByKey(Level.OVERWORLD).map(value -> Long.toString(((ServerLevel) value).getSeed())).orElse("") : waypointManager.getWorldSeed();
+        return waypointManager.getWorldSeed().isEmpty() ? VoxelConstants.getWorldByKey(0).map(value -> Long.toString(value.getSeed())).orElse("") : waypointManager.getWorldSeed();
     }
 
     public void setWorldSeed(String newSeed) {

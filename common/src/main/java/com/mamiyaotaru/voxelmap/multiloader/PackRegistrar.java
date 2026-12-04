@@ -1,8 +1,8 @@
 package com.mamiyaotaru.voxelmap.multiloader;
 
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.text.ITextComponent;
 
 public interface PackRegistrar {
-    public void registerPack(ResourceLocation location, Component displayName);
+    public void registerPack(ResourceLocation location, ITextComponent displayName);
 }

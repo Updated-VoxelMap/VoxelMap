@@ -5,9 +5,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.text.Style;
+import net.minecraft.util.text.TextFormatting;
 import org.jetbrains.annotations.NotNull;
 
 public final class TextUtils {
@@ -94,12 +94,12 @@ public final class TextUtils {
     }
 
     @NotNull
-    public static String asFormattedString(Component text2) {
+    public static String asFormattedString(ITextComponent text2) {
         StringBuilder stringBuilder = new StringBuilder();
         String lastStyleString = "";
 
-        for (Component text : stream(text2)) {
-            String contentString = text.getString();
+        for (ITextComponent text : stream(text2)) {
+            String contentString = text.getUnformattedComponentText();
 
             if (contentString.isEmpty()) {
                 continue;
@@ -113,7 +113,7 @@ public final class TextUtils {
             }
 
             if (!(lastStyleString.isEmpty())) {
-                stringBuilder.append(ChatFormatting.RESET);
+                stringBuilder.append(TextFormatting.RESET);
             }
 
             stringBuilder.append(styleString);
@@ -123,17 +123,17 @@ public final class TextUtils {
         }
 
         if (!(lastStyleString.isEmpty())) {
-            stringBuilder.append(ChatFormatting.RESET);
+            stringBuilder.append(TextFormatting.RESET);
         }
         return stringBuilder.toString();
     }
 
     @NotNull
-    private static List<Component> stream(Component text) {
-        List<Component> stream = new ArrayList<>();
+    private static List<ITextComponent> stream(ITextComponent text) {
+        List<ITextComponent> stream = new ArrayList<>();
         stream.add(text);
 
-        for (Component sibling : text.getSiblings()) {
+        for (ITextComponent sibling : text.getSiblings()) {
             stream.addAll(stream(sibling));
         }
 
@@ -149,49 +149,49 @@ public final class TextUtils {
         StringBuilder stringBuilder = new StringBuilder();
 
         if (style.getColor() != null) {
-            ChatFormatting colorFormat = getLegacyColor(style.getColor().serialize());
+            TextFormatting colorFormat = getLegacyColor(style.getColor().getFriendlyName());
 
             if (colorFormat != null) {
                 stringBuilder.append(colorFormat);
             }
         }
 
-        if (style.isBold()) {
-            stringBuilder.append(ChatFormatting.BOLD);
+        if (style.getBold()) {
+            stringBuilder.append(TextFormatting.BOLD);
         }
-        if (style.isItalic()) {
-            stringBuilder.append(ChatFormatting.ITALIC);
+        if (style.getItalic()) {
+            stringBuilder.append(TextFormatting.ITALIC);
         }
-        if (style.isUnderlined()) {
-            stringBuilder.append(ChatFormatting.UNDERLINE);
+        if (style.getUnderlined()) {
+            stringBuilder.append(TextFormatting.UNDERLINE);
         }
-        if (style.isObfuscated()) {
-            stringBuilder.append(ChatFormatting.OBFUSCATED);
+        if (style.getObfuscated()) {
+            stringBuilder.append(TextFormatting.OBFUSCATED);
         }
-        if (style.isStrikethrough()) {
-            stringBuilder.append(ChatFormatting.STRIKETHROUGH);
+        if (style.getStrikethrough()) {
+            stringBuilder.append(TextFormatting.STRIKETHROUGH);
         }
         return stringBuilder.toString();
     }
 
-    private static ChatFormatting getLegacyColor(String colorName) {
+    private static TextFormatting getLegacyColor(String colorName) {
         return switch (colorName) {
-            case "black" -> ChatFormatting.BLACK;
-            case "dark_blue" -> ChatFormatting.DARK_BLUE;
-            case "dark_green" -> ChatFormatting.DARK_GREEN;
-            case "dark_aqua" -> ChatFormatting.DARK_AQUA;
-            case "dark_red" -> ChatFormatting.DARK_RED;
-            case "dark_purple" -> ChatFormatting.DARK_PURPLE;
-            case "gold" -> ChatFormatting.GOLD;
-            case "gray" -> ChatFormatting.GRAY;
-            case "dark_gray" -> ChatFormatting.DARK_GRAY;
-            case "blue" -> ChatFormatting.BLUE;
-            case "green" -> ChatFormatting.GREEN;
-            case "aqua" -> ChatFormatting.AQUA;
-            case "red" -> ChatFormatting.RED;
-            case "light_purple" -> ChatFormatting.LIGHT_PURPLE;
-            case "yellow" -> ChatFormatting.YELLOW;
-            case "white" -> ChatFormatting.WHITE;
+            case "black" -> TextFormatting.BLACK;
+            case "dark_blue" -> TextFormatting.DARK_BLUE;
+            case "dark_green" -> TextFormatting.DARK_GREEN;
+            case "dark_aqua" -> TextFormatting.DARK_AQUA;
+            case "dark_red" -> TextFormatting.DARK_RED;
+            case "dark_purple" -> TextFormatting.DARK_PURPLE;
+            case "gold" -> TextFormatting.GOLD;
+            case "gray" -> TextFormatting.GRAY;
+            case "dark_gray" -> TextFormatting.DARK_GRAY;
+            case "blue" -> TextFormatting.BLUE;
+            case "green" -> TextFormatting.GREEN;
+            case "aqua" -> TextFormatting.AQUA;
+            case "red" -> TextFormatting.RED;
+            case "light_purple" -> TextFormatting.LIGHT_PURPLE;
+            case "yellow" -> TextFormatting.YELLOW;
+            case "white" -> TextFormatting.WHITE;
             default -> null;
         };
     }

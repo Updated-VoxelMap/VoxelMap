@@ -42,14 +42,14 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
-import net.minecraft.SharedConstants;
-import net.minecraft.network.chat.TranslatableComponent;
-import net.minecraft.network.chat.TextComponent;
-import net.minecraft.network.chat.ClickEvent;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
-import net.minecraft.network.chat.Style;
-import net.minecraft.network.chat.TextColor;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.text.Style;
+import net.minecraft.util.text.TextComponentString;
+import net.minecraft.util.text.TextComponentTranslation;
+import net.minecraft.util.text.TextFormatting;
+import net.minecraft.util.text.event.ClickEvent;
+import net.minecraft.util.text.event.HoverEvent;
+import net.minecraftforge.common.ForgeVersion;
 import org.apache.logging.log4j.Level;
 import org.jetbrains.annotations.Nullable;
 
@@ -73,8 +73,8 @@ public class ModrinthUpdateChecker {
     @Nullable
     private final String minecraftVersion;
 
-    private static final int green = 0xA8E6CF;
-    private static final int red = 0xFF9AA2;
+    private static final TextFormatting green = TextFormatting.GREEN;
+    private static final TextFormatting red = TextFormatting.RED;
 
     /**
      * Data we need for update UI:
@@ -251,30 +251,30 @@ public class ModrinthUpdateChecker {
      * <p>
      * It respects multi-line changelog strings by splitting on line separators.
      */
-    public static Component buildAggregatedChangelogHover(List<VersionInfo> updates) {
+    public static ITextComponent buildAggregatedChangelogHover(List<VersionInfo> updates) {
         if (updates == null || updates.isEmpty()) {
-            return new TranslatableComponent("voxelmap.update.noChangelogAvailable");
+            return new TextComponentTranslation("voxelmap.update.noChangelogAvailable");
         }
 
-        Component out = new TranslatableComponent("voxelmap.update.changes").setStyle(Style.EMPTY.withColor(TextColor.fromRgb(red))).append("\n");
+        ITextComponent out = new TextComponentTranslation("voxelmap.update.changes").setStyle(new Style().setColor(red)).appendText("\n");
 
         for (int i = 0; i < updates.size(); i++) {
             VersionInfo v = updates.get(i);
 
-            if (i > 0) out = out.copy().append(new TextComponent("\n"));
+            if (i > 0) out = out.createCopy().appendSibling(new TextComponentString("\n"));
 
-            out = out.copy().append(new TextComponent(v.version() + ":").setStyle(Style.EMPTY.withColor(TextColor.fromRgb(red))));
+            out = out.createCopy().appendSibling(new TextComponentString(v.version() + ":").setStyle(new Style().setColor(red)));
 
             String changelog = (v.changelog() == null) ? "" : v.changelog();
             String[] lines = changelog.split("\\R", -1);
 
             if (lines.length == 0 || (lines.length == 1 && lines[0].trim().isEmpty())) {
-                out = out.copy().append(new TextComponent("\n ").append(new TranslatableComponent("voxelmap.update.noChangelogProvided")).setStyle(Style.EMPTY.withColor(TextColor.fromRgb(green))));
+                out = out.createCopy().appendSibling(new TextComponentString("\n ").appendSibling(new TextComponentTranslation("voxelmap.update.noChangelogProvided")).setStyle(new Style().setColor(green)));
                 continue;
             }
 
             for (String line : lines) {
-                out = out.copy().append(new TextComponent("\n " + line).setStyle(Style.EMPTY.withColor(TextColor.fromRgb(green))));
+                out = out.createCopy().appendSibling(new TextComponentString("\n " + line).setStyle(new Style().setColor(green)));
             }
         }
 
@@ -289,7 +289,7 @@ public class ModrinthUpdateChecker {
 
         if (modVersion == null) return;
 
-        String mcVersion = SharedConstants.getCurrentVersion().getName();
+        String mcVersion = ForgeVersion.mcVersion;
 
         new ModrinthUpdateChecker("voxelmap-updated", MultiLoaderManager.getModApiBridge().getModLoader(), mcVersion).checkUpdates(modVersion, result -> {
             if (!shouldNotifyAboutUpdate(modVersion, result)) {
@@ -298,14 +298,14 @@ public class ModrinthUpdateChecker {
             }
 
             String url = "https://modrinth.com/mod/voxelmap-updated/version/" + result.latestVersion();
-            Component prefix = new TranslatableComponent("voxelmap.update.prefix", result.latestVersion()).setStyle(Style.EMPTY.withColor(TextColor.fromRgb(green)));
-            Component suffix = new TranslatableComponent("voxelmap.update.suffix").setStyle(Style.EMPTY.withColor(TextColor.fromRgb(green)));
-            Component hover = buildAggregatedChangelogHover(result.updates());
-            Style linkStyle = Style.EMPTY.withColor(TextColor.fromRgb(red)).withUnderlined(true).withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, url)).withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hover));
+            ITextComponent prefix = new TextComponentTranslation("voxelmap.update.prefix", result.latestVersion()).setStyle(new Style().setColor(green));
+            ITextComponent suffix = new TextComponentTranslation("voxelmap.update.suffix").setStyle(new Style().setColor(green));
+            ITextComponent hover = buildAggregatedChangelogHover(result.updates());
+            Style linkStyle = new Style().setColor(red).setUnderlined(true).setClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, url)).setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hover));
 
-            Component link = new TranslatableComponent("voxelmap.update.link").setStyle(linkStyle);
-            Component msg = prefix.copy().append(link).append(suffix);
-            VoxelConstants.getMinecraft().execute(() -> VoxelConstants.getMinecraft().gui.getChat().addMessage(msg));
+            ITextComponent link = new TextComponentTranslation("voxelmap.update.link").setStyle(linkStyle);
+            ITextComponent msg = prefix.createCopy().appendSibling(link).appendSibling(suffix);
+            VoxelConstants.getMinecraft().addScheduledTask(() -> VoxelConstants.getMinecraft().ingameGUI.getChatGUI().printChatMessage(msg));
         });
     }
 }

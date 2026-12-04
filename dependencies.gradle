@@ -1,0 +1,10 @@
+dependencies {
+    shadowImplementation("de.voxelmap:voxelconfig-mc1.7.10:1.0.2")
+    shadowImplementation("org.joml:joml:1.10.5")
+    compileOnly("org.jetbrains:annotations:26.0.2")
+    testImplementation(platform("org.junit:junit-bom:5.10.3"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testRuntimeOnly("org.lwjgl.lwjgl:lwjgl:2.9.4-nightly-20150209")
+    testRuntimeOnly("org.lwjgl.lwjgl:lwjgl_util:2.9.4-nightly-20150209")
+}

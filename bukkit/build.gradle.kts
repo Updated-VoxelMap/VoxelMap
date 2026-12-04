@@ -3,27 +3,49 @@ plugins {
     id("com.gradleup.shadow")
 }
 
-val spigotApiVersion: String by rootProject.extra
-val fullVersion: String by rootProject.extra
+version = "1.7.10-1.17.0"
 
 base {
     archivesName.set("voxelmap-bukkit")
 }
 
+repositories {
+    mavenLocal()
+    mavenCentral()
+    maven("https://nexus.gtnewhorizons.com/repository/public/") {
+        content { includeGroup("com.github.GTNewHorizons") }
+    }
+}
+
+sourceSets {
+    main {
+        java.srcDir("../server-common/src/main/java")
+    }
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
 dependencies {
-    compileOnly("org.spigotmc:spigot-api:${spigotApiVersion}") {
+    compileOnly("org.bukkit:bukkit:1.7.10-R0.1-SNAPSHOT") {
         isTransitive = false
     }
     compileOnly("com.google.guava:guava:17.0")
-    implementation(project(":server-common"))
     implementation("com.google.code.gson:gson:2.8.0")
+    annotationProcessor("com.github.GTNewHorizons:jabel-javac-plugin:1.0.2-GTNH")
+    compileOnly("com.github.GTNewHorizons:jabel-javac-plugin:1.0.2-GTNH")
 }
 
 tasks {
+    withType<JavaCompile>().configureEach {
+        options.encoding = "UTF-8"
+        sourceCompatibility = "17"
+        options.release.set(8)
+    }
+
     processResources {
-        inputs.property("version", fullVersion)
+        inputs.property("version", project.version)
         filesMatching("plugin.yml") {
-            expand(mapOf("version" to fullVersion))
+            expand(mapOf("version" to project.version))
         }
     }
 

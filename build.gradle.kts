@@ -1,74 +1,97 @@
+import groovy.json.JsonSlurper
+
 plugins {
-    id("java")
-    id("gg.essential.loom") version ("0.10.0.+") apply (false)
-    id("dev.architectury.architectury-pack200") version ("0.1.3") apply (false)
-    id("com.gradleup.shadow") version ("8.3.9") apply (false)
+    id("com.gtnewhorizons.gtnhconvention")
 }
 
-val minecraftVersion by extra { "1.8.9" }
-val forgeVersion by extra { "11.15.1.2318-1.8.9" }
-val mcpMappings by extra { "22-1.8.9" }
-val spigotApiVersion by extra { "1.8.8-R0.1-SNAPSHOT" }
-val voxelConfigVersion by extra { "1.0.2" }
-val jomlVersion by extra { "1.10.5" }
-val voxelMapVersion by extra { "1.17.0" }
-
-val fullVersion by extra { "1.8.9-${voxelMapVersion}" }
-
-allprojects {
-    apply(plugin = "java")
-    apply(plugin = "maven-publish")
+base {
+    archivesName = "voxelmap-forge"
 }
 
-tasks.withType<JavaCompile> {
-    options.encoding = "UTF-8"
+sourceSets {
+    main {
+        java.setSrcDirs(listOf("common/src/main/java", "server-common/src/main/java", "forge/src/main/java"))
+        resources.setSrcDirs(listOf("common/src/main/resources", "forge/src/main/resources"))
+    }
+    test {
+        java.setSrcDirs(listOf("common/src/test/java", "server-common/src/test/java"))
+        resources.setSrcDirs(listOf("common/src/test/resources"))
+    }
 }
 
-tasks.jar {
-    enabled = false
-}
+val langDir = layout.buildDirectory.dir("generated/lang")
 
-subprojects {
-    apply(plugin = "maven-publish")
-
-    repositories {
-        mavenLocal()
-        mavenCentral()
-        maven {
-            url = uri("https://hub.spigotmc.org/nexus/content/repositories/snapshots/")
-            content {
-                includeGroup("org.spigotmc")
-                includeGroup("org.bukkit")
+val convertLang by tasks.registering {
+    val source = file("common/src/main/resources/assets/voxelmap/lang")
+    inputs.dir(source)
+    outputs.dir(langDir)
+    doLast {
+        val out = langDir.get().dir("assets/voxelmap/lang").asFile
+        out.deleteRecursively()
+        out.mkdirs()
+        source.listFiles { f -> f.name.endsWith(".json") }!!.forEach { file ->
+            @Suppress("UNCHECKED_CAST")
+            val entries = JsonSlurper().parse(file, "UTF-8") as Map<String, Any?>
+            val name = file.name.removeSuffix(".json").split("_", limit = 2).let { if (it.size == 2) it[0] + "_" + it[1].uppercase() else it[0] }
+            val text = entries.entries.joinToString("\n", postfix = "\n") { (key, value) ->
+                key + "=" + value.toString().replace("\n", "\\n")
             }
-        }
-        maven("https://nexus.gtnewhorizons.com/repository/public/") {
-            content { includeGroup("com.github.GTNewHorizons") }
+            out.resolve("$name.lang").writeText(text, Charsets.UTF_8)
         }
     }
+}
 
-    java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+tasks.processResources {
+    dependsOn(convertLang)
+    from(langDir)
+    exclude("assets/voxelmap/lang/*.json")
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
 
-    version = fullVersion
-    group = "com.mamiyaotaru"
-
-    tasks.matching { it.name == "compileJava" || it.name == "compileTestJava" }.withType<JavaCompile>().configureEach {
-        javaCompiler.set(javaToolchains.compilerFor { languageVersion.set(JavaLanguageVersion.of(17)) })
-        options.encoding = "UTF-8"
-        sourceCompatibility = "17"
-        options.release.set(8)
-        options.compilerArgs.addAll(listOf("-Xmaxerrs", "5000"))
+tasks.processTestResources {
+    from(file("common/src/main/resources")) {
+        include("assets/voxelmap/lang/*.json")
     }
+}
 
-    tasks.matching { it.name == "compileTestJava" }.withType<JavaCompile>().configureEach {
-        options.release.set(17)
+tasks.named<JavaCompile>("compileTestJava") {
+    javaCompiler.set(javaToolchains.compilerFor { languageVersion.set(JavaLanguageVersion.of(17)) })
+    sourceCompatibility = "17"
+    targetCompatibility = "17"
+    options.release.set(17)
+    options.annotationProcessorPath = files()
+    doFirst {
+        options.compilerArgs.removeIf { it.contains("jabel", ignoreCase = true) }
     }
+}
 
-    dependencies {
-        "annotationProcessor"("com.github.GTNewHorizons:jabel-javac-plugin:1.0.2-GTNH")
-        "compileOnly"("com.github.GTNewHorizons:jabel-javac-plugin:1.0.2-GTNH")
+tasks.test {
+    useJUnitPlatform()
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) })
+}
+
+tasks.named<com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar>("shadowJar") {
+    relocate("de.voxelmap.voxelconfig", "com.mamiyaotaru.voxelmap.shadow.voxelconfig")
+    relocate("org.joml", "com.mamiyaotaru.voxelmap.shadow.joml")
+    exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "META-INF/maven/**", "module-info.class")
+}
+
+tasks.register("writeClasspath") {
+    doLast {
+        layout.buildDirectory.file("compile_classpath.txt").get().asFile.writeText(sourceSets.main.get().compileClasspath.asPath)
+        layout.buildDirectory.file("test_classpath.txt").get().asFile.writeText(sourceSets.test.get().compileClasspath.asPath)
+        layout.buildDirectory.file("processor_path.txt").get().asFile.writeText(sourceSets.main.get().annotationProcessorPath.asPath)
     }
+}
 
-    tasks.withType<GenerateModuleMetadata>().configureEach {
-        enabled = false
+tasks.register("writeLaunch") {
+    dependsOn("classes", tasks.named("runClient").get().dependsOn, tasks.named("runServer").get().dependsOn)
+    doLast {
+        val java = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(8)) }.get().executablePath.asFile.absolutePath
+        for (side in listOf("client", "server")) {
+            val rc = tasks.named<JavaExec>("run" + side.replaceFirstChar { it.uppercase() }).get()
+            val cmd = listOf(java) + rc.allJvmArgs + listOf("-cp", rc.classpath.asPath, rc.mainClass.get()) + rc.args!!
+            layout.buildDirectory.file("launch_$side.txt").get().asFile.writeText(cmd.joinToString("\n"))
+        }
     }
 }

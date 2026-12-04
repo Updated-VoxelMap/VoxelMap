@@ -4,14 +4,12 @@ import java.util.UUID;
 import java.util.function.BiPredicate;
 
 import org.bukkit.Bukkit;
-import org.bukkit.GameMode;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
-import org.bukkit.event.player.PlayerGameModeChangeEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.server.PluginDisableEvent;
@@ -79,13 +77,6 @@ final class VoxelmapLivePlayers implements Listener, LivePlayerTracker.Access<Pl
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onGameModeChange(PlayerGameModeChangeEvent event) {
-        if (event.getNewGameMode() == GameMode.SPECTATOR && settings(event.getPlayer()).isHideSpectators()) {
-            removeEverywhere(event.getPlayer().getUniqueId());
-        }
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onTeleport(PlayerTeleportEvent event) {
         if (event.getTo() != null && event.getTo().getWorld() != null && !event.getTo().getWorld().equals(event.getFrom().getWorld())) {
             removeEverywhere(event.getPlayer().getUniqueId());
@@ -149,7 +140,7 @@ final class VoxelmapLivePlayers implements Listener, LivePlayerTracker.Access<Pl
 
     @Override
     public boolean spectator(Player player) {
-        return player.getGameMode() == GameMode.SPECTATOR;
+        return false;
     }
 
     @Override

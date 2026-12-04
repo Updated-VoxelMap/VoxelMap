@@ -10,7 +10,7 @@ import java.util.UUID;
 
 public final class OverlayPayloadEncoder {
     public static final int PROTOCOL_VERSION = 1;
-    public static final int MAX_PAYLOAD_BYTES = 32766;
+    public static final int MAX_PAYLOAD_BYTES = 32000;
     public static final int MAX_ICON_CHUNK_BYTES = 30000;
     private static final int HEADER_RESERVE = 1 + 5;
 

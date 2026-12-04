@@ -22,7 +22,7 @@ import com.mamiyaotaru.voxelmap.server.VoxelmapSettingsPayloadEncoder;
 import com.mamiyaotaru.voxelmap.server.overlay.OverlayConfigLoader;
 
 public final class VoxelmapBukkitPlugin extends JavaPlugin implements Listener, CommandExecutor {
-    static final String SETTINGS_CHANNEL = "voxelmap:settings";
+    static final String SETTINGS_CHANNEL = "voxelmap:setting";
 
     private VoxelmapServerConfigManager configManager;
     private VoxelmapOverlaySync overlaySync;

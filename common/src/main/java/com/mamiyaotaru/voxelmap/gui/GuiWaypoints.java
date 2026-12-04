@@ -13,13 +13,11 @@ import com.mamiyaotaru.voxelmap.util.Waypoint;
 import java.util.Optional;
 import java.util.Random;
 import java.util.TreeSet;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.CharacterEvent;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.chat.Component;
@@ -95,7 +93,7 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
         addRenderableWidget(buttonHighlight = new Button.Builder(Component.translatable("minimap.waypoints.highlight"), button -> setHighlightedWaypoint()).bounds(getWidth() / 2 + 80, getHeight() - 50, 74, 20).build());
         addRenderableWidget(buttonTeleport = new Button.Builder(Component.translatable("minimap.waypoints.teleportTo"), button -> teleportClicked()).bounds(getWidth() / 2 - 154, getHeight() - 26, 74, 20).build());
         addRenderableWidget(buttonShare = new Button.Builder(Component.translatable("minimap.waypoints.share"), button -> CommandUtils.sendWaypoint(selectedWaypoint)).bounds(getWidth() / 2 - 76, getHeight() - 26, 74, 20).build());
-        addRenderableWidget(new Button.Builder(Component.translatable("menu.options"), button -> VoxelConstants.getMinecraft().gui.setScreen(new GuiMinimapOptions(this, "waypoints"))).bounds(getWidth() / 2 + 2, getHeight() - 26, 74, 20).build());
+        addRenderableWidget(new Button.Builder(Component.translatable("menu.options"), button -> VoxelConstants.getMinecraft().setScreen(new GuiMinimapOptions(this, "waypoints"))).bounds(getWidth() / 2 + 2, getHeight() - 26, 74, 20).build());
         addRenderableWidget(new Button.Builder(Component.translatable("gui.done"), button -> onClose()).bounds(getWidth() / 2 + 80, getHeight() - 26, 74, 20).build());
 
         boolean isSomethingSelected = selectedWaypoint != null;
@@ -153,18 +151,18 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
             Component affirm = Component.translatable("selectServer.deleteButton");
             Component deny = Component.translatable("gui.cancel");
 
-            VoxelConstants.getMinecraft().gui.setScreen(new ConfirmScreen(this, title, explanation, affirm, deny));
+            VoxelConstants.getMinecraft().setScreen(new ConfirmScreen(this, title, explanation, affirm, deny));
         }
     }
 
     private void teleportClicked() {
         boolean hasCeiling = VoxelConstants.getPlayer().level().dimensionType().hasCeiling();
-        int minY = VoxelConstants.getPlayer().level().getMinY();
-        int maxY = VoxelConstants.getPlayer().level().getMaxY();
+        int minY = VoxelConstants.getPlayer().level().getMinBuildHeight();
+        int maxY = (VoxelConstants.getPlayer().level().getMaxBuildHeight() - 1);
         int targetY = selectedWaypoint.getY() > minY ? selectedWaypoint.getY() : (!hasCeiling ? maxY : 64);
 
         VoxelConstants.playerRunTeleportCommand(selectedWaypoint.getX(), targetY, selectedWaypoint.getZ());
-        VoxelConstants.getMinecraft().gui.setScreen(null);
+        VoxelConstants.getMinecraft().setScreen(null);
     }
 
     protected void sortClicked(int id) {
@@ -191,7 +189,7 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
                 selectedWaypoint = null;
             }
 
-            VoxelConstants.getMinecraft().gui.setScreen(this);
+            VoxelConstants.getMinecraft().setScreen(this);
         }
 
         if (editClicked) {
@@ -200,7 +198,7 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
                 waypointManager.saveWaypoints();
             }
 
-            VoxelConstants.getMinecraft().gui.setScreen(this);
+            VoxelConstants.getMinecraft().setScreen(this);
         }
 
         if (addClicked) {
@@ -210,7 +208,7 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
                 setSelectedWaypoint(newWaypoint);
             }
 
-            VoxelConstants.getMinecraft().gui.setScreen(this);
+            VoxelConstants.getMinecraft().setScreen(this);
         }
 
     }
@@ -237,7 +235,7 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
 
     protected void editWaypoint(Waypoint waypoint) {
         editClicked = true;
-        VoxelConstants.getMinecraft().gui.setScreen(new GuiAddWaypoint(this, waypoint, true));
+        VoxelConstants.getMinecraft().setScreen(new GuiAddWaypoint(this, waypoint, true));
     }
 
     protected void addWaypoint() {
@@ -264,7 +262,7 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
         int scaledY = (int) (GameVariableAccessShim.yCoord() * 1.0F);
         newWaypoint = new Waypoint("", scaledX, scaledZ, scaledY, true, r, g, b, "", VoxelConstants.getVoxelMapInstance().getWaypointManager().getCurrentSubworldDescriptor(false), dimensions);
 
-        VoxelConstants.getMinecraft().gui.setScreen(new GuiAddWaypoint(this, newWaypoint, false));
+        VoxelConstants.getMinecraft().setScreen(new GuiAddWaypoint(this, newWaypoint, false));
     }
 
     protected void toggleWaypointVisibility() {
@@ -273,13 +271,13 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         tooltip = null;
 
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        super.render(graphics, mouseX, mouseY, delta);
 
-        graphics.centeredText(getFont(), screenTitle, getWidth() / 2, 20, 0xFFFFFFFF);
-        graphics.text(getFont(), I18n.get("minimap.waypoints.filter") + ":", getWidth() / 2 - 153, getHeight() - 73, 0xFFA0A0A0);
+        graphics.drawCenteredString(getFont(), screenTitle, getWidth() / 2, 20, 0xFFFFFFFF);
+        graphics.drawString(getFont(), I18n.get("minimap.waypoints.filter") + ":", getWidth() / 2 - 153, getHeight() - 73, 0xFFA0A0A0);
 
         if (tooltip != null) {
             renderTooltip(graphics, tooltip, mouseX, mouseY);
@@ -287,28 +285,28 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
     }
 
     @Override
-    public boolean keyPressed(KeyEvent keyEvent) {
-        if (selectedWaypoint != null && keyEvent.key() == InputConstants.KEY_DELETE && (getFocused() != filter || filter.getValue().isEmpty())) {
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (selectedWaypoint != null && keyCode == InputConstants.KEY_DELETE && (getFocused() != filter || filter.getValue().isEmpty())) {
             deleteClicked();
             return true;
         }
-        if (selectedWaypoint != null && keyEvent.isConfirmation() && !(getFocused() instanceof Button)) {
+        if (selectedWaypoint != null && (keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER) && !(getFocused() instanceof Button)) {
             editWaypoint(selectedWaypoint);
             return true;
         }
-        if (keyEvent.shortcutKey() == InputConstants.KEYCODE_F && keyEvent.hasControlDownWithQuirk()) {
+        if (keyCode == InputConstants.KEY_F && Screen.hasControlDown()) {
             setFocused(filter);
             return true;
         }
-        return super.keyPressed(keyEvent);
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
-    public boolean charTyped(CharacterEvent characterEvent) {
-        if (getFocused() != filter && !Character.isWhitespace(characterEvent.codepoint())) {
+    public boolean charTyped(char codePoint, int modifiers) {
+        if (getFocused() != filter && !Character.isWhitespace(codePoint)) {
             setFocused(filter);
         }
-        return super.charTyped(characterEvent);
+        return super.charTyped(codePoint, modifiers);
     }
 
     protected void setTooltip(Component tooltip) {
@@ -323,7 +321,7 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
         }
 
         try {
-            return integratedServer.get().getPlayerList().isOp(VoxelConstants.getPlayer().nameAndId());
+            return integratedServer.get().getPlayerList().isOp(VoxelConstants.getPlayer().getGameProfile());
         } catch (RuntimeException exception) {
             return integratedServer.get().getWorldData().isAllowCommands();
         }

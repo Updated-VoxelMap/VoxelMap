@@ -14,14 +14,13 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Iterator;
 import net.minecraft.client.GameNarrator;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractSelectionList;
+import net.minecraft.client.gui.GuiGraphics;
+import com.mamiyaotaru.voxelmap.gui.overridden.VoxelMapSelectionList;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
-class GuiListWaypoints extends AbstractSelectionList<GuiListWaypoints.WaypointItem> {
+class GuiListWaypoints extends VoxelMapSelectionList<GuiListWaypoints.WaypointItem> {
     private final ArrayList<WaypointItem> waypoints;
     private ArrayList<?> waypointsFiltered;
     private final GuiWaypoints parentGui;
@@ -57,7 +56,7 @@ class GuiListWaypoints extends AbstractSelectionList<GuiListWaypoints.WaypointIt
         super.setSelected(entry);
         if (getSelected() != null) {
             GameNarrator narratorManager = new GameNarrator(VoxelConstants.getMinecraft());
-            narratorManager.sayChatQueued(Component.translatable("narrator.select", getSelected().waypoint.name));
+            narratorManager.sayChat(Component.translatable("narrator.select", getSelected().waypoint.name));
         }
 
         parentGui.setSelectedWaypoint(entry.waypoint);
@@ -112,14 +111,14 @@ class GuiListWaypoints extends AbstractSelectionList<GuiListWaypoints.WaypointIt
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean doubleClick) {
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
         doubleClicked = System.currentTimeMillis() - lastClicked < 250L;
         lastClicked = System.currentTimeMillis();
 
-        return super.mouseClicked(mouseButtonEvent, doubleClick);
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    public class WaypointItem extends AbstractSelectionList.Entry<WaypointItem> implements Comparable<WaypointItem> {
+    public class WaypointItem extends VoxelMapSelectionList.Entry<WaypointItem> implements Comparable<WaypointItem> {
         private final GuiWaypoints parentGui;
         private final Waypoint waypoint;
         private final GuiIconButton waypointIcon;
@@ -128,14 +127,14 @@ class GuiListWaypoints extends AbstractSelectionList<GuiListWaypoints.WaypointIt
         protected WaypointItem(GuiWaypoints waypointScreen, Waypoint waypoint) {
             parentGui = waypointScreen;
             this.waypoint = waypoint;
-            waypointIcon = new GuiIconButton(getX() + 2, getY(), 18, 18, (_) -> parentGui.setHighlightedWaypoint());
-            waypointToggle = new GuiIconButton(getX() + getWidth() - 20, getY(), 18, 18, (_) -> parentGui.toggleWaypointVisibility());
+            waypointIcon = new GuiIconButton(getX() + 2, getY(), 18, 18, (ignored) -> parentGui.setHighlightedWaypoint());
+            waypointToggle = new GuiIconButton(getX() + getWidth() - 20, getY(), 18, 18, (ignored) -> parentGui.toggleWaypointVisibility());
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void renderContent(GuiGraphics graphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
             int color = waypoint.getUnifiedColor();
-            graphics.centeredText(parentGui.getFont(), waypoint.name, parentGui.getWidth() / 2, getY() + 5, color);
+            graphics.drawCenteredString(parentGui.getFont(), waypoint.name, parentGui.getWidth() / 2, getY() + 5, color);
 
             Sprite icon = textureAtlas.getAtlasSprite("selectable/" + waypoint.imageSuffix);
             if (icon == textureAtlas.getMissingImage()) {
@@ -143,16 +142,16 @@ class GuiListWaypoints extends AbstractSelectionList<GuiListWaypoints.WaypointIt
             }
             waypointIcon.setPosition(getX() + 2, getY());
             waypointIcon.setIcon(icon, color);
-            waypointIcon.extractRenderState(graphics, mouseX, mouseY, tickDelta);
+            waypointIcon.render(graphics, mouseX, mouseY, tickDelta);
             if (waypoint == parentGui.highlightedWaypoint) {
                 waypointIcon.setIcon(textureAtlas.getAtlasSprite("marker/target"), 0xFFFF0000);
-                waypointIcon.extractRenderState(graphics, mouseX, mouseY, tickDelta);
+                waypointIcon.render(graphics, mouseX, mouseY, tickDelta);
             }
 
-            Identifier toggleIcon = waypoint.enabled ? VoxelConstants.getCheckMarkerTexture() : VoxelConstants.getCrossMarkerTexture();
+            ResourceLocation toggleIcon = waypoint.enabled ? VoxelConstants.getCheckMarkerTexture() : VoxelConstants.getCrossMarkerTexture();
             waypointToggle.setPosition(getX() + getWidth() - 20, getY());
             waypointToggle.setIcon(toggleIcon, 0xFFFFFFFF);
-            waypointToggle.extractRenderState(graphics, mouseX, mouseY, tickDelta);
+            waypointToggle.render(graphics, mouseX, mouseY, tickDelta);
 
             if (waypointIcon.isMouseOver(mouseX, mouseY)) {
                 parentGui.setTooltip(waypoint == parentGui.highlightedWaypoint ? TOOLTIP_UNHIGHLIGHT : TOOLTIP_HIGHLIGHT);
@@ -167,15 +166,14 @@ class GuiListWaypoints extends AbstractSelectionList<GuiListWaypoints.WaypointIt
         }
 
         @Override
-        public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean doubleClick) {
-            double mouseY = mouseButtonEvent.y();
+        public boolean mouseClicked(double mouseX, double mouseY, int button) {
             if (mouseY < getY() || mouseY > getBottom()) {
                 return false;
             }
 
             setSelected(this);
 
-            boolean clicked = waypointIcon.mouseClicked(mouseButtonEvent, doubleClick) || waypointToggle.mouseClicked(mouseButtonEvent, doubleClick);
+            boolean clicked = waypointIcon.mouseClicked(mouseX, mouseY, button) || waypointToggle.mouseClicked(mouseX, mouseY, button);
 
             if (!clicked && doubleClicked) {
                 parentGui.editWaypoint(parentGui.selectedWaypoint);

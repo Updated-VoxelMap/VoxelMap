@@ -1,10 +1,9 @@
 package com.mamiyaotaru.voxelmap.gui.overridden;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
-import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import java.util.ArrayList;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 
 public class Popup {
     private final Font fontRendererObj;
@@ -82,8 +81,8 @@ public class Popup {
         return this.shouldClose;
     }
 
-    public void drawPopup(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        graphics.pose().pushMatrix();
+    public void drawPopup(GuiGraphics graphics, int mouseX, int mouseY) {
+        graphics.pose().pushPose();
         MenuStyle.panel(graphics, this.x, this.y, this.w, this.h);
 
         for (int t = 0; t < this.entries.length; ++t) {
@@ -92,12 +91,12 @@ public class Popup {
                 MenuStyle.hoverRow(graphics, this.x + 1, this.y + t * 20 + 1, this.w - 2, 18);
             }
             if (hover) {
-                graphics.requestCursor(CursorTypes.POINTING_HAND);
+                CursorTypes.request(CursorTypes.POINTING_HAND);
             }
             int color = !this.entries[t].enabled ? 0xFFA0A0A0 : (hover ? 0xFFFFFFA0 : 0xFFE0E0E0);
-            graphics.text(this.fontRendererObj, this.entries[t].name, (this.x + this.padding), (this.y + this.padding + t * 20), color);
+            graphics.drawString(this.fontRendererObj, this.entries[t].name, (this.x + this.padding), (this.y + this.padding + t * 20), color);
         }
-        graphics.pose().popMatrix();
+        graphics.pose().popPose();
     }
 
     public static class PopupEntry {

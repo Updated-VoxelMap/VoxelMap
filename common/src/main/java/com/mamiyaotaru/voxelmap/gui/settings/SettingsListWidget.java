@@ -12,8 +12,8 @@ import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractSelectionList;
+import net.minecraft.client.gui.GuiGraphics;
+import com.mamiyaotaru.voxelmap.gui.overridden.VoxelMapSelectionList;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -21,13 +21,10 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.input.CharacterEvent;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
-public final class SettingsListWidget extends AbstractSelectionList<SettingsListWidget.Entry> {
+public final class SettingsListWidget extends VoxelMapSelectionList<SettingsListWidget.Entry> {
     private static final int OPTION_HEIGHT = 28;
     private static final int HEADER_HEIGHT = 24;
     private final GuiMinimapOptions screen;
@@ -81,20 +78,20 @@ public final class SettingsListWidget extends AbstractSelectionList<SettingsList
     }
 
     @Override
-    public boolean keyPressed(KeyEvent event) {
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (editingKey != null) {
             MapSettingsManager map = VoxelConstants.getVoxelMapInstance().getMapOptions();
-            if (event.key() == InputConstants.KEY_ESCAPE) {
+            if (keyCode == InputConstants.KEY_ESCAPE) {
                 if (!editingKey.same(map.keyBindMenu))
                     map.setKeyBinding(editingKey, InputConstants.UNKNOWN);
             } else {
-                map.setKeyBinding(editingKey, InputConstants.getKey(event));
+                map.setKeyBinding(editingKey, InputConstants.getKey(keyCode, scanCode));
             }
             editingKey = null;
             KeyMapping.resetMapping();
             return true;
         }
-        return super.keyPressed(event);
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     public boolean isEditingKey() {
@@ -113,14 +110,14 @@ public final class SettingsListWidget extends AbstractSelectionList<SettingsList
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (editingKey != null) {
-            VoxelConstants.getVoxelMapInstance().getMapOptions().setKeyBinding(editingKey, InputConstants.Type.MOUSE.getOrCreate(event.button()));
+            VoxelConstants.getVoxelMapInstance().getMapOptions().setKeyBinding(editingKey, InputConstants.Type.MOUSE.getOrCreate(button));
             editingKey = null;
             KeyMapping.resetMapping();
             return true;
         }
-        return super.mouseClicked(event, doubleClick);
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     public void commitPendingText() {
@@ -130,7 +127,7 @@ public final class SettingsListWidget extends AbstractSelectionList<SettingsList
         }
     }
 
-    public abstract static class Entry extends AbstractSelectionList.Entry<Entry> {
+    public abstract static class Entry extends VoxelMapSelectionList.Entry<Entry> {
     }
 
     private final class GroupEntry extends Entry {
@@ -141,9 +138,9 @@ public final class SettingsListWidget extends AbstractSelectionList<SettingsList
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float delta) {
+        public void renderContent(GuiGraphics graphics, int mouseX, int mouseY, boolean hovered, float delta) {
             graphics.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight() - 2, 0xAA202020);
-            graphics.text(screen.getFont(), title.copy().withStyle(ChatFormatting.BOLD), getX() + 8, getY() + 7, 0xFFFFFFFF);
+            graphics.drawString(screen.getFont(), title.copy().withStyle(ChatFormatting.BOLD), getX() + 8, getY() + 7, 0xFFFFFFFF);
         }
     }
 
@@ -155,8 +152,8 @@ public final class SettingsListWidget extends AbstractSelectionList<SettingsList
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float delta) {
-            graphics.text(screen.getFont(), text, getX() + 10, getY() + 7, 0xFFA0A0A0);
+        public void renderContent(GuiGraphics graphics, int mouseX, int mouseY, boolean hovered, float delta) {
+            graphics.drawString(screen.getFont(), text, getX() + 10, getY() + 7, 0xFFA0A0A0);
         }
     }
 
@@ -184,7 +181,7 @@ public final class SettingsListWidget extends AbstractSelectionList<SettingsList
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float delta) {
+        public void renderContent(GuiGraphics graphics, int mouseX, int mouseY, boolean hovered, float delta) {
             boolean enabled = option.enabled();
             int indent = option.indentation() * 12;
             int controlWidth = Math.clamp(getWidth() / 2, 105, 190);
@@ -208,8 +205,8 @@ public final class SettingsListWidget extends AbstractSelectionList<SettingsList
             int labelColor = enabled ? 0xFFFFFFFF : 0xFF808080;
             int labelMaxWidth = control.getX() - getX() - 20 - indent;
             String label = screen.getFont().plainSubstrByWidth(option.name().getString(), Math.max(20, labelMaxWidth));
-            graphics.text(screen.getFont(), label, getX() + 10 + indent, getY() + 10, labelColor);
-            control.extractRenderState(graphics, mouseX, mouseY, delta);
+            graphics.drawString(screen.getFont(), label, getX() + 10 + indent, getY() + 10, labelColor);
+            control.render(graphics, mouseX, mouseY, delta);
         }
 
         @Override
@@ -218,28 +215,28 @@ public final class SettingsListWidget extends AbstractSelectionList<SettingsList
         }
 
         @Override
-        public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-            return control.mouseClicked(event, doubleClick);
+        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            return control.mouseClicked(mouseX, mouseY, button);
         }
 
         @Override
-        public boolean mouseReleased(MouseButtonEvent event) {
-            return control.mouseReleased(event);
+        public boolean mouseReleased(double mouseX, double mouseY, int button) {
+            return control.mouseReleased(mouseX, mouseY, button);
         }
 
         @Override
-        public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-            return control.mouseDragged(event, dx, dy);
+        public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
+            return control.mouseDragged(mouseX, mouseY, button, dx, dy);
         }
 
         @Override
-        public boolean keyPressed(KeyEvent event) {
-            return control.keyPressed(event);
+        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+            return control.keyPressed(keyCode, scanCode, modifiers);
         }
 
         @Override
-        public boolean charTyped(CharacterEvent event) {
-            return control.charTyped(event);
+        public boolean charTyped(char codePoint, int modifiers) {
+            return control.charTyped(codePoint, modifiers);
         }
     }
 
@@ -314,13 +311,13 @@ public final class SettingsListWidget extends AbstractSelectionList<SettingsList
         }
 
         @Override
-        public boolean keyPressed(KeyEvent event) {
-            if (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER) {
+        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+            if (keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER) {
                 commit();
                 setFocused(false);
                 return true;
             }
-            return super.keyPressed(event);
+            return super.keyPressed(keyCode, scanCode, modifiers);
         }
     }
 
@@ -339,7 +336,7 @@ public final class SettingsListWidget extends AbstractSelectionList<SettingsList
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float delta) {
+        public void renderContent(GuiGraphics graphics, int mouseX, int mouseY, boolean hovered, float delta) {
             int resetWidth = Math.min(70, Math.max(48, getWidth() / 6));
             int bindWidth = Math.min(150, Math.max(80, getWidth() / 3));
             resetButton.setRectangle(resetWidth, 20, getX() + getWidth() - resetWidth - 8, getY() + 4);
@@ -359,9 +356,9 @@ public final class SettingsListWidget extends AbstractSelectionList<SettingsList
             bindButton.setMessage(keyText);
             int labelWidth = bindButton.getX() - getX() - 16;
             String label = screen.getFont().plainSubstrByWidth(Component.translatable(mapping.getName()).getString(), Math.max(20, labelWidth));
-            graphics.text(screen.getFont(), label, getX() + 10, getY() + 10, 0xFFFFFFFF);
-            bindButton.extractRenderState(graphics, mouseX, mouseY, delta);
-            resetButton.extractRenderState(graphics, mouseX, mouseY, delta);
+            graphics.drawString(screen.getFont(), label, getX() + 10, getY() + 10, 0xFFFFFFFF);
+            bindButton.render(graphics, mouseX, mouseY, delta);
+            resetButton.render(graphics, mouseX, mouseY, delta);
         }
 
         @Override
@@ -371,8 +368,8 @@ public final class SettingsListWidget extends AbstractSelectionList<SettingsList
         }
 
         @Override
-        public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-            return bindButton.mouseClicked(event, doubleClick) || resetButton.mouseClicked(event, doubleClick);
+        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            return bindButton.mouseClicked(mouseX, mouseY, button) || resetButton.mouseClicked(mouseX, mouseY, button);
         }
     }
 

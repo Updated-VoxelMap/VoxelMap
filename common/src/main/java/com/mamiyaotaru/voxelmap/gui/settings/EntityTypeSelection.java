@@ -3,7 +3,7 @@ package com.mamiyaotaru.voxelmap.gui.settings;
 import com.mamiyaotaru.voxelmap.util.VoxelMapMobCategory;
 import java.util.Locale;
 import java.util.Set;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 public final class EntityTypeSelection {
     private EntityTypeSelection() {
@@ -22,7 +22,7 @@ public final class EntityTypeSelection {
                 || registryId.toLowerCase(Locale.ROOT).contains(normalizedQuery);
     }
 
-    public static boolean toggleHidden(Set<Identifier> hiddenMobs, Identifier id) {
+    public static boolean toggleHidden(Set<ResourceLocation> hiddenMobs, ResourceLocation id) {
         if (hiddenMobs.remove(id))
             return true;
         hiddenMobs.add(id);

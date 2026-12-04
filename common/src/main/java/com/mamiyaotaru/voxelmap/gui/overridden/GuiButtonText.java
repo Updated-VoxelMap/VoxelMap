@@ -2,15 +2,12 @@ package com.mamiyaotaru.voxelmap.gui.overridden;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.input.CharacterEvent;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-public class GuiButtonText extends Button.Plain {
+public class GuiButtonText extends Button {
     private boolean editing;
     private final EditBox textField;
 
@@ -21,17 +18,17 @@ public class GuiButtonText extends Button.Plain {
 
 
     @Override
-    public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         if (editing) {
-            textField.extractRenderState(graphics, mouseX, mouseY, delta);
+            textField.render(graphics, mouseX, mouseY, delta);
             return;
         }
-        super.extractContents(graphics, mouseX, mouseY, delta);
+        super.renderWidget(graphics, mouseX, mouseY, delta);
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean doubleClick) {
-        boolean pressed = super.mouseClicked(mouseButtonEvent, doubleClick);
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        boolean pressed = super.mouseClicked(mouseX, mouseY, button);
         this.setEditing(pressed);
         return pressed;
     }
@@ -51,13 +48,12 @@ public class GuiButtonText extends Button.Plain {
     }
 
     @Override
-    public boolean keyPressed(KeyEvent keyEvent) {
-        int keyCode = keyEvent.key();
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (!(editing)) {
-            return super.keyPressed(keyEvent);
+            return super.keyPressed(keyCode, scanCode, modifiers);
         }
         if (keyCode != InputConstants.KEY_RETURN && keyCode != InputConstants.KEY_NUMPADENTER && keyCode != InputConstants.KEY_TAB) {
-            return textField.keyPressed(keyEvent);
+            return textField.keyPressed(keyCode, scanCode, modifiers);
         }
 
         setEditing(false);
@@ -66,12 +62,12 @@ public class GuiButtonText extends Button.Plain {
 
 
     @Override
-    public boolean charTyped(CharacterEvent characterEvent) {
+    public boolean charTyped(char codePoint, int modifiers) {
         if (!(editing)) {
-            return super.charTyped(characterEvent);
+            return super.charTyped(codePoint, modifiers);
         }
-        if (characterEvent.codepoint() != '\r') {
-            return textField.charTyped(characterEvent);
+        if (codePoint != '\r') {
+            return textField.charTyped(codePoint, modifiers);
         }
 
         setEditing(false);

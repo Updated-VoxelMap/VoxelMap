@@ -27,7 +27,9 @@ public final class Tooltip {
     }
 
     static void queue(Tooltip tooltip) {
-        pending = tooltip;
+        if (pending == null) {
+            pending = tooltip;
+        }
     }
 
     static void clearPending() {

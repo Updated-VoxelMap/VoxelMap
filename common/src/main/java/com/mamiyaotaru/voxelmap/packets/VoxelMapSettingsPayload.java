@@ -2,6 +2,7 @@ package com.mamiyaotaru.voxelmap.packets;
 
 import com.google.gson.Gson;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
+import com.mamiyaotaru.voxelmap.overlay.LivePlayers;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
@@ -67,6 +68,33 @@ public record VoxelMapSettingsPayload(String settingsJson) implements CustomPack
                 case "worldmapAllowed" -> VoxelConstants.getVoxelMapInstance().getMapOptions().worldmapAllowed = (Boolean) value;
                 case "waypointsAllowed" -> VoxelConstants.getVoxelMapInstance().getMapOptions().waypointsAllowed = (Boolean) value;
                 case "deathWaypointAllowed" -> VoxelConstants.getVoxelMapInstance().getMapOptions().deathWaypointAllowed = (Boolean) value;
+                case "regionsAllowed" -> VoxelConstants.getVoxelMapInstance().getMapOptions().regionsAllowed = (Boolean) value;
+                case "markersAllowed" -> VoxelConstants.getVoxelMapInstance().getMapOptions().markersAllowed = (Boolean) value;
+                case "livePlayers" -> {
+                    if (!Boolean.TRUE.equals(value)) {
+                        Minecraft.getInstance().execute(LivePlayers::clear);
+                    }
+                }
+                case "minimapCacheAllowed" -> VoxelConstants.getVoxelMapInstance().getMapOptions().minimapCacheAllowed = (Boolean) value;
+                case "caveViewAllowed" -> VoxelConstants.getVoxelMapInstance().getMapOptions().caveViewAllowed = (Boolean) value;
+                case "map3dAllowed" -> VoxelConstants.getVoxelMapInstance().getMapOptions().map3dAllowed = (Boolean) value;
+                case "netherScale" -> {
+                    if (value == null) {
+                        VoxelConstants.getVoxelMapInstance().getMapOptions().serverNetherScale = null;
+                    } else if (value instanceof Number number && number.doubleValue() > 0.0) {
+                        VoxelConstants.getVoxelMapInstance().getMapOptions().serverNetherScale = number.doubleValue();
+                    } else {
+                        VoxelConstants.getLogger().warn("Invalid nether scale: " + value);
+                    }
+                }
+                case "worldDisplayName" -> {
+                    if (value == null || value instanceof String) {
+                        String displayName = (String) value;
+                        Minecraft.getInstance().execute(() -> VoxelConstants.getVoxelMapInstance().getMapOptions().serverWorldDisplayName = displayName);
+                    } else {
+                        VoxelConstants.getLogger().warn("Invalid world display name: " + value);
+                    }
+                }
                 case "teleportCommand" -> VoxelConstants.getVoxelMapInstance().getMapOptions().serverTeleportCommand = (String) value;
                 default -> VoxelConstants.getLogger().warn("Unknown configuration option " + setting);
             }

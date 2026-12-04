@@ -1,6 +1,7 @@
 package com.mamiyaotaru.voxelmap.neoforge;
 
 import com.mamiyaotaru.voxelmap.multiloader.PacketBridge;
+import com.mamiyaotaru.voxelmap.packets.VoxelMapIconRequestPayload;
 import com.mamiyaotaru.voxelmap.packets.VoxelMapWorldIdPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -13,6 +14,14 @@ public class NeoForgePacketBridge implements PacketBridge {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
         if (connection instanceof ICommonPacketListener listener && listener.hasChannel(VoxelMapWorldIdPayload.PACKET_ID)) {
             ClientPacketDistributor.sendToServer(new VoxelMapWorldIdPayload(worldId));
+        }
+    }
+
+    @Override
+    public void sendIconRequest(byte[] data) {
+        ClientPacketListener connection = Minecraft.getInstance().getConnection();
+        if (connection instanceof ICommonPacketListener listener && listener.hasChannel(VoxelMapIconRequestPayload.PACKET_ID)) {
+            ClientPacketDistributor.sendToServer(new VoxelMapIconRequestPayload(data));
         }
     }
 }

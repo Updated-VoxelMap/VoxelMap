@@ -38,6 +38,10 @@ public final class VoxelmapServerConfigManager {
         return PACKET_GSON.toJson(activeConfig.createClientSettingsJson(worldId));
     }
 
+    public VoxelmapServerSettings effectiveSettings(String worldId) {
+        return activeConfig.effectiveSettings(worldId);
+    }
+
     public Path getConfigFile() {
         return configFile;
     }

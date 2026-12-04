@@ -9,7 +9,7 @@ import java.util.UUID;
 
 public final class OverlayPayloadEncoder {
     public static final int PROTOCOL_VERSION = 1;
-    public static final int MAX_PAYLOAD_BYTES = 1024 * 1024;
+    public static final int MAX_PAYLOAD_BYTES = 32766;
     public static final int MAX_ICON_CHUNK_BYTES = 30000;
     private static final int HEADER_RESERVE = 1 + 5;
 
@@ -128,28 +128,25 @@ public final class OverlayPayloadEncoder {
         op.writeString(region.tooltip());
         op.writeInt(region.fillArgb());
         op.writeInt(region.strokeArgb());
-        switch (region.shape()) {
-            case OverlayRegion.Rectangle rectangle -> {
-                op.out.write(0);
-                op.writeInt(rectangle.x1());
-                op.writeInt(rectangle.z1());
-                op.writeInt(rectangle.x2());
-                op.writeInt(rectangle.z2());
+        OverlayRegion.Shape shape = region.shape();
+        if (shape instanceof OverlayRegion.Rectangle rectangle) {
+            op.out.write(0);
+            op.writeInt(rectangle.x1());
+            op.writeInt(rectangle.z1());
+            op.writeInt(rectangle.x2());
+            op.writeInt(rectangle.z2());
+        } else if (shape instanceof OverlayRegion.Polygon polygon) {
+            op.out.write(1);
+            op.writeVarInt(polygon.points().size());
+            for (OverlayRegion.Point point : polygon.points()) {
+                op.writeInt(point.x());
+                op.writeInt(point.z());
             }
-            case OverlayRegion.Polygon polygon -> {
-                op.out.write(1);
-                op.writeVarInt(polygon.points().size());
-                for (OverlayRegion.Point point : polygon.points()) {
-                    op.writeInt(point.x());
-                    op.writeInt(point.z());
-                }
-            }
-            case OverlayRegion.Circle circle -> {
-                op.out.write(2);
-                op.writeInt(circle.centerX());
-                op.writeInt(circle.centerZ());
-                op.writeInt(circle.radius());
-            }
+        } else if (shape instanceof OverlayRegion.Circle circle) {
+            op.out.write(2);
+            op.writeInt(circle.centerX());
+            op.writeInt(circle.centerZ());
+            op.writeInt(circle.radius());
         }
         OverlayRegion.YRange yRange = region.yRange();
         op.writeBoolean(yRange != null);
@@ -191,7 +188,7 @@ public final class OverlayPayloadEncoder {
     }
 
     private static byte[] single(byte[] op) {
-        return pack(List.of(op)).getFirst();
+        return pack(List.of(op)).get(0);
     }
 
     static List<byte[]> pack(List<byte[]> ops) {

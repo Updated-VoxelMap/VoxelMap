@@ -2,9 +2,10 @@ package com.mamiyaotaru.voxelmap.util;
 
 import com.google.common.collect.BiMap;
 import java.util.Optional;
-import net.minecraft.core.Holder.Reference;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.AirBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -12,7 +13,18 @@ import net.minecraft.world.level.block.state.properties.Property;
 import org.jetbrains.annotations.Nullable;
 
 public final class BlockStateParser {
+    private static final String LEGACY_GRASS = "minecraft:grass";
+    private static final String MODERN_GRASS = "minecraft:short_grass";
+
     private BlockStateParser() {}
+
+    public static String modernName(String name) {
+        return LEGACY_GRASS.equals(name) ? MODERN_GRASS : name;
+    }
+
+    public static String modernStateString(String stateString) {
+        return stateString.replace("{" + LEGACY_GRASS + "}", "{" + MODERN_GRASS + "}");
+    }
 
     public static void parseLine(String line, BiMap<BlockState, Integer> map) {
         String[] lineParts = line.split(" ");
@@ -32,15 +44,18 @@ public final class BlockStateParser {
         int curlyBracketOpenIndex = resourceString.indexOf('{');
         int curlyBracketCloseIndex = resourceString.indexOf('}');
         resourceString = resourceString.substring(curlyBracketOpenIndex == -1 ? 0 : curlyBracketOpenIndex + 1, curlyBracketCloseIndex == -1 ? resourceString.length() : curlyBracketCloseIndex);
+        if (MODERN_GRASS.equals(resourceString) || "short_grass".equals(resourceString)) {
+            resourceString = LEGACY_GRASS;
+        }
         String[] resourceStringParts = resourceString.split(":");
-        Identifier identifier = null;
+        ResourceLocation identifier = null;
 
         if (resourceStringParts.length == 1) {
-            identifier = Identifier.parse(resourceStringParts[0]);
+            identifier = new ResourceLocation(resourceStringParts[0]);
         } else if (resourceStringParts.length == 2) {
-            identifier = Identifier.fromNamespaceAndPath(resourceStringParts[0], resourceStringParts[1]);
+            identifier = new ResourceLocation(resourceStringParts[0], resourceStringParts[1]);
         }
-        Reference<Block> blockRef = BuiltInRegistries.BLOCK.get(identifier).orElse(null);
+        Holder<Block> blockRef = Registry.BLOCK.getHolder(ResourceKey.create(Registry.BLOCK_REGISTRY, identifier)).orElse(null);
         if (blockRef == null) {
             return null;
         }

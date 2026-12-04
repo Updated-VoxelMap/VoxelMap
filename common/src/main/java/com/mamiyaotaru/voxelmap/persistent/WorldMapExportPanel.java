@@ -1,5 +1,9 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
+import org.lwjgl.glfw.GLFW;
+
+import com.mojang.blaze3d.platform.InputConstants;
+
 import com.mamiyaotaru.voxelmap.MapSettingsManager;
 import com.mamiyaotaru.voxelmap.gui.overridden.MenuStyle;
 import java.util.ArrayList;
@@ -7,16 +11,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
+import com.mamiyaotaru.voxelmap.gui.overridden.Button;
+import com.mamiyaotaru.voxelmap.gui.overridden.EditBox;
 import net.minecraft.client.gui.components.events.AbstractContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
-import net.minecraft.client.gui.navigation.FocusNavigationEvent;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 
 final class WorldMapExportPanel extends AbstractContainerEventHandler {
@@ -71,8 +72,8 @@ final class WorldMapExportPanel extends AbstractContainerEventHandler {
         for (int i = 0; i < 4; i++) {
             EditBox box = new EditBox(font, left + labelWidth + (i / 2) * (labelWidth + 2 * boxWidth + 6) + (i % 2) * (boxWidth + 2), row + 1, boxWidth, 18, Component.literal(i % 2 == 0 ? "X" : "Z")) {
                 @Override
-                public ComponentPath nextFocusPath(FocusNavigationEvent event) {
-                    return options.exportArea == WorldMapExport.AREA_CUSTOM ? super.nextFocusPath(event) : null;
+                public boolean changeFocus(boolean forward) {
+                    return options.exportArea == WorldMapExport.AREA_CUSTOM && super.changeFocus(forward);
                 }
             };
             box.setMaxLength(9);
@@ -181,15 +182,15 @@ final class WorldMapExportPanel extends AbstractContainerEventHandler {
         return mouseX >= this.x && mouseX < this.x + WIDTH && mouseY >= this.y && mouseY < this.y + HEIGHT;
     }
 
-    void extract(GuiGraphicsExtractor graphics, int screenWidth, int screenHeight, int mouseX, int mouseY, float delta) {
+    void extract(GuiGraphics graphics, int screenWidth, int screenHeight, int mouseX, int mouseY, float delta) {
         graphics.fill(0, 0, screenWidth, screenHeight, 0x90000000);
         graphics.fill(this.x, this.y, this.x + WIDTH, this.y + HEIGHT, 0xFF000000);
         MenuStyle.panel(graphics, this.x, this.y, WIDTH, HEIGHT);
-        graphics.centeredText(this.font, Component.translatable("worldmap.export.title"), this.x + WIDTH / 2, this.y + 8, 0xFFFFFFFF);
+        graphics.drawCenteredString(this.font, Component.translatable("worldmap.export.title"), this.x + WIDTH / 2, this.y + 8, 0xFFFFFFFF);
         int left = this.x + 8;
         int boxesY = this.y + 45;
-        graphics.text(this.font, Component.translatable("worldmap.export.from"), left, boxesY + 5, 0xFFA0A0A0);
-        graphics.text(this.font, Component.translatable("worldmap.export.to"), this.bounds[2].getX() - this.bounds[0].getX() + left, boxesY + 5, 0xFFA0A0A0);
+        graphics.drawString(this.font, Component.translatable("worldmap.export.from"), left, boxesY + 5, 0xFFA0A0A0);
+        graphics.drawString(this.font, Component.translatable("worldmap.export.to"), this.bounds[2].getX() - this.bounds[0].getX() + left, boxesY + 5, 0xFFA0A0A0);
         int[] area = this.area();
         int infoY = this.y + 157;
         Component info;
@@ -204,18 +205,18 @@ final class WorldMapExportPanel extends AbstractContainerEventHandler {
             info = Component.translatable("worldmap.export.size", width, height, formatBytes(WorldMapExport.estimatedBytes(width, height)));
             ok = WorldMapExport.fits(width, height);
             if (!ok && !WorldMapExport.isRunning()) {
-                graphics.centeredText(this.font, Component.translatable("worldmap.export.tooLarge", WorldMapExport.MAX_SIDE), this.x + WIDTH / 2, infoY + 12, 0xFFFF6060);
+                graphics.drawCenteredString(this.font, Component.translatable("worldmap.export.tooLarge", WorldMapExport.MAX_SIDE), this.x + WIDTH / 2, infoY + 12, 0xFFFF6060);
             } else if (width * height > WorldMapExport.WARN_PIXELS && !WorldMapExport.isRunning()) {
-                graphics.centeredText(this.font, Component.translatable("worldmap.export.large"), this.x + WIDTH / 2, infoY + 12, 0xFFFFC832);
+                graphics.drawCenteredString(this.font, Component.translatable("worldmap.export.large"), this.x + WIDTH / 2, infoY + 12, 0xFFFFC832);
             }
         }
-        graphics.centeredText(this.font, info, this.x + WIDTH / 2, infoY, color);
+        graphics.drawCenteredString(this.font, info, this.x + WIDTH / 2, infoY, color);
         if (WorldMapExport.isRunning()) {
-            graphics.centeredText(this.font, Component.translatable("worldmap.export.progress", Math.round(WorldMapExport.progress() * 100.0F)), this.x + WIDTH / 2, infoY + 12, 0xFFFFFF80);
+            graphics.drawCenteredString(this.font, Component.translatable("worldmap.export.progress", Math.round(WorldMapExport.progress() * 100.0F)), this.x + WIDTH / 2, infoY + 12, 0xFFFFFF80);
         }
         this.export.active = ok && !WorldMapExport.isRunning();
         for (AbstractWidget widget : this.widgets) {
-            widget.extractRenderState(graphics, mouseX, mouseY, delta);
+            widget.render(graphics.pose(), mouseX, mouseY, delta);
         }
     }
 
@@ -224,25 +225,19 @@ final class WorldMapExportPanel extends AbstractContainerEventHandler {
     }
 
     @Override
-    public boolean keyPressed(KeyEvent event) {
-        if (event.isCycleFocus()) {
-            FocusNavigationEvent.TabNavigation tab = new FocusNavigationEvent.TabNavigation(!event.hasShiftDown());
-            ComponentPath path = this.nextFocusPath(tab);
-            if (path == null) {
-                this.setFocused(null);
-                path = this.nextFocusPath(tab);
-            }
-            if (path != null) {
-                this.setFocused(null);
-                path.applyFocus(true);
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == InputConstants.KEY_TAB) {
+            boolean forward = (modifiers & GLFW.GLFW_MOD_SHIFT) == 0;
+            if (!this.changeFocus(forward)) {
+                this.changeFocus(forward);
             }
             return true;
         }
-        if (event.isConfirmation() && !(this.getFocused() instanceof Button) && this.export.active) {
-            this.export.onPress(event);
+        if ((keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER) && !(this.getFocused() instanceof Button) && this.export.active) {
+            this.export.onPress();
             return true;
         }
-        return super.keyPressed(event);
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override

@@ -55,7 +55,7 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.Connection;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.level.Level;
@@ -88,8 +88,8 @@ public class WaypointManager implements IReloadListener {
     private Long lastNewWorldNameTime = 0L;
     private final Object waypointLock = new Object();
     public static final String fallbackIconLocation = "selectable/point";
-    public static final Identifier resourceTextureAtlasWaypoints = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "atlas/waypoints");
-    public static final Identifier resourceTextureAtlasWaypointChooser = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "atlas/waypoint-chooser");
+    public static final ResourceLocation resourceTextureAtlasWaypoints = new ResourceLocation(VoxelConstants.MOD_ID, "atlas/waypoints");
+    public static final ResourceLocation resourceTextureAtlasWaypointChooser = new ResourceLocation(VoxelConstants.MOD_ID, "atlas/waypoint-chooser");
     public final Minecraft minecraft = Minecraft.getInstance();
     public static final String coordinateHighlightName = "§t§a§r§g§e§t";
 
@@ -102,26 +102,26 @@ public class WaypointManager implements IReloadListener {
 
     @Override
     public void onResourceManagerReload(ResourceManager resourceManager) {
-        List<Identifier> images = new ArrayList<>();
+        List<ResourceLocation> images = new ArrayList<>();
         IIconCreator iconCreator = textureAtlas -> {
 
-            Map<Identifier, Resource> resourceMap = VoxelConstants.getMinecraft().getResourceManager().listResources("images/waypoints", asset -> asset.getPath().endsWith(".png"));
-            for (Identifier candidate : resourceMap.keySet()) {
+            Map<ResourceLocation, Resource> resourceMap = VoxelConstants.getMinecraft().getResourceManager().listResources("images/waypoints", asset -> asset.getPath().endsWith(".png"));
+            for (ResourceLocation candidate : resourceMap.keySet()) {
                 if (candidate.getNamespace().equals(VoxelConstants.MOD_ID)) {
                     images.add(candidate);
                 }
             }
 
-            for (Identifier Identifier : images) {
+            for (ResourceLocation Identifier : images) {
                 Sprite icon = textureAtlas.registerIconForResource(Identifier);
                 String name = Identifier.toString();
                 textureAtlas.registerMaskedIcon(toSimpleName(name), icon);
             }
 
-            Sprite markerIcon = textureAtlas.registerIconForResource(Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "images/waypoints/marker/arrow.png"));
+            Sprite markerIcon = textureAtlas.registerIconForResource(new ResourceLocation(VoxelConstants.MOD_ID, "images/waypoints/marker/arrow.png"));
             textureAtlas.registerMaskedIcon(toSimpleName(markerIcon.getIconName().toString()), markerIcon);
 
-            Sprite targetIcon = textureAtlas.registerIconForResource(Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "images/waypoints/marker/target.png"));
+            Sprite targetIcon = textureAtlas.registerIconForResource(new ResourceLocation(VoxelConstants.MOD_ID, "images/waypoints/marker/target.png"));
             textureAtlas.registerMaskedIcon(toSimpleName(targetIcon.getIconName().toString()), markerIcon);
 
         };
@@ -129,14 +129,14 @@ public class WaypointManager implements IReloadListener {
         this.textureAtlas.loadTextureAtlas(iconCreator);
         this.textureAtlasChooser.reset();
 
-        images.sort(Comparator.comparingInt((Identifier id) -> {
+        images.sort(Comparator.comparingInt((ResourceLocation id) -> {
             if (toSimpleName(id.toString()).equals(fallbackIconLocation)) {
                 return 0;
             }
             return 1;
-        }).thenComparing(Identifier::compareTo));
+        }).thenComparing(ResourceLocation::compareTo));
 
-        for (Identifier Identifier : images) {
+        for (ResourceLocation Identifier : images) {
             String name = Identifier.toString();
             if (name.toLowerCase().contains("waypoints/selectable")) {
                 Sprite icon = this.textureAtlasChooser.registerIconForResource(Identifier);
@@ -317,9 +317,9 @@ public class WaypointManager implements IReloadListener {
                     serverName = serverData.name;
                 } else if (isRealm) {
                     VoxelConstants.getLogger().info("Server is a Realm.");
-                    RealmsClient realmsClient = RealmsClient.getOrCreate(Minecraft.getInstance());
-                    RealmsServerList realmsServerList = realmsClient.listRealms();
-                    for (RealmsServer realmsServer : realmsServerList.servers()) {
+                    RealmsClient realmsClient = RealmsClient.create(Minecraft.getInstance());
+                    RealmsServerList realmsServerList = realmsClient.listWorlds();
+                    for (RealmsServer realmsServer : realmsServerList.servers) {
                         if (realmsServer.name.equals(serverData.name)) {
                             serverName = "Realm_" + realmsServer.id + "." + realmsServer.ownerUUID;
                             break;
@@ -396,8 +396,8 @@ public class WaypointManager implements IReloadListener {
 
         if (this.options.deathpoints != 0) {
             TreeSet<DimensionContainer> dimensions = new TreeSet<>();
-            dimensions.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().level()));
-            double dimensionScale = DimensionScale.of(VoxelConstants.getPlayer().level().dimensionType());
+            dimensions.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().level));
+            double dimensionScale = DimensionScale.of(VoxelConstants.getPlayer().level.dimensionType());
             this.addWaypoint(new Waypoint("Latest Death", (int) (GameVariableAccessShim.xCoord() * dimensionScale), (int) (GameVariableAccessShim.zCoord() * dimensionScale), GameVariableAccessShim.yCoord() - 1, true, 1.0F, 1.0F, 1.0F, "Skull", this.getCurrentSubworldDescriptor(false), dimensions));
         }
 
@@ -659,7 +659,7 @@ public class WaypointManager implements IReloadListener {
                     }
 
                     if (dimensionsString.toString().isEmpty()) {
-                        dimensionsString.append(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByIdentifier(BuiltinDimensionTypes.OVERWORLD.identifier()).getStorageName());
+                        dimensionsString.append(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByIdentifier(BuiltinDimensionTypes.OVERWORLD.location()).getStorageName());
                     }
 
                     out.println("name:" + TextUtils.scrubName(pt.name) + ",x:" + pt.x + ",z:" + pt.z + ",y:" + pt.y + ",enabled:" + pt.enabled + ",red:" + pt.red + ",green:" + pt.green + ",blue:" + pt.blue + ",suffix:" + pt.imageSuffix + ",world:" + TextUtils.scrubName(pt.world) + ",dimensions:" + dimensionsString);
@@ -805,7 +805,7 @@ public class WaypointManager implements IReloadListener {
                                                     dimensions.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByIdentifier(convertOldFormat));
                                                 }
                                                 if (dimensions.isEmpty()) {
-                                                    dimensions.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByIdentifier(BuiltinDimensionTypes.OVERWORLD.identifier()));
+                                                    dimensions.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByIdentifier(BuiltinDimensionTypes.OVERWORLD.location()));
                                                 }
                                             }
                                         }
@@ -926,7 +926,7 @@ public class WaypointManager implements IReloadListener {
             }
             path = path + "/" + this.currentDimension.getStorageName();
             String tempPath = "images/backgroundmaps/" + path + "/map.png";
-            Identifier identifier = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, tempPath);
+            ResourceLocation identifier = new ResourceLocation(VoxelConstants.MOD_ID, tempPath);
 
             Minecraft.getInstance().getResourceManager().getResourceOrThrow(identifier); // check if it exists
 
@@ -937,7 +937,7 @@ public class WaypointManager implements IReloadListener {
             Graphics gfx = mapImage.createGraphics();
             gfx.drawImage(image, 0, 0, null);
             gfx.dispose();
-            is = VoxelConstants.getMinecraft().getResourceManager().getResource(Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "images/backgroundmaps/" + path + "/map.txt")).get().open();
+            is = VoxelConstants.getMinecraft().getResourceManager().getResource(new ResourceLocation(VoxelConstants.MOD_ID, "images/backgroundmaps/" + path + "/map.txt")).get().open();
             InputStreamReader isr = new InputStreamReader(is);
             Properties mapProperties = new Properties();
             mapProperties.load(isr);

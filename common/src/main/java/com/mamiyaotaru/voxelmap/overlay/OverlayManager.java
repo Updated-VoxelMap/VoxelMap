@@ -1,6 +1,7 @@
 package com.mamiyaotaru.voxelmap.overlay;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
+import net.minecraft.util.Mth;
 import io.netty.buffer.Unpooled;
 import java.io.File;
 import java.io.IOException;
@@ -117,7 +118,7 @@ public final class OverlayManager {
                     int x = buf.readInt();
                     int y = buf.readInt();
                     int z = buf.readInt();
-                    int ttl = Math.clamp(buf.readVarInt(), 0, 600_000);
+                    int ttl = Mth.clamp(buf.readVarInt(), 0, 600_000);
                     ops.add(ignored -> LivePlayers.put(id, name, x, y, z, ttl, System.currentTimeMillis()));
                 }
                 case 10 -> {

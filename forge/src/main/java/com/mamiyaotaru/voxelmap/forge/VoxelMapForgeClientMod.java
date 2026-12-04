@@ -3,6 +3,7 @@ package com.mamiyaotaru.voxelmap.forge;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.multiloader.MultiLoaderManager;
 import net.minecraftforge.client.ConfigScreenHandler;
+import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 
 public final class VoxelMapForgeClientMod {
@@ -15,9 +16,9 @@ public final class VoxelMapForgeClientMod {
         MultiLoaderManager.setModApiBride(new ForgeModApiBridge());
         MultiLoaderManager.setPackRegistrar(new ForgePackRegistrar());
 
-        context.registerExtensionPoint(
+        ModLoadingContext.get().registerExtensionPoint(
                 ConfigScreenHandler.ConfigScreenFactory.class,
-                () -> new ConfigScreenHandler.ConfigScreenFactory((_, parentGui) -> VoxelConstants.openConfigScreen(parentGui))
+                () -> new ConfigScreenHandler.ConfigScreenFactory((ignored, parentGui) -> VoxelConstants.openConfigScreen(parentGui))
         );
     }
 }

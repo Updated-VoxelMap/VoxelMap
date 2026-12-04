@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import org.joml.Matrix4fStack;
@@ -157,7 +157,7 @@ public abstract class AbstractRadar implements IReloadListener {
     }
 
     protected float getEntityMaxHeight(Entity entity) {
-        if (entity.getType() == EntityTypes.PHANTOM) {
+        if (entity.getType() == EntityType.PHANTOM) {
             return 64.0F;
         }
 

@@ -8,14 +8,14 @@ import com.mamiyaotaru.voxelmap.util.Contact;
 import com.mamiyaotaru.voxelmap.util.MinimapContext;
 import com.mamiyaotaru.voxelmap.util.TextUtils;
 import com.mamiyaotaru.voxelmap.util.VoxelMapMobCategory;
-import com.mojang.math.Axis;
+import com.mamiyaotaru.voxelmap.rendering.Axis;
 import java.util.HashMap;
 import java.util.Properties;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.Registry;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.util.ARGB;
+import com.mamiyaotaru.voxelmap.util.ARGB;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.PlayerModelPart;
@@ -139,7 +139,7 @@ public class Radar extends AbstractRadar {
                     matrixStack.popMatrix();
                 }
             } catch (Exception e) {
-                VoxelConstants.getLogger().error("Error rendering mob icon! " + e.getLocalizedMessage() + " contact type " + BuiltInRegistries.ENTITY_TYPE.getKey(contact.entity.getType()), e);
+                VoxelConstants.getLogger().error("Error rendering mob icon! " + e.getLocalizedMessage() + " contact type " + Registry.ENTITY_TYPE.getKey(contact.entity.getType()), e);
             } finally {
                 matrixStack.popMatrix();
             }
@@ -150,7 +150,7 @@ public class Radar extends AbstractRadar {
 
     private Component getSimplifiedName(Contact contact) {
         MutableComponent copy = contact.entity.getName().copy();
-        copy.withColor(contact.entity.getTeamColor());
+        copy.withStyle(style -> style.withColor(contact.entity.getTeamColor()));
 
         return copy;
     }

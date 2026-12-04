@@ -2,16 +2,25 @@ plugins {
     id("java")
     id("idea")
     id("fabric-loom")
+    id("com.gradleup.shadow")
 }
 
 val minecraftVersion: String by rootProject.extra
 val fabricVersion: String by rootProject.extra
 val fabricApiVersion: String by rootProject.extra
+val modMenuVersion: String by rootProject.extra
+val voxelConfigVersion: String by rootProject.extra
 
 val fullVersion: String by rootProject.extra
 
 base {
     archivesName.set("voxelmap-fabric")
+}
+
+val shade: Configuration by configurations.creating
+
+configurations.named("localRuntime") {
+    extendsFrom(shade)
 }
 
 dependencies {
@@ -20,7 +29,11 @@ dependencies {
 
     modImplementation("net.fabricmc:fabric-loader:${fabricVersion}")
     modImplementation("net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}")
+    modCompileOnly("maven.modrinth:modmenu:${modMenuVersion}")
 
+    shade("de.voxelmap:voxelconfig-mc1.21.11:${voxelConfigVersion}")
+
+    implementation(project.project(":server-common").sourceSets.getByName("main").output)
     implementation(project.project(":common").sourceSets.getByName("main").output)
 }
 
@@ -30,6 +43,10 @@ tasks.named("compileTestJava").configure {
 
 tasks.named("test").configure {
     enabled = false
+}
+
+tasks.named("validateAccessWidener") {
+    mustRunAfter(project(":common").tasks.named("genSourcesWithVineflower"))
 }
 
 loom {
@@ -42,6 +59,11 @@ loom {
             configName = "Fabric Client"
             ideConfigGenerated(true)
             runDir("run")
+        }
+        named("server") {
+            server()
+            configName = "Fabric Server"
+            runDir("run-server")
         }
     }
 }
@@ -57,19 +79,33 @@ tasks {
     }
 
     jar {
-        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-
-        from(zipTree(project.project(":common").tasks.jar.get().archiveFile))
+        archiveClassifier.set("slim")
     }
 
-    remapJar.get().destinationDirectory = rootDir.resolve("build").resolve("libs")
+    shadowJar {
+        archiveClassifier.set("dev-shadow")
+        configurations = listOf(shade)
+        relocate("de.voxelmap.voxelconfig", "com.mamiyaotaru.voxelmap.shadow.voxelconfig")
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
+        from(project.project(":common").sourceSets.main.get().output.classesDirs)
+        from(project.project(":server-common").sourceSets.main.get().output)
+        from(rootDir.resolve("LICENSE.md"))
+        exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "module-info.class")
+    }
+
+    remapJar {
+        inputFile.set(shadowJar.flatMap { it.archiveFile })
+        archiveClassifier.set("")
+        destinationDirectory = rootDir.resolve("build").resolve("libs")
+    }
 }
 
 publishing {
     publications {
         register("mavenJava", MavenPublication::class) {
             artifactId = base.archivesName.get()
-            from(components["java"])
+            artifact(tasks.remapJar)
         }
     }
 

@@ -6,12 +6,13 @@ pluginManagement {
         maven { url = uri("https://maven.fabricmc.net/") }
         maven { url = uri("https://maven.minecraftforge.net/") }
         maven { url = uri("https://maven.neoforged.net/releases/") }
-        maven { url = uri("https://repo.spongepowered.org/repository/maven-public") }
         gradlePluginPortal()
     }
 }
 
 include("common")
+include("server-common")
 include("fabric")
+include("paper")
 include("forge")
 include("neoforge")

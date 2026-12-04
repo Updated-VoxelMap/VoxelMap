@@ -8,10 +8,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 public record VoxelMapSettingsPayload(String settingsJson) implements CustomPacketPayload {
-    public static final CustomPacketPayload.Type<VoxelMapSettingsPayload> PACKET_ID = new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "settings"));
+    public static final CustomPacketPayload.Type<VoxelMapSettingsPayload> PACKET_ID = new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(VoxelConstants.MOD_ID, "settings"));
     public static final StreamCodec<FriendlyByteBuf, VoxelMapSettingsPayload> PACKET_CODEC = StreamCodec.ofMember(VoxelMapSettingsPayload::encode, VoxelMapSettingsPayload::decode);
 
     public static VoxelMapSettingsPayload decode(FriendlyByteBuf buf) {

@@ -9,7 +9,6 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
@@ -39,7 +38,7 @@ public final class VoxelMapNeoForgeServerMod {
     @SubscribeEvent
     public void onRegisterCommands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("voxelmap")
-                .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("reload").executes(this::reloadCommand)));
     }
 
@@ -127,7 +126,7 @@ public final class VoxelMapNeoForgeServerMod {
             return false;
         }
 
-        String worldId = player.level().dimension().identifier().toString();
+        String worldId = player.level().dimension().location().toString();
         String settingsJson = getConfigManager().createSettingsJson(worldId);
         PacketDistributor.sendToPlayer(player, new VoxelMapSettingsPayload(settingsJson));
         LOGGER.debug("Sent VoxelMap settings to " + player.getName().getString() + " (" + event + ") for world " + worldId);

@@ -11,7 +11,7 @@ import com.mamiyaotaru.voxelmap.textures.Sprite;
 import com.mamiyaotaru.voxelmap.textures.TextureAtlas;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import org.joml.Matrix4fStack;
 
@@ -96,7 +96,7 @@ final class MinimapOverlays {
             if (square ? Math.abs(px) > limit || Math.abs(py) > limit : px * px + py * py >= limit * limit) {
                 continue;
             }
-            Identifier icon = marker.iconHash().isEmpty() ? null : OverlayIcons.get(marker.iconHash());
+            ResourceLocation icon = marker.iconHash().isEmpty() ? null : OverlayIcons.get(marker.iconHash());
             if (icon != null) {
                 pass.setRenderType(VoxelMapRenderTypes.GUI_TEXTURED_GEQUAL_DEPTH.apply(icon));
                 pass.submitQuad(matrixStack, x + px - ICON_SIZE / 2.0F, y + py - ICON_SIZE / 2.0F, depth, ICON_SIZE, ICON_SIZE, 0xFFFFFFFF);

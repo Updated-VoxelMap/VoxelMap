@@ -19,7 +19,7 @@ import com.mojang.brigadier.context.CommandContext;
 import java.nio.file.Path;
 import net.fabricmc.api.DedicatedServerModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
-import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -29,7 +29,6 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -45,16 +44,16 @@ public class VoxelMapFabricServerMod implements DedicatedServerModInitializer {
         FabricPacketHandler.initServer();
         VoxelMapServerApi.tracker = livePlayers;
         ServerLifecycleEvents.SERVER_STARTING.register(server -> VoxelMapServerApi.server = server);
-        ServerLifecycleEvents.SERVER_STOPPED.register(_ -> VoxelMapServerApi.server = null);
+        ServerLifecycleEvents.SERVER_STOPPED.register(ignored -> VoxelMapServerApi.server = null);
         configFile = FabricLoader.getInstance().getConfigDir().resolve("voxelmap.json");
         configManager = new VoxelmapServerConfigManager(configFile);
         loadInitialConfig();
 
-        ServerPlayConnectionEvents.JOIN.register((listener, _, _) -> {
+        ServerPlayConnectionEvents.JOIN.register((listener, ignored, ignored2) -> {
             sendVoxelmapSettings("join", listener.getPlayer());
             sendOverlays(listener.getPlayer());
         });
-        ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player, _, _) -> {
+        ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, ignored, ignored2) -> {
             livePlayers.remove(player.getUUID(), player.level().getServer().getPlayerList().getPlayers());
             livePlayers.clearViewer(player);
             sendVoxelmapSettings("changelevel", player);
@@ -64,7 +63,7 @@ public class VoxelMapFabricServerMod implements DedicatedServerModInitializer {
             livePlayers.remove(listener.getPlayer().getUUID(), server.getPlayerList().getPlayers());
             livePlayers.resetViewer(listener.getPlayer().getUUID());
         });
-        ServerLivingEntityEvents.AFTER_DEATH.register((entity, _) -> {
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, ignored) -> {
             if (entity instanceof ServerPlayer player) {
                 livePlayers.remove(player.getUUID(), player.level().getServer().getPlayerList().getPlayers());
             }
@@ -74,7 +73,7 @@ public class VoxelMapFabricServerMod implements DedicatedServerModInitializer {
                 livePlayers.tick(server.getPlayerList().getPlayers(), server.getTickCount());
             }
         });
-        ServerPlayerEvents.AFTER_RESPAWN.register((_, player, _) -> sendVoxelmapSettings("respawn", player));
+        ServerPlayerEvents.AFTER_RESPAWN.register((ignored, player, ignored2) -> sendVoxelmapSettings("respawn", player));
         ServerPlayNetworking.registerGlobalReceiver(VoxelMapIconRequestPayload.PACKET_ID, (payload, context) -> {
             List<String> hashes;
             try {
@@ -88,8 +87,8 @@ public class VoxelMapFabricServerMod implements DedicatedServerModInitializer {
                 ServerPlayNetworking.send(context.player(), new VoxelMapOverlayPayload(data));
             }
         });
-        CommandRegistrationCallback.EVENT.register((dispatcher, _, _) -> dispatcher.register(Commands.literal("voxelmap")
-                .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+        CommandRegistrationCallback.EVENT.register((dispatcher, ignored, ignored2) -> dispatcher.register(Commands.literal("voxelmap")
+                .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("reload").executes(this::reloadCommand))));
     }
 
@@ -118,7 +117,7 @@ public class VoxelMapFabricServerMod implements DedicatedServerModInitializer {
         if (player.level() == null || !ServerPlayNetworking.canSend(player, VoxelMapOverlayPayload.PACKET_ID)) {
             return;
         }
-        String worldId = player.level().dimension().identifier().toString();
+        String worldId = player.level().dimension().location().toString();
         for (byte[] data : overlayStore.createFullSync(worldId)) {
             ServerPlayNetworking.send(player, new VoxelMapOverlayPayload(data));
         }
@@ -137,7 +136,7 @@ public class VoxelMapFabricServerMod implements DedicatedServerModInitializer {
 
         @Override
         public String world(ServerPlayer player) {
-            return player.level().dimension().identifier().toString();
+            return player.level().dimension().location().toString();
         }
 
         @Override
@@ -236,7 +235,7 @@ public class VoxelMapFabricServerMod implements DedicatedServerModInitializer {
             return false;
         }
 
-        String worldId = player.level().dimension().identifier().toString();
+        String worldId = player.level().dimension().location().toString();
         String settingsJson = configManager.createSettingsJson(worldId);
         ServerPlayNetworking.send(player, new VoxelMapSettingsPayload(settingsJson));
         LOGGER.debug("Sent VoxelMap settings to " + player.getName().getString() + " (" + event + ") for world " + worldId);

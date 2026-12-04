@@ -155,7 +155,7 @@ public class CompressibleMapData extends AbstractMapData {
     public Biome getBiome(int x, int z) {
         int biomeId = getBiomeId(x, z);
         if (biomeId == 0 && getHeight(x, z) != Short.MIN_VALUE) {
-            return world.registryAccess().lookupOrThrow(Registries.BIOME).get(Biomes.PLAINS).get().value();
+            return world.registryAccess().registryOrThrow(Registries.BIOME).getOrThrow(Biomes.PLAINS);
         }
         return this.getBiomeFromID(biomeId);
     }
@@ -463,7 +463,7 @@ public class CompressibleMapData extends AbstractMapData {
             byte[] layers = new byte[plane * 7];
             System.arraycopy(this.data, 0, layers, 0, plane * 5);
             System.arraycopy(this.data, plane * BIOMEIDPOS, layers, plane * 5, plane * 2);
-            Biome plains = this.world == null ? null : this.world.registryAccess().lookupOrThrow(Registries.BIOME).get(Biomes.PLAINS).get().value();
+            Biome plains = this.world == null ? null : this.world.registryAccess().registryOrThrow(Registries.BIOME).getOrThrow(Biomes.PLAINS);
             this.surface = new Surface(layers, this.width, plane, palette(this.blockStateToInt, new BlockState[0]), palette(this.biomeToInt, new Biome[0]), plains);
         }
         return this.surface;
@@ -687,7 +687,7 @@ public class CompressibleMapData extends AbstractMapData {
         if (biome != null) {
             return biome;
         }
-        return world.registryAccess().lookupOrThrow(Registries.BIOME).get(Biomes.PLAINS).get().value();
+        return world.registryAccess().registryOrThrow(Registries.BIOME).getOrThrow(Biomes.PLAINS);
     }
 
     public synchronized BiMap<Biome, Integer> getBiomeToInt() {
@@ -706,7 +706,7 @@ public class CompressibleMapData extends AbstractMapData {
                 if (oldID != 0) {
                     Biome biome = oldMap.inverse().get(oldID);
                     if (biome == null) {
-                        biome = world.registryAccess().lookupOrThrow(Registries.BIOME).get(Biomes.PLAINS).get().value();
+                        biome = world.registryAccess().registryOrThrow(Registries.BIOME).getOrThrow(Biomes.PLAINS);
                     }
                     Integer id = newMap.get(biome);
                     if (id == null && biome != null) {

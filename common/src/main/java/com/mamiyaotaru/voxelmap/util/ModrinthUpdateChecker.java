@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import net.minecraft.SharedConstants;
+import net.minecraft.client.GuiMessageTag;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -277,7 +278,7 @@ public class ModrinthUpdateChecker {
 
         if (modVersion == null) return;
 
-        String mcVersion = SharedConstants.getCurrentVersion().name();
+        String mcVersion = SharedConstants.getCurrentVersion().getName();
 
         new ModrinthUpdateChecker("voxelmap-updated", MultiLoaderManager.getModApiBridge().getModLoader(), mcVersion).checkUpdates(modVersion, result -> {
             if (!shouldNotifyAboutUpdate(modVersion, result)) {
@@ -289,11 +290,11 @@ public class ModrinthUpdateChecker {
             Component prefix = Component.translatable("voxelmap.update.prefix", result.latestVersion()).setStyle(Style.EMPTY.withColor(TextColor.fromRgb(green)));
             Component suffix = Component.translatable("voxelmap.update.suffix").setStyle(Style.EMPTY.withColor(TextColor.fromRgb(green)));
             Component hover = buildAggregatedChangelogHover(result.updates());
-            Style linkStyle = Style.EMPTY.withColor(TextColor.fromRgb(red)).withUnderlined(true).withClickEvent(new ClickEvent.OpenUrl(URI.create(url))).withHoverEvent(new HoverEvent.ShowText(hover));
+            Style linkStyle = Style.EMPTY.withColor(TextColor.fromRgb(red)).withUnderlined(true).withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, url)).withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hover));
 
             Component link = Component.translatable("voxelmap.update.link").setStyle(linkStyle);
             Component msg = prefix.copy().append(link).append(suffix);
-            VoxelConstants.getMinecraft().execute(() -> VoxelConstants.getMinecraft().gui.hud.getChat().addClientSystemMessage(msg));
+            VoxelConstants.getMinecraft().execute(() -> VoxelConstants.getMinecraft().gui.getChat().addMessage(msg, null, GuiMessageTag.systemSinglePlayer()));
         });
     }
 }

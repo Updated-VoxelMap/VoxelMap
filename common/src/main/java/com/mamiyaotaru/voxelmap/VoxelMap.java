@@ -12,6 +12,7 @@ import com.mamiyaotaru.voxelmap.persistent.PersistentMap;
 import com.mamiyaotaru.voxelmap.map3d.Map3DAutotest;
 import com.mamiyaotaru.voxelmap.persistent.PersistentMapSettingsManager;
 import com.mamiyaotaru.voxelmap.persistent.ThreadManager;
+import com.mamiyaotaru.voxelmap.rendering.VoxelMapShaders;
 import com.mamiyaotaru.voxelmap.persistent.VoxelMapDataStore;
 import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
 import com.mamiyaotaru.voxelmap.util.BiomeRepository;
@@ -27,15 +28,17 @@ import java.util.HashMap;
 import java.util.Properties;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.GuiMessageTag;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.Unit;
+import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.level.Level;
 
 public class VoxelMap implements PreparableReloadListener {
@@ -144,14 +147,14 @@ public class VoxelMap implements PreparableReloadListener {
     }
 
     @Override
-    public CompletableFuture<Void> reload(SharedState sharedState, Executor executor, PreparationBarrier preparationBarrier, Executor executor2) {
-        return preparationBarrier.wait((Object) Unit.INSTANCE).thenRunAsync(() -> apply(sharedState.resourceManager()), executor2);
+    public CompletableFuture<Void> reload(PreparationBarrier preparationBarrier, ResourceManager resourceManager, ProfilerFiller preparationsProfiler, ProfilerFiller reloadProfiler, Executor executor, Executor executor2) {
+        return preparationBarrier.wait((Object) Unit.INSTANCE).thenRunAsync(() -> apply(resourceManager), executor2);
     }
 
     private void apply(ResourceManager resourceManager) {
         execute(() -> {
             imageProperties = new Properties();
-            Identifier location = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "configs/images.properties");
+            ResourceLocation location = ResourceLocation.fromNamespaceAndPath(VoxelConstants.MOD_ID, "configs/images.properties");
             resourceManager.getResource(location).ifPresent((resource) -> {
                 try (InputStream inputStream = resource.open()) {
                     imageProperties.load(inputStream);
@@ -166,6 +169,7 @@ public class VoxelMap implements PreparableReloadListener {
                 listener.onResourceManagerReload(resourceManager);
             }
             ObliqueMapView.clearCache();
+            VoxelMapShaders.reload();
         });
     }
 
@@ -174,19 +178,19 @@ public class VoxelMap implements PreparableReloadListener {
     }
 
     public void registerPacks(PackRegistrar registrar) {
-        registrar.registerPack(Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "voxelmap_legacy"), Component.translatable("resourcePack.minimap.voxelmapLegacy.title"));
+        registrar.registerPack(ResourceLocation.fromNamespaceAndPath(VoxelConstants.MOD_ID, "voxelmap_legacy"), Component.translatable("resourcePack.minimap.voxelmapLegacy.title"));
     }
 
     public void onEventsSet(Events events) {
         events.initEvents(this);
     }
 
-    public void onTickInGame(GuiGraphicsExtractor graphics) {
+    public void onTickInGame(GuiGraphics graphics) {
         if (!initialized) return;
 
         map.onTickInGame(graphics);
         if (passMessage != null) {
-            VoxelConstants.getMinecraft().gui.hud.getChat().addClientSystemMessage(Component.literal(passMessage));
+            VoxelConstants.getMinecraft().gui.getChat().addMessage(Component.literal(passMessage), null, GuiMessageTag.systemSinglePlayer());
             passMessage = null;
         }
 

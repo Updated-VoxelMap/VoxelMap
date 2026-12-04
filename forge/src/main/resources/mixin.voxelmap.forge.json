@@ -4,9 +4,7 @@
   "compatibilityLevel": "JAVA_21",
   "package": "com.mamiyaotaru.voxelmap.forge.mixins",
   "target": "@env(DEFAULT)",
-  "client": [
-    "MixinRenderPipelines"
-  ],
+  "client": [],
   "injectors": {
     "defaultRequire": 1
   }

@@ -1,15 +1,15 @@
 package com.mamiyaotaru.voxelmap.util;
 
 import java.util.Objects;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.dimension.DimensionType;
 
 public class DimensionContainer implements Comparable<DimensionContainer> {
     public DimensionType type;
     public final String name;
-    public final Identifier Identifier;
+    public final ResourceLocation Identifier;
 
-    public DimensionContainer(DimensionType type, String name, Identifier Identifier) {
+    public DimensionContainer(DimensionType type, String name, ResourceLocation Identifier) {
         this.type = type;
         this.name = name;
         this.Identifier = Identifier;

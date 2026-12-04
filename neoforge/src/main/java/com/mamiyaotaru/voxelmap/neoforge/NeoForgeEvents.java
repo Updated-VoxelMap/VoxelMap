@@ -1,12 +1,10 @@
 package com.mamiyaotaru.voxelmap.neoforge;
 
-import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.VoxelMap;
 import com.mamiyaotaru.voxelmap.multiloader.Events;
-import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.GameShuttingDownEvent;
@@ -21,7 +19,6 @@ public class NeoForgeEvents implements Events {
     public void initEvents(VoxelMap map) {
         this.map = map;
         VoxelMapNeoForgeMod.getModEventBus().addListener(this::preInitClient);
-        VoxelMapNeoForgeMod.getModEventBus().addListener(NeoForgePacketHandler::initClient);
         VoxelMapNeoForgeMod.getModEventBus().addListener(NeoForgePackRegistrar::registerPacks);
         VoxelMapNeoForgeMod.getModEventBus().addListener(this::registerReloadListener);
         NeoForge.EVENT_BUS.register(new NeoForgeEventListener(map));
@@ -32,8 +29,8 @@ public class NeoForgeEvents implements Events {
         map.onConfigurationInit();
     }
 
-    private void registerReloadListener(final AddClientReloadListenersEvent event) {
-        event.addListener(Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "reload_listener"), map);
+    private void registerReloadListener(final RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener(map);
     }
 
     private record NeoForgeEventListener(VoxelMap map) {

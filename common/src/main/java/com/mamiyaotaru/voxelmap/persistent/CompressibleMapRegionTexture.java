@@ -1,24 +1,22 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
+import com.mamiyaotaru.voxelmap.util.ARGB;
+
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.util.ColorUtils;
 import com.mamiyaotaru.voxelmap.util.CompressionUtils;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.platform.Transparency;
+import com.mamiyaotaru.voxelmap.rendering.GpuSampler;
+import com.mamiyaotaru.voxelmap.textures.MipmapGenerator;
+import com.mamiyaotaru.voxelmap.textures.MipmapStrategy;
+import com.mojang.blaze3d.platform.TextureUtil;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.device.GpuDevice;
-import com.mojang.renderpearl.api.textures.AddressMode;
-import com.mojang.renderpearl.api.textures.FilterMode;
-import com.mojang.renderpearl.api.textures.GpuSampler;
-import com.mojang.renderpearl.api.textures.GpuTexture;
 import java.util.UUID;
 import java.util.zip.DataFormatException;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.MipmapGenerator;
-import net.minecraft.client.renderer.texture.MipmapStrategy;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
 import org.apache.logging.log4j.Level;
 import org.lwjgl.system.MemoryUtil;
 
@@ -29,24 +27,27 @@ public class CompressibleMapRegionTexture extends AbstractTexture {
     private NativeImage[] pixelsMipmapped;
 
     private final boolean compressNotDelete;
-    private final Identifier location = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "mapimage/" + UUID.randomUUID());
+    private final ResourceLocation location = ResourceLocation.fromNamespaceAndPath(VoxelConstants.MOD_ID, "mapimage/" + UUID.randomUUID());
 
     private final GpuSampler samplerSmall;
     private final GpuSampler samplerLarge;
+    private GpuSampler sampler;
+    private GpuSampler appliedSampler;
+    private boolean allocated;
 
     private byte[] bytes;
 
-    private final Identifier fogLocation = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "mapfog/" + UUID.randomUUID());
+    private final ResourceLocation fogLocation = ResourceLocation.fromNamespaceAndPath(VoxelConstants.MOD_ID, "mapfog/" + UUID.randomUUID());
     private NativeImage pendingFog;
     private boolean fogChanged;
-    private Identifier fogTexture;
+    private ResourceLocation fogTexture;
 
     public CompressibleMapRegionTexture() {
         this.compressNotDelete = VoxelConstants.getVoxelMapInstance().getPersistentMapOptions().outputImages;
 
         this.pixels = new NativeImage(CachedRegion.REGION_WIDTH, CachedRegion.REGION_WIDTH, true);
-        this.samplerSmall = RenderSystem.getSamplerCache().getSampler(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE, FilterMode.LINEAR, FilterMode.LINEAR, true);
-        this.samplerLarge = RenderSystem.getSamplerCache().getSampler(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE, FilterMode.LINEAR, FilterMode.NEAREST, true);
+        this.samplerSmall = new GpuSampler(false, true, true, true);
+        this.samplerLarge = new GpuSampler(false, true, false, true);
         this.sampler = samplerLarge;
     }
 
@@ -57,13 +58,17 @@ public class CompressibleMapRegionTexture extends AbstractTexture {
         return pixels;
     }
 
-    public Identifier getTextureLocation(float zoom) {
+    public ResourceLocation getTextureLocation(float zoom) {
         if (zoom < 2) {
             this.sampler = samplerSmall;
         } else {
             this.sampler = samplerLarge;
         }
-        return texture != null ? this.location : null;
+        if (this.allocated && this.sampler != this.appliedSampler) {
+            this.sampler.apply(getId());
+            this.appliedSampler = this.sampler;
+        }
+        return this.allocated ? this.location : null;
     }
 
     public void deleteTexture() {
@@ -71,8 +76,9 @@ public class CompressibleMapRegionTexture extends AbstractTexture {
             VoxelConstants.getLogger().log(Level.WARN, "Texture unload call from wrong thread", new Exception());
             return;
         }
-        if (texture != null) {
+        if (this.allocated) {
             Minecraft.getInstance().getTextureManager().release(location);
+            this.allocated = false;
         }
         Minecraft.getInstance().getTextureManager().release(fogLocation);
         this.fogTexture = null;
@@ -89,10 +95,9 @@ public class CompressibleMapRegionTexture extends AbstractTexture {
             this.decompress();
         }
 
-        if (texture == null) {
-            GpuDevice gpuDevice = RenderSystem.getDevice();
-            this.texture = gpuDevice.createTexture("compressibleMapRegionTexture", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, GpuFormat.RGBA8_UNORM, this.pixels.getWidth(), this.pixels.getHeight(), 1, MIP_LEVELS + 1);
-            this.textureView = gpuDevice.createTextureView(this.texture, 0, MIP_LEVELS + 1);
+        if (!this.allocated) {
+            TextureUtil.prepareImage(getId(), MIP_LEVELS, this.pixels.getWidth(), this.pixels.getHeight());
+            this.allocated = true;
 
             Minecraft.getInstance().getTextureManager().register(location, this);
         }
@@ -100,9 +105,12 @@ public class CompressibleMapRegionTexture extends AbstractTexture {
         if (pixelsMipmapped == null) {
             this.generateMipmaps();
         }
+        this.bind();
         for (int i = 0; i < pixelsMipmapped.length; i++) {
-            RenderSystem.getDevice().createCommandEncoder().writeToTexture(this.texture, this.pixelsMipmapped[i], i, 0, 0, 0);
+            this.pixelsMipmapped[i].upload(i, 0, 0, false);
         }
+        this.sampler.apply(getId());
+        this.appliedSampler = this.sampler;
 
         if (this.fogChanged) {
             this.fogChanged = false;
@@ -118,7 +126,7 @@ public class CompressibleMapRegionTexture extends AbstractTexture {
             this.decompress();
         }
         if (pixels != null) {
-            pixels.setPixel(x, y, color >>> 24 == 0 ? 0 : ColorUtils.premultiplyWithAlpha(color));
+            pixels.setPixelRGBA(x, y, ARGB.toABGR(color >>> 24 == 0 ? 0 : ColorUtils.premultiplyWithAlpha(color)));
         }
     }
 
@@ -130,8 +138,8 @@ public class CompressibleMapRegionTexture extends AbstractTexture {
         this.fogChanged = true;
     }
 
-    public Identifier getFogLocation() {
-        return texture != null ? this.fogTexture : null;
+    public ResourceLocation getFogLocation() {
+        return this.allocated ? this.fogTexture : null;
     }
 
     private synchronized void compress() {
@@ -140,7 +148,7 @@ public class CompressibleMapRegionTexture extends AbstractTexture {
             if (this.pixels != null) {
                 if (this.compressNotDelete) {
                     byte[] is = new byte[this.pixels.getHeight() * this.pixels.getWidth() * 4];
-                    MemoryUtil.memByteBuffer(this.pixels.getPointer(), is.length).get(is);
+                    MemoryUtil.memByteBuffer(this.pixels.pixels, is.length).get(is);
                     this.bytes = CompressionUtils.compress(is);
                 }
                 this.pixels.close();
@@ -152,7 +160,7 @@ public class CompressibleMapRegionTexture extends AbstractTexture {
     public synchronized void generateMipmaps() {
         if (pixels == null) return;
         clearMipmaps();
-        pixelsMipmapped = MipmapGenerator.generateMipLevels(location, new NativeImage[]{pixels}, MIP_LEVELS, MipmapStrategy.MEAN, 0.0F, Transparency.TRANSPARENT_AND_TRANSLUCENT);
+        pixelsMipmapped = MipmapGenerator.generateMipLevels(location, new NativeImage[]{pixels}, MIP_LEVELS, MipmapStrategy.MEAN, 0.0F);
     }
 
     private synchronized void decompress() {
@@ -165,7 +173,7 @@ public class CompressibleMapRegionTexture extends AbstractTexture {
                         throw new RuntimeException("Invalid image size, expected " + (this.pixels.getHeight() * this.pixels.getWidth() * 4) + ", got " + is.length);
                     }
                     this.bytes = null;
-                    MemoryUtil.memByteBuffer(this.pixels.getPointer(), is.length).put(is);
+                    MemoryUtil.memByteBuffer(this.pixels.pixels, is.length).put(is);
                 } catch (DataFormatException ignored) {
                 }
             }
@@ -179,6 +187,10 @@ public class CompressibleMapRegionTexture extends AbstractTexture {
             }
             pixelsMipmapped = null;
         }
+    }
+
+    @Override
+    public void load(ResourceManager resourceManager) {
     }
 
     @Override

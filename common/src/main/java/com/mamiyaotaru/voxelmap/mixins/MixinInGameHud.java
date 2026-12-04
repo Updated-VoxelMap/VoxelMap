@@ -1,25 +1,45 @@
 package com.mamiyaotaru.voxelmap.mixins;
 
-import com.llamalad7.mixinextras.sugar.Local;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
-import net.minecraft.client.DeltaTracker;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.Hud;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.scores.Objective;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(Hud.class)
+@Mixin(Gui.class)
 public class MixinInGameHud {
-    @Inject(method = "extractBossOverlay", at = @At("RETURN"))
-    private void renderBossOverlay(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
-        VoxelConstants.renderOverlay(graphics);
+    @Unique
+    private GuiGraphics voxelmap$scoreboardGraphics;
+    @Unique
+    private int voxelmap$scoreboardOffset;
+
+    @Inject(method = "displayScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/world/scores/Objective;)V", at = @At("HEAD"))
+    private void voxelmap$prepareScoreboard(GuiGraphics graphics, Objective objective, CallbackInfo ci) {
+        int entries = (int) Math.min(15L, objective.getScoreboard().listPlayerScores(objective).stream().filter(entry -> !entry.isHidden()).count());
+        int entriesHeight = entries * 9;
+        int bottomX = graphics.guiHeight() / 2 + entriesHeight / 3;
+        voxelmap$scoreboardGraphics = graphics;
+        voxelmap$scoreboardOffset = VoxelConstants.moveScoreboard(bottomX, entriesHeight) - bottomX;
     }
 
-    @ModifyVariable(method = "displayScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/world/scores/Objective;)V", at = @At("STORE"), ordinal = 6)
-    private int injected(int bottomX, @Local(ordinal = 5) int entriesHeight) {
-        return VoxelConstants.moveScoreboard(bottomX, entriesHeight);
+    @ModifyArg(method = "displayScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/world/scores/Objective;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;drawManaged(Ljava/lang/Runnable;)V"))
+    private Runnable injected(Runnable draw) {
+        GuiGraphics graphics = voxelmap$scoreboardGraphics;
+        int offset = voxelmap$scoreboardOffset;
+        voxelmap$scoreboardGraphics = null;
+        if (graphics == null || offset == 0) {
+            return draw;
+        }
+        return () -> {
+            graphics.pose().pushPose();
+            graphics.pose().translate(0.0F, offset, 0.0F);
+            draw.run();
+            graphics.pose().popPose();
+        };
     }
 }

@@ -11,18 +11,14 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.math.Axis;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Optional;
-import java.util.OptionalDouble;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.blockentity.BeaconRenderer;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.ARGB;
-import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4fStack;
@@ -34,7 +30,7 @@ public class WaypointContainer {
 
     private final ArrayList<RenderableWaypoint> renderables = new ArrayList<>();
     private static final float INVALID_OFFSET = -1.0F;
-    private static final int LIGHT = LightCoordsUtil.FULL_BRIGHT;
+    private static final int LIGHT = LightTexture.FULL_BRIGHT;
     private static final int OVERLAY = OverlayTexture.NO_OVERLAY;
 
 
@@ -69,8 +65,8 @@ public class WaypointContainer {
         if (waypointManager == null) return;
         if (renderables.isEmpty()) return;
 
-        RenderTarget mainTarget = minecraft.gameRenderer.mainRenderTarget();
-        try (SubmitPass pass = new SubmitPass("VoxelMap Waypoint Pass", mainTarget.getColorTextureView(), Optional.empty(), mainTarget.getDepthTextureView(), OptionalDouble.empty())) {
+        RenderTarget mainTarget = minecraft.getMainRenderTarget();
+        try (SubmitPass pass = new SubmitPass("VoxelMap Waypoint Pass", mainTarget, null, 1.0)) {
             if (options.showWaypointBeacons) {
                 renderWaypointBeams(pass, matrixStack, camera, partialTick);
             }
@@ -81,8 +77,8 @@ public class WaypointContainer {
     }
 
     public void renderWaypointBeams(SubmitPass pass, Matrix4fStack matrixStack, Camera camera, float partialTick) {
-        Vec3 cameraPos = camera.position();
-        double bottomOfWorld = VoxelConstants.getPlayer().level().getMinY() - cameraPos.y;
+        Vec3 cameraPos = camera.getPosition();
+        double bottomOfWorld = VoxelConstants.getPlayer().level().getMinBuildHeight() - cameraPos.y;
 
         for (RenderableWaypoint renderable : renderables) {
             Waypoint waypoint = renderable.getWaypoint();
@@ -99,9 +95,9 @@ public class WaypointContainer {
     }
 
     public void renderWaypointSigns(SubmitPass pass, Matrix4fStack matrixStack, Camera camera, float partialTick) {
-        if (minecraft.gui.hud.isHidden()) return;
+        if (minecraft.options.hideGui) return;
 
-        Vec3 cameraPos = camera.position();
+        Vec3 cameraPos = camera.getPosition();
         sortWaypoints();
         TextureAtlas textureAtlas = waypointManager.getTextureAtlas();
         boolean shiftDown = minecraft.options.keyShift.isDown();
@@ -142,18 +138,18 @@ public class WaypointContainer {
     }
 
     private float getCenterOffset(Waypoint waypoint, double distance, Camera camera) {
-        Vec3 cameraPos = camera.position();
+        Vec3 cameraPos = camera.getPosition();
         float dx = (waypoint.getX() + 0.5F) - (float) cameraPos.x();
         float dy = (waypoint.getY() + 1.5F) - (float) cameraPos.y();
         float dz = (waypoint.getZ() + 0.5F) - (float) cameraPos.z();
 
-        float zo = camera.forwardVector().dot(dx, dy, dz);
+        float zo = camera.getLookVector().dot(dx, dy, dz);
         if (zo < 0.0F) {
             return INVALID_OFFSET;
         }
 
-        float xo = camera.leftVector().dot(dx, dy, dz);
-        float yo = camera.upVector().dot(dx, dy, dz);
+        float xo = camera.getLeftVector().dot(dx, dy, dz);
+        float yo = camera.getUpVector().dot(dx, dy, dz);
         float centerOffset = (yo * yo) + (xo * xo);
 
         double degrees = 5.0 + Math.min(5.0 / distance, 5.0);
@@ -172,7 +168,7 @@ public class WaypointContainer {
      */
     private void renderBeam(SubmitPass pass, Matrix4fStack matrixStack, Camera camera, Waypoint waypoint, double distance, double baseX, double baseY, double baseZ, float partialTick) {
         int height = VoxelConstants.getClientWorld().getHeight();
-        float spentTime = camera.entity().tickCount + partialTick;
+        float spentTime = camera.getEntity().tickCount + partialTick;
         float texturePos = Mth.frac(spentTime * 0.2F - Mth.floor(spentTime * 0.1F));
 
         matrixStack.pushMatrix();
@@ -181,12 +177,12 @@ public class WaypointContainer {
         matrixStack.pushMatrix();
         matrixStack.rotate(Axis.YP.rotationDegrees(spentTime * 2.25F - 45.0F));
 
-        float beamRadius = BeaconRenderer.SOLID_BEAM_RADIUS / 1.4142F;
+        float beamRadius = 0.2F / 1.4142F;
         float beamMaxV = 1.0F - texturePos;
-        float beamMinV = height * (0.5F / BeaconRenderer.SOLID_BEAM_RADIUS) + beamMaxV;
+        float beamMinV = height * (0.5F / 0.2F) + beamMaxV;
         int beamColor = waypoint.getUnifiedColor(1.0F);
 
-        pass.setRenderType(RenderTypes.beaconBeam(BeaconRenderer.BEAM_LOCATION, false));
+        pass.setRenderType(RenderType.beaconBeam(BeaconRenderer.BEAM_LOCATION, false));
         pass.setOrder(0);
         pass.submitGeometry(matrixStack, (pose, buffer) -> {
             for (int face = 0; face < 4; ++face) {
@@ -204,12 +200,12 @@ public class WaypointContainer {
 
         matrixStack.popMatrix();
 
-        float glowRadius = BeaconRenderer.BEAM_GLOW_RADIUS;
+        float glowRadius = 0.25F;
         float glowMaxV = 1.0F - texturePos;
         float glowMinV = height + beamMaxV;
         int glowColor = waypoint.getUnifiedColor(0.125F);
 
-        pass.setRenderType(RenderTypes.beaconBeam(BeaconRenderer.BEAM_LOCATION, true));
+        pass.setRenderType(RenderType.beaconBeam(BeaconRenderer.BEAM_LOCATION, true));
         pass.setOrder(1);
         pass.submitGeometry(matrixStack, (pose, buffer) -> {
             for (int face = 0; face < 4; ++face) {
@@ -235,7 +231,7 @@ public class WaypointContainer {
         }
         boolean hideLabels = mainLabel.isEmpty();
 
-        double maxDistance = camera.depthFar - 8.0;
+        double maxDistance = VoxelConstants.getMinecraft().gameRenderer.getDepthFar() - 8.0;
         double adjustedDistance = distance;
         if (distance > maxDistance) {
             baseX = baseX / distance * maxDistance;
@@ -247,8 +243,8 @@ public class WaypointContainer {
         float scale = ((float) adjustedDistance * 0.1F + 1.0F) * 0.0266F * options.waypointSignScale;
         matrixStack.pushMatrix();
         matrixStack.translate((float) baseX + 0.5F, (float) baseY + 0.5F, (float) baseZ + 0.5F);
-        matrixStack.rotate(Axis.YP.rotationDegrees(-VoxelConstants.getMinecraft().getEntityRenderDispatcher().camera.yRot()));
-        matrixStack.rotate(Axis.XP.rotationDegrees(VoxelConstants.getMinecraft().getEntityRenderDispatcher().camera.xRot()));
+        matrixStack.rotate(Axis.YP.rotationDegrees(-VoxelConstants.getMinecraft().getEntityRenderDispatcher().camera.getYRot()));
+        matrixStack.rotate(Axis.XP.rotationDegrees(VoxelConstants.getMinecraft().getEntityRenderDispatcher().camera.getXRot()));
         matrixStack.scale(-scale, -scale, -scale);
 
         float fade = distance > 5.0 ? 1.0F : (float) distance / 5.0F;
@@ -312,7 +308,7 @@ public class WaypointContainer {
         matrixStack.popMatrix();
     }
 
-    private RenderType getIconRenderType(boolean focused, boolean occluded, Identifier texture) {
+    private RenderType getIconRenderType(boolean focused, boolean occluded, ResourceLocation texture) {
         return (!focused && occluded ? VoxelMapRenderTypes.GUI_TEXTURED_GEQUAL_DEPTH : VoxelMapRenderTypes.GUI_TEXTURED_ANY_DEPTH).apply(texture);
     }
 

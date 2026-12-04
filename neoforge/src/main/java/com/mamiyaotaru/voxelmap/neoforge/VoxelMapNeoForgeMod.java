@@ -15,10 +15,10 @@ public class VoxelMapNeoForgeMod {
         VoxelMapNeoForgeMod.modEventBus = modEventBus;
         modEventBus.addListener(NeoForgePacketHandler::initCommon);
 
-        if (FMLEnvironment.getDist().isClient()) {
+        if (FMLEnvironment.dist.isClient()) {
             VoxelMapNeoForgeClientMod.init(container);
         }
-        if (FMLEnvironment.getDist().isDedicatedServer()) {
+        if (FMLEnvironment.dist.isDedicatedServer()) {
             new VoxelMapNeoForgeServerMod().init();
         }
     }

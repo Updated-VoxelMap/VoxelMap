@@ -11,7 +11,7 @@ import java.io.PrintWriter;
 import java.util.HashSet;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 
@@ -35,7 +35,7 @@ public class RadarSettingsManager implements ISubSettingsManager {
     public boolean hideSneakingPlayers = true;
     public boolean hideInvisibleEntities = true;
     float fontScale = 1.0F;
-    public final HashSet<Identifier> hiddenMobs = new HashSet<>();
+    public final HashSet<ResourceLocation> hiddenMobs = new HashSet<>();
 
     public boolean radarAllowed = true;
     public boolean radarPlayersAllowed = true;
@@ -82,7 +82,7 @@ public class RadarSettingsManager implements ISubSettingsManager {
 
         this.hiddenMobs.clear();
         for (String s : mobsToHide) {
-            DataResult<Identifier> location = Identifier.read(s);
+            DataResult<ResourceLocation> location = ResourceLocation.read(s);
             if (location.isSuccess()) {
                 this.hiddenMobs.add(location.getOrThrow());
             }
@@ -109,7 +109,7 @@ public class RadarSettingsManager implements ISubSettingsManager {
         out.println("Hide Sneaking Players:" + hideSneakingPlayers);
         out.println("Hide Invisible Entities:" + hideInvisibleEntities);
         out.print("Hidden Mobs:");
-        for (Identifier mob : hiddenMobs) {
+        for (ResourceLocation mob : hiddenMobs) {
             out.print(mob.toString() + ",");
         }
         out.println();

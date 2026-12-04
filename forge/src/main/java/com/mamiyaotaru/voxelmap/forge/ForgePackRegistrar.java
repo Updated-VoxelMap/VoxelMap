@@ -6,7 +6,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Optional;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackLocationInfo;
 import net.minecraft.server.packs.PackSelectionConfig;
 import net.minecraft.server.packs.PackType;
@@ -23,21 +23,21 @@ public class ForgePackRegistrar implements PackRegistrar {
     private static final ArrayList<PackInfo> PACKS_TO_REGISTER = new ArrayList<>();
 
     @Override
-    public void registerPack(Identifier location, Component displayName) {
+    public void registerPack(ResourceLocation location, Component displayName) {
         PACKS_TO_REGISTER.add(new PackInfo(location, displayName));
     }
 
     public static void registerPacks(final AddPackFindersEvent event) {
         if (event.getPackType() != PackType.CLIENT_RESOURCES) return;
 
-        IModFileInfo modFileInfo = ModList.getModFileById(VoxelConstants.MOD_ID);
+        IModFileInfo modFileInfo = ModList.get().getModFileById(VoxelConstants.MOD_ID);
         if (modFileInfo == null) return;
 
         String forgeId = ForgeVersion.MOD_ID;
         String forgeVersion = ForgeVersion.getVersion();
 
         for (PackInfo packInfo : PACKS_TO_REGISTER) {
-            Identifier packLocation = packInfo.location().withPrefix("resourcepacks/");
+            ResourceLocation packLocation = packInfo.location().withPrefix("resourcepacks/");
 
             String packId = "mod/" + packLocation;
             PackLocationInfo info = new PackLocationInfo(
@@ -61,6 +61,6 @@ public class ForgePackRegistrar implements PackRegistrar {
         }
     }
 
-    static record PackInfo(Identifier location, Component displayName) {
+    static record PackInfo(ResourceLocation location, Component displayName) {
     }
 }

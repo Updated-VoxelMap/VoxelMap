@@ -2,17 +2,17 @@ package com.mamiyaotaru.voxelmap.forge;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.eventbus.api.bus.BusGroup;
+import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 
 @Mod(VoxelConstants.MOD_ID)
 public class VoxelMapForgeMod {
-    private static BusGroup modBusGroup;
+    private static IEventBus modBusGroup;
 
     public VoxelMapForgeMod(FMLJavaModLoadingContext context) {
-        VoxelMapForgeMod.modBusGroup = context.getModBusGroup();
+        VoxelMapForgeMod.modBusGroup = context.getModEventBus();
         ForgePacketHandler.register();
 
         if (FMLEnvironment.dist == Dist.CLIENT) {
@@ -23,7 +23,7 @@ public class VoxelMapForgeMod {
         }
     }
 
-    public static BusGroup getModBusGroup() {
+    public static IEventBus getModBusGroup() {
         return modBusGroup;
     }
 }

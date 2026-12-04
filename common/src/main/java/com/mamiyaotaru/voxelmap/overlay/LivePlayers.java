@@ -9,7 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.resources.DefaultPlayerSkin;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 public final class LivePlayers {
     public record Entry(UUID id, String name, double fromX, double fromY, double fromZ, int x, int y, int z, long updatedAt, long lerpMillis, long expiresAt) {
@@ -53,10 +53,10 @@ public final class LivePlayers {
         players.clear();
     }
 
-    public static Identifier skinTexture(UUID id) {
+    public static ResourceLocation skinTexture(UUID id) {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
         PlayerInfo info = connection == null ? null : connection.getPlayerInfo(id);
-        return (info != null ? info.getSkin() : DefaultPlayerSkin.get(id)).body().texturePath();
+        return (info != null ? info.getSkin() : DefaultPlayerSkin.get(id)).texture();
     }
 
     public static List<Entry> current(long now) {

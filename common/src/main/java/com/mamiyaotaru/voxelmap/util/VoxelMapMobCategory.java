@@ -3,11 +3,10 @@ package com.mamiyaotaru.voxelmap.util;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.OwnableEntity;
-import net.minecraft.world.entity.animal.rabbit.Rabbit;
+import net.minecraft.world.entity.animal.Rabbit;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 
@@ -28,7 +27,7 @@ public enum VoxelMapMobCategory {
     }
 
     public static VoxelMapMobCategory forEntityType(EntityType<?> entityType) {
-        if (entityType == EntityTypes.PLAYER) {
+        if (entityType == EntityType.PLAYER) {
             return PLAYER;
         } else if (entityType.getCategory() == MobCategory.MONSTER) {
             return HOSTILE;
@@ -47,7 +46,7 @@ public enum VoxelMapMobCategory {
             }
             case NeutralMob neutralMob -> {
                 if (neutralMob.getPersistentAngerTarget() != null) {
-                    return neutralMob.getPersistentAngerTarget().getUUID().equals(VoxelConstants.getPlayer().getUUID());
+                    return neutralMob.getPersistentAngerTarget().equals(VoxelConstants.getPlayer().getUUID());
                 }
             }
             default -> {}

@@ -5,13 +5,13 @@ import java.nio.charset.StandardCharsets;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 public record VoxelMapWorldIdPayload(String worldName) implements CustomPacketPayload {
     private static final Logger LOGGER = LogManager.getLogger("VoxelMap");
-    public static final CustomPacketPayload.Type<VoxelMapWorldIdPayload> PACKET_ID = new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath("worldinfo", "world_id"));
+    public static final CustomPacketPayload.Type<VoxelMapWorldIdPayload> PACKET_ID = new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath("worldinfo", "world_id"));
     public static final StreamCodec<FriendlyByteBuf, VoxelMapWorldIdPayload> PACKET_CODEC = StreamCodec.ofMember(VoxelMapWorldIdPayload::encode, VoxelMapWorldIdPayload::decode);
 
     public static VoxelMapWorldIdPayload decode(FriendlyByteBuf buf) {

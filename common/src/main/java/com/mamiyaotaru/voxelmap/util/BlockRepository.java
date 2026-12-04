@@ -49,8 +49,6 @@ public class BlockRepository {
     public static Block barrier;
     public static Block chorusPlant;
     public static Block chorusFlower;
-    public static Block leafLitter;
-    public static Block bush;
     public static HashSet<Block> biomeBlocks;
     public static Block[] biomeBlocksArray;
     public static HashSet<Block> shapedBlocks;
@@ -94,9 +92,7 @@ public class BlockRepository {
         barrier = Blocks.BARRIER;
         chorusPlant = Blocks.CHORUS_PLANT;
         chorusFlower = Blocks.CHORUS_FLOWER;
-        leafLitter = Blocks.LEAF_LITTER;
-        bush = Blocks.BUSH;
-        biomeBlocksArray = new Block[]{grassBlock, oakLeaves, spruceLeaves, birchLeaves, jungleLeaves, acaciaLeaves, darkOakLeaves, mangroveLeaves, grass, fern, tallGrass, largeFern, reeds, vine, lilypad, tallFlower, water, leafLitter, bush};
+        biomeBlocksArray = new Block[]{grassBlock, oakLeaves, spruceLeaves, birchLeaves, jungleLeaves, acaciaLeaves, darkOakLeaves, mangroveLeaves, grass, fern, tallGrass, largeFern, reeds, vine, lilypad, tallFlower, water};
         biomeBlocks = new HashSet<>(Arrays.asList(biomeBlocksArray));
         shapedBlocksArray = new Block[]{ladder, vine};
         shapedBlocks = new HashSet<>(Arrays.asList(shapedBlocksArray));

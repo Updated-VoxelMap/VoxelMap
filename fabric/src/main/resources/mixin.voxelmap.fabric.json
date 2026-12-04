@@ -10,6 +10,6 @@
     "conformVisibility": true
   },
   "client": [
-    "MixinRenderPipelines"
+    "MixinKeyMapping"
   ]
 }

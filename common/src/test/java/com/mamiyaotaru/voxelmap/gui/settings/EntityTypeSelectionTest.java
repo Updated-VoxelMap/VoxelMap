@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mamiyaotaru.voxelmap.util.VoxelMapMobCategory;
 import java.util.HashSet;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 class EntityTypeSelectionTest {
@@ -33,8 +33,8 @@ class EntityTypeSelectionTest {
 
     @Test
     void togglingVisibilityAddsAndRemovesTheRegistryId() {
-        HashSet<Identifier> hiddenMobs = new HashSet<>();
-        Identifier id = Identifier.parse("minecraft:cow");
+        HashSet<ResourceLocation> hiddenMobs = new HashSet<>();
+        ResourceLocation id = ResourceLocation.parse("minecraft:cow");
 
         assertFalse(EntityTypeSelection.toggleHidden(hiddenMobs, id));
         assertTrue(hiddenMobs.contains(id));

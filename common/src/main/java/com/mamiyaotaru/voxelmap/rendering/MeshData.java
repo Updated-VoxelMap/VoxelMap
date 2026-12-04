@@ -1,9 +1,8 @@
 package com.mamiyaotaru.voxelmap.rendering;
 
-import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mamiyaotaru.voxelmap.legacy.BufferBuilder;
 import java.nio.ByteBuffer;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.system.MemoryUtil;
 
 public final class MeshData implements AutoCloseable {
     private final BufferBuilder builder;
@@ -32,7 +31,10 @@ public final class MeshData implements AutoCloseable {
     }
 
     public ByteBuffer vertexBuffer() {
-        return MemoryUtil.memSlice(this.builder.buffer, 0, this.drawState.vertexCount() * this.drawState.format().getVertexSize());
+        ByteBuffer slice = this.builder.buffer.duplicate();
+        slice.position(0);
+        slice.limit(this.drawState.vertexCount() * this.drawState.format().getVertexSize());
+        return slice.slice();
     }
 
     public BufferBuilder.DrawState drawState() {

@@ -3,9 +3,9 @@ package com.mamiyaotaru.voxelmap.textures;
 import com.google.common.collect.Maps;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.util.ImageUtils;
-import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.platform.TextureUtil;
+import com.mamiyaotaru.voxelmap.legacy.NativeImage;
+import com.mamiyaotaru.voxelmap.legacy.RenderSystem;
+import com.mamiyaotaru.voxelmap.legacy.TextureUtil;
 import com.mamiyaotaru.voxelmap.rendering.GpuSampler;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -16,14 +16,14 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.CrashReport;
-import net.minecraft.CrashReportCategory;
-import net.minecraft.ReportedException;
+import net.minecraft.crash.CrashReport;
+import net.minecraft.crash.CrashReportCategory;
+import net.minecraft.util.ReportedException;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import com.mamiyaotaru.voxelmap.util.TextureContents;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.client.resources.IResourceManager;
 
 public class TextureAtlas extends AbstractTexture implements VoxelMapTexture {
     private final HashMap<Object, Sprite> mapRegisteredSprites;
@@ -49,7 +49,15 @@ public class TextureAtlas extends AbstractTexture implements VoxelMapTexture {
         this.basePath = basePath;
         this.iconCreator = iconCreator;
         this.Identifier = Identifier;
-        Minecraft.getInstance().getTextureManager().register(Identifier, this);
+        Minecraft.getMinecraft().getTextureManager().loadTexture(Identifier, this);
+    }
+
+    public int getId() {
+        return this.getGlTextureId();
+    }
+
+    public void bind() {
+        net.minecraft.client.renderer.GlStateManager.bindTexture(this.getId());
     }
 
     @Override
@@ -77,7 +85,8 @@ public class TextureAtlas extends AbstractTexture implements VoxelMapTexture {
         this.failedImage.setTextureData(new NativeImage(1, 1, true));
     }
 
-    public void load(ResourceManager manager) {
+    @Override
+    public void loadTexture(IResourceManager manager) {
         if (this.iconCreator != null) {
             this.loadTextureAtlas(this.iconCreator);
         }
@@ -130,10 +139,10 @@ public class TextureAtlas extends AbstractTexture implements VoxelMapTexture {
                     this.uploadSprite(icon);
                 }
             } catch (Throwable var10) {
-                CrashReport crashReport = CrashReport.forThrowable(var10, "Stitching texture atlas");
-                CrashReportCategory crashReportCategory = crashReport.addCategory("Texture being stitched together");
-                crashReportCategory.setDetail("Atlas path", this.basePath);
-                crashReportCategory.setDetail("Sprite", icon);
+                CrashReport crashReport = CrashReport.makeCrashReport(var10, "Stitching texture atlas");
+                CrashReportCategory crashReportCategory = crashReport.makeCategory("Texture being stitched together");
+                crashReportCategory.addCrashSection("Atlas path", this.basePath);
+                crashReportCategory.addCrashSection("Sprite", icon);
                 throw new ReportedException(crashReport);
             }
         }
@@ -168,7 +177,7 @@ public class TextureAtlas extends AbstractTexture implements VoxelMapTexture {
 
         if (!this.allocated || oldWidth != this.stitcher.getCurrentImageWidth() || oldHeight != this.stitcher.getCurrentImageHeight()) {
             if (this.allocated) {
-                this.releaseId();
+                this.deleteGlTexture();
                 this.allocated = false;
             }
             VoxelConstants.getLogger().info("Resized to: {}x{} {}-atlas", new Object[] { this.stitcher.getCurrentImageWidth(), this.stitcher.getCurrentImageHeight(), this.basePath });
@@ -188,10 +197,10 @@ public class TextureAtlas extends AbstractTexture implements VoxelMapTexture {
                     this.uploadSprite(icon);
                 }
             } catch (Throwable var11) {
-                CrashReport crashReport = CrashReport.forThrowable(var11, "Stitching texture atlas");
-                CrashReportCategory crashReportCategory = crashReport.addCategory("Texture being stitched together");
-                crashReportCategory.setDetail("Atlas path", this.basePath);
-                crashReportCategory.setDetail("Sprite", icon);
+                CrashReport crashReport = CrashReport.makeCrashReport(var11, "Stitching texture atlas");
+                CrashReportCategory crashReportCategory = crashReport.makeCategory("Texture being stitched together");
+                crashReportCategory.addCrashSection("Atlas path", this.basePath);
+                crashReportCategory.addCrashSection("Sprite", icon);
                 throw new ReportedException(crashReport);
             }
         }
@@ -296,7 +305,7 @@ public class TextureAtlas extends AbstractTexture implements VoxelMapTexture {
                 icon = Sprite.spriteFromIdentifier(Identifier, this);
 
                 try {
-                    TextureContents image = TextureContents.load(Minecraft.getInstance().getResourceManager(), Identifier);
+                    TextureContents image = TextureContents.load(Minecraft.getMinecraft().getResourceManager(), Identifier);
                     icon.setTextureData(image.image());
                 } catch (RuntimeException var6) {
                     VoxelConstants.getLogger().error("Unable to parse metadata from " + Identifier, var6);

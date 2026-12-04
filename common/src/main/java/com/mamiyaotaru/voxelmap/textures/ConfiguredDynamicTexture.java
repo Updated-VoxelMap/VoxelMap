@@ -1,9 +1,9 @@
 package com.mamiyaotaru.voxelmap.textures;
 
-import com.mojang.blaze3d.platform.NativeImage;
+import com.mamiyaotaru.voxelmap.legacy.NativeImage;
 import com.mamiyaotaru.voxelmap.rendering.GpuSampler;
 import java.util.function.Supplier;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import com.mamiyaotaru.voxelmap.legacy.DynamicTexture;
 
 public final class ConfiguredDynamicTexture extends DynamicTexture implements VoxelMapTexture {
     private GpuSampler sampler;

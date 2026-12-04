@@ -2,24 +2,27 @@ package com.mamiyaotaru.voxelmap.rendering;
 
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
-import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.mamiyaotaru.voxelmap.legacy.RenderTarget;
+import com.mamiyaotaru.voxelmap.legacy.GlStateManager;
+import com.mamiyaotaru.voxelmap.legacy.NativeImage;
+import com.mamiyaotaru.voxelmap.legacy.RenderSystem;
+import com.mamiyaotaru.voxelmap.legacy.Window;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.nio.IntBuffer;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.ITextureObject;
 import net.minecraft.client.renderer.texture.SimpleTexture;
 import net.minecraft.client.renderer.texture.TextureManager;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ResourceLocation;
 import com.mamiyaotaru.voxelmap.util.ARGB;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 import org.joml.Vector4fc;
+import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
 
@@ -58,28 +61,34 @@ public class RenderUtils {
             hasVulkanMod = false;
         }
     }
+    public static void glGetIntegerv(int name, int[] values) {
+        IntBuffer buffer = BufferUtils.createIntBuffer(16);
+        GL11.glGetInteger(name, buffer);
+        buffer.get(values);
+    }
+
     public static int getFramebufferWidth() {
-        return Math.max(1, Minecraft.getInstance().getWindow().getWidth());
+        return Math.max(1, Window.get().getWidth());
     }
 
     public static int getFramebufferHeight() {
-        return Math.max(1, Minecraft.getInstance().getWindow().getHeight());
+        return Math.max(1, Window.get().getHeight());
     }
 
     public static int getScreenWidth() {
-        return Math.max(1, Minecraft.getInstance().getWindow().getScreenWidth());
+        return Math.max(1, Window.get().getScreenWidth());
     }
 
     public static int getScreenHeight() {
-        return Math.max(1, Minecraft.getInstance().getWindow().getScreenHeight());
+        return Math.max(1, Window.get().getScreenHeight());
     }
 
     public static float getGuiWidth() {
-        return (float) (getFramebufferWidth() / Minecraft.getInstance().getWindow().getGuiScale());
+        return (float) (getFramebufferWidth() / Window.get().getGuiScale());
     }
 
     public static float getGuiHeight() {
-        return (float) (getFramebufferHeight() / Minecraft.getInstance().getWindow().getGuiScale());
+        return (float) (getFramebufferHeight() / Window.get().getGuiScale());
     }
 
     public static float getRetinaScaleX() {
@@ -108,12 +117,12 @@ public class RenderUtils {
         VoxelMapGuiGraphics.blitFloat(graphics, RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA, texture, x, y, width, height, 0.0F, 1.0F, v0, v1, color);
     }
 
-    public static AbstractTexture getTexture(ResourceLocation location) {
-        TextureManager textureManager = Minecraft.getInstance().getTextureManager();
-        AbstractTexture texture = textureManager.getTexture(location);
+    public static ITextureObject getTexture(ResourceLocation location) {
+        TextureManager textureManager = Minecraft.getMinecraft().getTextureManager();
+        ITextureObject texture = textureManager.getTexture(location);
         if (texture == null) {
             texture = new SimpleTexture(location);
-            textureManager.register(location, texture);
+            textureManager.loadTexture(location, texture);
         }
         return textureManager.getTexture(location);
     }
@@ -133,11 +142,11 @@ public class RenderUtils {
         previous[0] = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
         previous[5] = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST) ? 1 : 0;
         int[] scissor = new int[4];
-        GL11.glGetIntegerv(GL11.GL_SCISSOR_BOX, scissor);
+        RenderUtils.glGetIntegerv(GL11.GL_SCISSOR_BOX, scissor);
         System.arraycopy(scissor, 0, previous, 6, 4);
         RenderSystem.disableScissor();
         int[] viewport = new int[4];
-        GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
+        RenderUtils.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
         System.arraycopy(viewport, 0, previous, 1, 4);
         target.bindWrite(true);
         if (clearColor != null) {
@@ -150,7 +159,7 @@ public class RenderUtils {
                 RenderSystem.clearDepth(clearDepth);
                 mask |= GL11.GL_DEPTH_BUFFER_BIT;
             }
-            RenderSystem.clear(mask, Minecraft.ON_OSX);
+            RenderSystem.clear(mask, Minecraft.IS_RUNNING_ON_MAC);
         }
         return previous;
     }

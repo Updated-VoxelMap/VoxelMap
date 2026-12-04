@@ -1,8 +1,8 @@
 package com.mamiyaotaru.voxelmap.textures;
 
 import com.mamiyaotaru.voxelmap.util.ARGB;
-import com.mojang.blaze3d.platform.NativeImage;
-import net.minecraft.resources.ResourceLocation;
+import com.mamiyaotaru.voxelmap.legacy.NativeImage;
+import net.minecraft.util.ResourceLocation;
 
 public final class MipmapGenerator {
     private MipmapGenerator() {

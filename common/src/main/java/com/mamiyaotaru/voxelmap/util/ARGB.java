@@ -1,6 +1,6 @@
 package com.mamiyaotaru.voxelmap.util;
 
-import net.minecraft.util.Mth;
+import net.minecraft.util.math.MathHelper;
 
 public final class ARGB {
     private ARGB() {
@@ -58,7 +58,7 @@ public final class ARGB {
     }
 
     public static int scaleRGB(int color, float scale) {
-        return color(alpha(color), Mth.clamp((int) (red(color) * scale), 0, 255), Mth.clamp((int) (green(color) * scale), 0, 255), Mth.clamp((int) (blue(color) * scale), 0, 255));
+        return color(alpha(color), MathHelper.clamp((int) (red(color) * scale), 0, 255), MathHelper.clamp((int) (green(color) * scale), 0, 255), MathHelper.clamp((int) (blue(color) * scale), 0, 255));
     }
 
     public static int toABGR(int color) {
@@ -95,7 +95,7 @@ public final class ARGB {
     }
 
     public static int as8BitChannel(float value) {
-        return Mth.floor(value * 255.0F);
+        return MathHelper.floor(value * 255.0F);
     }
 
     public static float from8BitChannel(int value) {

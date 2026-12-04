@@ -2,7 +2,7 @@ package com.mamiyaotaru.voxelmap.rendering;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.mojang.math.Vector4f;
+import com.mamiyaotaru.voxelmap.legacy.Vector4f;
 import org.joml.Matrix4f;
 import org.junit.jupiter.api.Test;
 

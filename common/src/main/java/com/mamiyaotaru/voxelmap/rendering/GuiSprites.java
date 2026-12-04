@@ -3,7 +3,7 @@ package com.mamiyaotaru.voxelmap.rendering;
 import com.google.common.collect.ImmutableMap;
 import com.github.bsideup.jabel.Desugar;
 import java.util.Map;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
 public final class GuiSprites {

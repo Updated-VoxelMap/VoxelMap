@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.util.Mth;
+import net.minecraft.util.math.MathHelper;
 
 public class Stitcher {
     private final Set<Holder> setStitchHolders = Sets.newHashSetWithExpectedSize(256);
@@ -67,7 +67,7 @@ public class Stitcher {
             }
 
             if (allSameSize) {
-                int nextPowerOfTwo = Mth.smallestEncompassingPowerOfTwo(stitcherHoldersArrayLength);
+                int nextPowerOfTwo = MathHelper.smallestEncompassingPowerOfTwo(stitcherHoldersArrayLength);
                 int power = Integer.numberOfTrailingZeros(nextPowerOfTwo);
                 int width = (int) Math.pow(2.0, Math.ceil(power / 2.0)) * iconWidth;
                 int height = (int) Math.pow(2.0, Math.floor(power / 2.0)) * iconHeight;
@@ -87,8 +87,8 @@ public class Stitcher {
             }
         }
 
-        this.currentWidthToPowerOfTwo = Mth.smallestEncompassingPowerOfTwo(this.currentWidth);
-        this.currentHeightToPowerOfTwo = Mth.smallestEncompassingPowerOfTwo(this.currentHeight);
+        this.currentWidthToPowerOfTwo = MathHelper.smallestEncompassingPowerOfTwo(this.currentWidth);
+        this.currentHeightToPowerOfTwo = MathHelper.smallestEncompassingPowerOfTwo(this.currentHeight);
         this.setStitchHolders.clear();
     }
 
@@ -103,8 +103,8 @@ public class Stitcher {
             }
         }
 
-        this.currentWidthToPowerOfTwo = Mth.smallestEncompassingPowerOfTwo(this.currentWidth);
-        this.currentHeightToPowerOfTwo = Mth.smallestEncompassingPowerOfTwo(this.currentHeight);
+        this.currentWidthToPowerOfTwo = MathHelper.smallestEncompassingPowerOfTwo(this.currentWidth);
+        this.currentHeightToPowerOfTwo = MathHelper.smallestEncompassingPowerOfTwo(this.currentHeight);
         this.setStitchHolders.clear();
     }
 
@@ -185,18 +185,18 @@ public class Stitcher {
             return expandRight;
         }
 
-        int rightWidthToPowerOfTwo = Mth.smallestEncompassingPowerOfTwo(expandRight.width);
-        int rightHeightToPowerOfTwo = Mth.smallestEncompassingPowerOfTwo(expandRight.height);
-        int downWidthToPowerOfTwo = Mth.smallestEncompassingPowerOfTwo(expandDown.width);
-        int downHeightToPowerOfTwo = Mth.smallestEncompassingPowerOfTwo(expandDown.height);
+        int rightWidthToPowerOfTwo = MathHelper.smallestEncompassingPowerOfTwo(expandRight.width);
+        int rightHeightToPowerOfTwo = MathHelper.smallestEncompassingPowerOfTwo(expandRight.height);
+        int downWidthToPowerOfTwo = MathHelper.smallestEncompassingPowerOfTwo(expandDown.width);
+        int downHeightToPowerOfTwo = MathHelper.smallestEncompassingPowerOfTwo(expandDown.height);
         long rightArea = (long) rightWidthToPowerOfTwo * rightHeightToPowerOfTwo;
         long downArea = (long) downWidthToPowerOfTwo * downHeightToPowerOfTwo;
         if (rightArea != downArea) {
             return rightArea < downArea ? expandRight : expandDown;
         }
 
-        int currentWidthToPowerOfTwo = Mth.smallestEncompassingPowerOfTwo(this.currentWidth);
-        int currentHeightToPowerOfTwo = Mth.smallestEncompassingPowerOfTwo(this.currentHeight);
+        int currentWidthToPowerOfTwo = MathHelper.smallestEncompassingPowerOfTwo(this.currentWidth);
+        int currentHeightToPowerOfTwo = MathHelper.smallestEncompassingPowerOfTwo(this.currentHeight);
         boolean rightWidthWouldChange = currentWidthToPowerOfTwo != rightWidthToPowerOfTwo;
         boolean downHeightWouldChange = currentHeightToPowerOfTwo != downHeightToPowerOfTwo;
         if (rightWidthWouldChange != downHeightWouldChange) {
@@ -207,7 +207,7 @@ public class Stitcher {
     }
 
     private boolean canFit(int width, int height) {
-        return Mth.smallestEncompassingPowerOfTwo(width) <= this.maxWidth && Mth.smallestEncompassingPowerOfTwo(height) <= this.maxHeight;
+        return MathHelper.smallestEncompassingPowerOfTwo(width) <= this.maxWidth && MathHelper.smallestEncompassingPowerOfTwo(height) <= this.maxHeight;
     }
 
     @Desugar

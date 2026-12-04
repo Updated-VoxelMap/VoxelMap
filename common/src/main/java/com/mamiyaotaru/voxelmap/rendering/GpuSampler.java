@@ -1,8 +1,8 @@
 package com.mamiyaotaru.voxelmap.rendering;
 
 import com.github.bsideup.jabel.Desugar;
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.mamiyaotaru.voxelmap.legacy.GlStateManager;
+import com.mamiyaotaru.voxelmap.legacy.RenderSystem;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 

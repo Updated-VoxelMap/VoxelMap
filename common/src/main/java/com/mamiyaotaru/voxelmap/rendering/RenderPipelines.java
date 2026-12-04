@@ -1,8 +1,8 @@
 package com.mamiyaotaru.voxelmap.rendering;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import net.minecraft.resources.ResourceLocation;
+import com.mamiyaotaru.voxelmap.legacy.DefaultVertexFormat;
+import net.minecraft.util.ResourceLocation;
 
 public class RenderPipelines {
     public static final RenderPipeline GUI = RenderPipeline.builder()

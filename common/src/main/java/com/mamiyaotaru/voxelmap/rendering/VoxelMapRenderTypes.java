@@ -1,8 +1,8 @@
 package com.mamiyaotaru.voxelmap.rendering;
 
 import java.util.function.Function;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.resources.ResourceLocation;
+import com.mamiyaotaru.voxelmap.legacy.RenderType;
+import net.minecraft.util.ResourceLocation;
 
 public class VoxelMapRenderTypes {
     public static final Function<ResourceLocation, RenderType> GUI_TEXTURED_GEQUAL_DEPTH = VoxelMapPipelines.GUI_TEXTURED_GEQUAL_DEPTH::renderType;

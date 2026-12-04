@@ -1,7 +1,7 @@
 package com.mamiyaotaru.voxelmap.rendering;
 
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.resources.ResourceLocation;
+import com.mamiyaotaru.voxelmap.legacy.VertexConsumer;
+import net.minecraft.util.ResourceLocation;
 
 public interface GuiElementRenderState {
     RenderPipeline pipeline();

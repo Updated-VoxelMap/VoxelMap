@@ -2,24 +2,32 @@ package com.mamiyaotaru.voxelmap.textures;
 
 import com.mamiyaotaru.voxelmap.rendering.GpuSampler;
 import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.client.resources.IResourceManager;
 
 public class AllocatedTexture extends AbstractTexture implements VoxelMapTexture {
     public AllocatedTexture(int textureId) {
-        this.id = textureId;
+        this.glTextureId = textureId;
     }
 
     @Override
     public void setSampler(GpuSampler sampler) {
-        sampler.apply(this.id);
+        sampler.apply(this.glTextureId);
     }
 
     @Override
-    public void load(ResourceManager resourceManager) {
+    public void loadTexture(IResourceManager resourceManager) {
     }
 
-    @Override
+    public int getId() {
+        return this.glTextureId;
+    }
+
     public void releaseId() {
-        this.id = -1;
+        this.glTextureId = -1;
+    }
+
+    @Override
+    public void deleteGlTexture() {
+        this.glTextureId = -1;
     }
 }

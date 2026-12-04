@@ -2,13 +2,13 @@ package com.mamiyaotaru.voxelmap.rendering;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.textures.AllocatedTexture;
-import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.mamiyaotaru.voxelmap.legacy.RenderTarget;
+import com.mamiyaotaru.voxelmap.legacy.GlStateManager;
+import com.mamiyaotaru.voxelmap.legacy.RenderSystem;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
 
@@ -19,7 +19,7 @@ public class VoxelMapRenderTarget extends RenderTarget {
     private int[] previousState;
 
     public VoxelMapRenderTarget(String name, boolean useDepth) {
-        super(1, 1, useDepth, Minecraft.ON_OSX);
+        super(1, 1, useDepth, Minecraft.IS_RUNNING_ON_MAC);
         textureId = new ResourceLocation(VoxelConstants.MOD_ID, "render_target/" + UUID.randomUUID());
     }
 
@@ -32,11 +32,11 @@ public class VoxelMapRenderTarget extends RenderTarget {
     }
 
     public void createBuffers(int width, int height) {
-        createBuffers(width, height, Minecraft.ON_OSX);
+        createBuffers(width, height, Minecraft.IS_RUNNING_ON_MAC);
     }
 
     public void resize(int width, int height) {
-        resize(width, height, Minecraft.ON_OSX);
+        resize(width, height, Minecraft.IS_RUNNING_ON_MAC);
     }
 
     @Override
@@ -46,7 +46,7 @@ public class VoxelMapRenderTarget extends RenderTarget {
         }
         int framebuffer = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
         int[] viewport = new int[4];
-        GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
+        RenderUtils.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
         super.resize(width, height, clearError);
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, framebuffer);
         RenderSystem.viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
@@ -59,13 +59,13 @@ public class VoxelMapRenderTarget extends RenderTarget {
         }
         int framebuffer = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
         int[] viewport = new int[4];
-        GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
+        RenderUtils.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
         super.createBuffers(width, height, clearError);
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, framebuffer);
         RenderSystem.viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
         texture = new AllocatedTexture(getColorTextureId());
         texture.setSampler(DEFAULT_SAMPLER);
-        Minecraft.getInstance().getTextureManager().register(textureId, texture);
+        Minecraft.getMinecraft().getTextureManager().loadTexture(textureId, texture);
     }
 
     @Override
@@ -76,7 +76,7 @@ public class VoxelMapRenderTarget extends RenderTarget {
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, framebuffer == ownFramebuffer ? 0 : framebuffer);
         if (texture != null) {
             texture = null;
-            Minecraft.getInstance().getTextureManager().release(textureId);
+            Minecraft.getMinecraft().getTextureManager().deleteTexture(textureId);
         }
     }
 

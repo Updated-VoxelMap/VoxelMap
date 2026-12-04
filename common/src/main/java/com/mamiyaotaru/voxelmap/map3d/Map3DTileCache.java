@@ -1,7 +1,7 @@
 package com.mamiyaotaru.voxelmap.map3d;
 
 import com.github.bsideup.jabel.Desugar;
-import com.mojang.blaze3d.vertex.VertexBuffer;
+import com.mamiyaotaru.voxelmap.legacy.VertexBuffer;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;

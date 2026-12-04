@@ -3,9 +3,9 @@ package com.mamiyaotaru.voxelmap.util;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
-import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.platform.NativeImage.Format;
-import com.mojang.blaze3d.platform.GlStateManager;
+import com.mamiyaotaru.voxelmap.legacy.NativeImage;
+import com.mamiyaotaru.voxelmap.legacy.NativeImage.Format;
+import com.mamiyaotaru.voxelmap.legacy.GlStateManager;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -22,11 +22,10 @@ import java.nio.file.Paths;
 import java.util.Arrays;
 import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import com.mamiyaotaru.voxelmap.legacy.DynamicTexture;
+import net.minecraft.client.renderer.texture.ITextureObject;
 import net.minecraft.client.renderer.texture.SimpleTexture;
-import net.minecraft.resources.ResourceLocation;
-import org.lwjgl.system.MemoryUtil;
+import net.minecraft.util.ResourceLocation;
 
 public class ImageUtils {
     public static void saveImage(String name, int textureId, int maxMipmapLevel, int width, int height) {
@@ -55,7 +54,7 @@ public class ImageUtils {
 
     public static NativeImage createNativeImageFromIdentifier(ResourceLocation Identifier) {
         try {
-            return TextureContents.load(Minecraft.getInstance().getResourceManager(), Identifier).image();
+            return TextureContents.load(Minecraft.getMinecraft().getResourceManager(), Identifier).image();
         } catch (Exception var5) {
             return null;
         }
@@ -63,7 +62,7 @@ public class ImageUtils {
 
     public static BufferedImage createBufferedImageFromIdentifier(ResourceLocation Identifier) {
         try {
-            AbstractTexture texture = RenderUtils.getTexture(Identifier);
+            ITextureObject texture = RenderUtils.getTexture(Identifier);
             BufferedImage image = null;
             if (texture instanceof DynamicTexture dynamicTexture) {
                 image = bufferedImageFromNativeImage(dynamicTexture.getPixels());
@@ -92,7 +91,10 @@ public class ImageUtils {
         if (image.getType() == BufferedImage.TYPE_4BYTE_ABGR) {
             byte[] is = new byte[width * height * 4];
             image.getRaster().getDataElements(0, 0, width, height, is);
-            MemoryUtil.memByteBuffer(nativeImage.pixels, is.length).put(is);
+            int[] pixels = nativeImage.getPixelsRGBA();
+            for (int i = 0; i < pixels.length; i++) {
+                pixels[i] = is[i * 4] & 0xFF | (is[i * 4 + 1] & 0xFF) << 8 | (is[i * 4 + 2] & 0xFF) << 16 | (is[i * 4 + 3] & 0xFF) << 24;
+            }
             return nativeImage;
         }
         VoxelConstants.getLogger().warn("ImageUtils.nativeImageFromBufferedImage: Unoptimized image format: " + image.getType(), new Exception());
@@ -106,9 +108,7 @@ public class ImageUtils {
     }
 
     public static BufferedImage bufferedImageFromNativeImage(NativeImage image) {
-        if (image.pixels == 0) {
-            throw new IllegalStateException("image is not allocated!");
-        }
+        int[] pixels = image.getPixelsRGBA();
         if (image.format() != Format.RGBA) {
             throw new IllegalStateException("invalid format. expected RGBA, got " + image.format() + "!");
         }
@@ -128,7 +128,13 @@ public class ImageUtils {
         // }
 
         byte[] is = new byte[width * height * image.format().components()];
-        MemoryUtil.memByteBuffer(image.pixels, is.length).get(is);
+        for (int i = 0; i < pixels.length; i++) {
+            int pixel = pixels[i];
+            is[i * 4] = (byte) pixel;
+            is[i * 4 + 1] = (byte) (pixel >> 8);
+            is[i * 4 + 2] = (byte) (pixel >> 16);
+            is[i * 4 + 3] = (byte) (pixel >>> 24);
+        }
         bufferedImage.getRaster().setDataElements(0, 0, width, height, is);
         return bufferedImage;
     }

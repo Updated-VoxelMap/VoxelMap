@@ -1,15 +1,17 @@
 package com.mamiyaotaru.voxelmap.rendering;
 
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.platform.Lighting;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mamiyaotaru.voxelmap.legacy.GlStateManager;
+import com.mamiyaotaru.voxelmap.legacy.LightTexture;
+import com.mamiyaotaru.voxelmap.legacy.OverlayTexture;
+import com.mamiyaotaru.voxelmap.legacy.Lighting;
+import com.mamiyaotaru.voxelmap.legacy.RenderSystem;
+import com.mamiyaotaru.voxelmap.legacy.DefaultVertexFormat;
+import com.mamiyaotaru.voxelmap.legacy.VertexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.resources.ResourceLocation;
+import com.mamiyaotaru.voxelmap.legacy.RenderType;
+import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
 public final class RenderPipeline {
@@ -99,7 +101,7 @@ public final class RenderPipeline {
 
     public void setup(ResourceLocation texture) {
         if (texture != null) {
-            Minecraft.getInstance().getTextureManager().bind(texture);
+            Minecraft.getMinecraft().getTextureManager().bindTexture(texture);
         }
         setup();
     }
@@ -119,10 +121,10 @@ public final class RenderPipeline {
             Lighting.turnOff();
         }
         if (overlay) {
-            Minecraft.getInstance().gameRenderer.overlayTexture().setupOverlayColor();
+            OverlayTexture.setupOverlayColor();
         }
         if (lightmap) {
-            Minecraft.getInstance().gameRenderer.lightTexture().turnOnLightLayer();
+            LightTexture.turnOnLightLayer();
         }
         switch (blend) {
             case NONE -> RenderSystem.disableBlend();
@@ -169,10 +171,10 @@ public final class RenderPipeline {
             Lighting.turnOff();
         }
         if (overlay) {
-            Minecraft.getInstance().gameRenderer.overlayTexture().teardownOverlayColor();
+            OverlayTexture.teardownOverlayColor();
         }
         if (lightmap) {
-            Minecraft.getInstance().gameRenderer.lightTexture().turnOffLightLayer();
+            LightTexture.turnOffLightLayer();
         }
         if (blend != Blend.NONE) {
             RenderSystem.disableBlend();

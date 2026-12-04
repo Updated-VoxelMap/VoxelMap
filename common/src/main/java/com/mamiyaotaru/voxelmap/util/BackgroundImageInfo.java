@@ -2,7 +2,7 @@ package com.mamiyaotaru.voxelmap.util;
 
 import java.awt.image.BufferedImage;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ResourceLocation;
 
 public class BackgroundImageInfo {
     private ResourceLocation imageLocation;
@@ -32,7 +32,7 @@ public class BackgroundImageInfo {
     public boolean isInRange(int x, int z) { return x >= left && x < right && z >= top && z < bottom; }
 
     public void unregister() {
-        Minecraft.getInstance().getTextureManager().release(imageLocation);
+        Minecraft.getMinecraft().getTextureManager().deleteTexture(imageLocation);
     }
 
     public ResourceLocation getImageLocation() {

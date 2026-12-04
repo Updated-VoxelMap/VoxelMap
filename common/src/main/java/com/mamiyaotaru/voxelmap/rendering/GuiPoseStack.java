@@ -1,6 +1,6 @@
 package com.mamiyaotaru.voxelmap.rendering;
 
-import com.mojang.blaze3d.vertex.PoseStack;
+import com.mamiyaotaru.voxelmap.legacy.PoseStack;
 import org.joml.Quaternionf;
 
 public class GuiPoseStack extends PoseStack {
@@ -19,7 +19,7 @@ public class GuiPoseStack extends PoseStack {
         last().normal().setIdentity();
     }
 
-    public void mulPoseMatrix(com.mojang.math.Matrix4f matrix) {
+    public void mulPoseMatrix(com.mamiyaotaru.voxelmap.legacy.Matrix4f matrix) {
         last().pose().multiply(matrix);
     }
 

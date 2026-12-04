@@ -2,9 +2,9 @@ package com.mamiyaotaru.voxelmap.rendering;
 
 import com.mamiyaotaru.voxelmap.util.ARGB;
 import com.github.bsideup.jabel.Desugar;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.resources.ResourceLocation;
-import com.mojang.math.Matrix4f;
+import com.mamiyaotaru.voxelmap.legacy.VertexConsumer;
+import net.minecraft.util.ResourceLocation;
+import com.mamiyaotaru.voxelmap.legacy.Matrix4f;
 
 @Desugar
 public record FourColoredRectangleRenderState(

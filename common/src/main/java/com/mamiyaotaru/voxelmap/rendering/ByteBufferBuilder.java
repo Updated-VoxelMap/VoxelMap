@@ -1,7 +1,7 @@
 package com.mamiyaotaru.voxelmap.rendering;
 
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mamiyaotaru.voxelmap.legacy.BufferBuilder;
+import com.mamiyaotaru.voxelmap.legacy.VertexFormat;
 
 public final class ByteBufferBuilder implements AutoCloseable {
     private BufferBuilder builder;

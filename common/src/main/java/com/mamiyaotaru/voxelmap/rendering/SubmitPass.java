@@ -3,23 +3,27 @@ package com.mamiyaotaru.voxelmap.rendering;
 import com.mamiyaotaru.voxelmap.util.ARGB;
 import com.github.bsideup.jabel.Desugar;
 import com.mamiyaotaru.voxelmap.textures.Sprite;
-import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mamiyaotaru.voxelmap.legacy.RenderTarget;
+import com.mamiyaotaru.voxelmap.legacy.RenderSystem;
+import com.mamiyaotaru.voxelmap.legacy.BufferBuilder;
+import com.mamiyaotaru.voxelmap.legacy.PoseStack;
+import com.mamiyaotaru.voxelmap.legacy.VertexConsumer;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.client.gui.FontRenderer;
+import com.mamiyaotaru.voxelmap.legacy.DefaultVertexFormat;
+import com.mamiyaotaru.voxelmap.legacy.LightTexture;
+import com.mamiyaotaru.voxelmap.legacy.MultiBufferSource;
+import com.mamiyaotaru.voxelmap.legacy.RenderType;
+import com.mamiyaotaru.voxelmap.legacy.Tesselator;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.text.TextComponentString;
+import org.lwjgl.opengl.GL11;
 import org.joml.Matrix4f;
 import org.joml.Vector4fc;
 
@@ -58,7 +62,7 @@ public class SubmitPass implements AutoCloseable {
     }
 
     @Desugar
-    private record TextSubmit(com.mojang.math.Matrix4f pose, float x, float y, FormattedCharSequence text, boolean shadow, DisplayMode displayMode, int light, int color, int backgroundColor, int outlineColor) {
+    private record TextSubmit(com.mamiyaotaru.voxelmap.legacy.Matrix4f pose, float x, float y, String text, boolean shadow, DisplayMode displayMode, int light, int color, int backgroundColor, int outlineColor) {
     }
 
     private static final class Collection {
@@ -131,52 +135,93 @@ public class SubmitPass implements AutoCloseable {
     }
 
     public void submitCenteredText(Matrix4f matrix, String text, float x, float y, float z, int color, boolean shadow) {
-        submitCenteredText(matrix, Component.nullToEmpty(text), x, y, z, color, shadow);
+        submitCenteredText(matrix, new TextComponentString(text == null ? "" : text), x, y, z, color, shadow);
     }
 
-    public void submitCenteredText(Matrix4f matrix, Component text, float x, float y, float z, int color, boolean shadow) {
-        submitText(matrix, text, x - Minecraft.getInstance().font.width(text) / 2.0F, y, z, color, shadow);
+    public void submitCenteredText(Matrix4f matrix, ITextComponent text, float x, float y, float z, int color, boolean shadow) {
+        submitText(matrix, text, x - Minecraft.getMinecraft().fontRenderer.getStringWidth(text.getFormattedText()) / 2.0F, y, z, color, shadow);
     }
 
     public void submitText(Matrix4f matrix, String text, float x, float y, float z, int color, boolean shadow) {
-        submitText(matrix, Component.nullToEmpty(text), x, y, z, color, shadow);
+        submitText(matrix, new TextComponentString(text == null ? "" : text), x, y, z, color, shadow);
     }
 
-    public void submitText(Matrix4f matrix, Component text, float x, float y, float z, int color, boolean shadow) {
+    public void submitText(Matrix4f matrix, ITextComponent text, float x, float y, float z, int color, boolean shadow) {
         submitText(matrix, x, y, z, text, shadow, DisplayMode.NORMAL, LightTexture.pack(15, 15), color, 0x00000000, 0x00000000);
     }
 
     public void submitText(Matrix4f matrix, float x, float y, float z, String text, boolean shadow, DisplayMode displayMode, int light, int color, int backgroundColor, int outlineColor) {
-        submitText(matrix, x, y, z, Component.nullToEmpty(text), shadow, displayMode, light, color, backgroundColor, outlineColor);
+        submitText(matrix, x, y, z, new TextComponentString(text == null ? "" : text), shadow, displayMode, light, color, backgroundColor, outlineColor);
     }
 
-    public void submitText(Matrix4f matrix, float x, float y, float z, Component text, boolean shadow, DisplayMode displayMode, int light, int color, int backgroundColor, int outlineColor) {
-        com.mojang.math.Matrix4f pose = asPoseStack(matrix, x, y, z).last().pose().copy();
-        getSubmit().texts.add(new TextSubmit(pose, 0.0F, 0.0F, text.getVisualOrderText(), shadow, displayMode, light, color, backgroundColor, outlineColor));
+    public void submitText(Matrix4f matrix, float x, float y, float z, ITextComponent text, boolean shadow, DisplayMode displayMode, int light, int color, int backgroundColor, int outlineColor) {
+        com.mamiyaotaru.voxelmap.legacy.Matrix4f pose = asPoseStack(matrix, x, y, z).last().pose().copy();
+        getSubmit().texts.add(new TextSubmit(pose, 0.0F, 0.0F, text.getFormattedText(), shadow, displayMode, light, color, backgroundColor, outlineColor));
     }
 
-    private static void drawInBatch8xOutline(Font font, TextSubmit text) {
+    private static void drawInBatch(FontRenderer font, String text, float x, float y, int color, boolean shadow, com.mamiyaotaru.voxelmap.legacy.Matrix4f pose, boolean seeThrough, int backgroundColor, int light) {
+        BUFFER_SOURCE.endBatch();
+        RenderSystem.pushMatrix();
+        RenderSystem.multMatrix(pose);
+        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, LightTexture.block(light) & 0xFFFF, light >> 16 & 0xFFFF);
+        RenderSystem.disableLighting();
+        RenderSystem.enableAlphaTest();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        if (seeThrough) {
+            RenderSystem.disableDepthTest();
+            RenderSystem.depthMask(false);
+        } else {
+            RenderSystem.enableDepthTest();
+            RenderSystem.depthFunc(GL11.GL_LEQUAL);
+        }
+        if (backgroundColor >>> 24 != 0) {
+            RenderSystem.disableTexture();
+            BufferBuilder builder = Tesselator.getInstance().getBuilder();
+            builder.begin(GL11.GL_QUADS, DefaultVertexFormat.POSITION_COLOR);
+            float x1 = x + font.getStringWidth(text) + 1.0F;
+            int r = ARGB.red(backgroundColor);
+            int g = ARGB.green(backgroundColor);
+            int b = ARGB.blue(backgroundColor);
+            int a = ARGB.alpha(backgroundColor);
+            builder.vertex(x - 1.0F, y + 9.0F, 0.01F).color(r, g, b, a).endVertex();
+            builder.vertex(x1, y + 9.0F, 0.01F).color(r, g, b, a).endVertex();
+            builder.vertex(x1, y - 1.0F, 0.01F).color(r, g, b, a).endVertex();
+            builder.vertex(x - 1.0F, y - 1.0F, 0.01F).color(r, g, b, a).endVertex();
+            Tesselator.getInstance().end();
+            RenderSystem.enableTexture();
+        }
+        font.drawString(text, x, y, color, shadow);
+        if (seeThrough) {
+            RenderSystem.enableDepthTest();
+            RenderSystem.depthMask(true);
+        }
+        RenderSystem.clearCurrentColor();
+        RenderSystem.popMatrix();
+    }
+
+    private static void drawInBatch8xOutline(FontRenderer font, TextSubmit text) {
         for (int dx = -1; dx <= 1; dx++) {
             for (int dy = -1; dy <= 1; dy++) {
                 if (dx != 0 || dy != 0) {
-                    font.drawInBatch(text.text(), text.x() + dx, text.y() + dy, text.outlineColor(), false, text.pose(), BUFFER_SOURCE, false, 0, text.light());
+                    drawInBatch(font, text.text(), text.x() + dx, text.y() + dy, text.outlineColor(), false, text.pose(), false, 0, text.light());
                 }
             }
         }
-        com.mojang.math.Matrix4f front = text.pose().copy();
-        front.multiply(com.mojang.math.Matrix4f.createTranslateMatrix(0.0F, 0.0F, 0.03F));
-        font.drawInBatch(text.text(), text.x(), text.y(), text.color(), false, front, BUFFER_SOURCE, false, 0, text.light());
+        com.mamiyaotaru.voxelmap.legacy.Matrix4f front = text.pose().copy();
+        front.multiply(com.mamiyaotaru.voxelmap.legacy.Matrix4f.createTranslateMatrix(0.0F, 0.0F, 0.03F));
+        drawInBatch(font, text.text(), text.x(), text.y(), text.color(), false, front, false, 0, text.light());
     }
 
     public void flush() {
         if (!submitsPerOrder.isEmpty()) {
-            Font font = Minecraft.getInstance().font;
+            FontRenderer font = Minecraft.getMinecraft().fontRenderer;
             int[] previousTarget = RenderUtils.beginTarget(target, null, 1.0);
             try {
                 for (Collection collection : submitsPerOrder.values()) {
                     for (TextSubmit text : collection.texts) {
                         if (text.outlineColor() == 0) {
-                            font.drawInBatch(text.text(), text.x(), text.y(), text.color(), text.shadow(), text.pose(), BUFFER_SOURCE, text.displayMode() == DisplayMode.SEE_THROUGH, text.backgroundColor(), text.light());
+                            drawInBatch(font, text.text(), text.x(), text.y(), text.color(), text.shadow(), text.pose(), text.displayMode() == DisplayMode.SEE_THROUGH, text.backgroundColor(), text.light());
                         } else {
                             drawInBatch8xOutline(font, text);
                         }

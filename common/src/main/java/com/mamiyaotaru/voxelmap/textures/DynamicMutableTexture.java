@@ -2,8 +2,7 @@ package com.mamiyaotaru.voxelmap.textures;
 
 import com.mamiyaotaru.voxelmap.util.ColorUtils;
 import com.mamiyaotaru.voxelmap.rendering.GpuSampler;
-import net.minecraft.client.renderer.texture.DynamicTexture;
-import org.lwjgl.system.MemoryUtil;
+import com.mamiyaotaru.voxelmap.legacy.DynamicTexture;
 
 public class DynamicMutableTexture extends DynamicTexture implements VoxelMapTexture {
     private final Object bufferLock = new Object();
@@ -37,12 +36,12 @@ public class DynamicMutableTexture extends DynamicTexture implements VoxelMapTex
 
     public void moveX(int offset) {
         synchronized (this.bufferLock) {
-            long pointer = this.getPixels().pixels;
-            int size = this.getWidth() * this.getHeight() * 4;
+            int[] pixels = this.getPixels().getPixelsRGBA();
+            int size = this.getWidth() * this.getHeight();
             if (offset > 0) {
-                MemoryUtil.memCopy(pointer + (offset * 4L), pointer, size - offset * 4L);
+                System.arraycopy(pixels, offset, pixels, 0, size - offset);
             } else if (offset < 0) {
-                MemoryUtil.memCopy(pointer, pointer - (offset * 4L), size + offset * 4L);
+                System.arraycopy(pixels, 0, pixels, -offset, size + offset);
             }
 
         }
@@ -50,13 +49,13 @@ public class DynamicMutableTexture extends DynamicTexture implements VoxelMapTex
 
     public void moveY(int offset) {
         synchronized (this.bufferLock) {
-            long pointer = this.getPixels().pixels;
-            int size = this.getPixels().getHeight() * this.getPixels().getWidth() * 4;
+            int[] pixels = this.getPixels().getPixelsRGBA();
+            int size = this.getPixels().getHeight() * this.getPixels().getWidth();
             int width = this.getPixels().getWidth();
             if (offset > 0) {
-                MemoryUtil.memCopy(pointer + ((long) offset * width * 4), pointer, size - (long) offset * width * 4);
+                System.arraycopy(pixels, offset * width, pixels, 0, size - offset * width);
             } else if (offset < 0) {
-                MemoryUtil.memCopy(pointer, pointer - ((long) offset * width * 4), size + (long) offset * width * 4);
+                System.arraycopy(pixels, 0, pixels, -offset * width, size + offset * width);
             }
 
         }

@@ -1,6 +1,6 @@
 package com.mamiyaotaru.voxelmap.rendering;
 
-import com.mojang.math.Quaternion;
+import com.mamiyaotaru.voxelmap.legacy.Quaternion;
 import java.nio.FloatBuffer;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -11,8 +11,8 @@ public final class JomlMath {
     private JomlMath() {
     }
 
-    public static com.mojang.math.Matrix4f toMojang(Matrix4f matrix) {
-        com.mojang.math.Matrix4f result = new com.mojang.math.Matrix4f();
+    public static com.mamiyaotaru.voxelmap.legacy.Matrix4f toMojang(Matrix4f matrix) {
+        com.mamiyaotaru.voxelmap.legacy.Matrix4f result = new com.mamiyaotaru.voxelmap.legacy.Matrix4f();
         result.m00 = matrix.m00();
         result.m01 = matrix.m10();
         result.m02 = matrix.m20();
@@ -32,13 +32,13 @@ public final class JomlMath {
         return result;
     }
 
-    public static Matrix4f fromMojang(com.mojang.math.Matrix4f matrix) {
+    public static Matrix4f fromMojang(com.mamiyaotaru.voxelmap.legacy.Matrix4f matrix) {
         float[] values = new float[16];
         matrix.store(FloatBuffer.wrap(values));
         return new Matrix4f().set(values);
     }
 
-    public static void load(com.mojang.math.Matrix4f target, com.mojang.math.Matrix4f source) {
+    public static void load(com.mamiyaotaru.voxelmap.legacy.Matrix4f target, com.mamiyaotaru.voxelmap.legacy.Matrix4f source) {
         target.setIdentity();
         target.multiply(source);
     }
@@ -47,11 +47,11 @@ public final class JomlMath {
         return new Quaternion(rotation.x, rotation.y, rotation.z, rotation.w);
     }
 
-    public static com.mojang.math.Vector3f toMojang(Vector3f vector) {
-        return new com.mojang.math.Vector3f(vector.x, vector.y, vector.z);
+    public static com.mamiyaotaru.voxelmap.legacy.Vector3f toMojang(Vector3f vector) {
+        return new com.mamiyaotaru.voxelmap.legacy.Vector3f(vector.x, vector.y, vector.z);
     }
 
-    public static Vector3f fromMojang(com.mojang.math.Vector3f vector) {
+    public static Vector3f fromMojang(com.mamiyaotaru.voxelmap.legacy.Vector3f vector) {
         return new Vector3f(vector.x(), vector.y(), vector.z());
     }
 }

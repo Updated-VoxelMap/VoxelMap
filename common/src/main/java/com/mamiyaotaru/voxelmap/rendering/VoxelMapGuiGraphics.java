@@ -1,13 +1,13 @@
 package com.mamiyaotaru.voxelmap.rendering;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.Tesselator;
+import com.mamiyaotaru.voxelmap.legacy.RenderSystem;
+import com.mamiyaotaru.voxelmap.legacy.BufferBuilder;
+import com.mamiyaotaru.voxelmap.legacy.BufferUploader;
+import com.mamiyaotaru.voxelmap.legacy.Tesselator;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.resources.ResourceLocation;
-import com.mojang.math.Matrix4f;
+import com.mamiyaotaru.voxelmap.legacy.RenderType;
+import net.minecraft.util.ResourceLocation;
+import com.mamiyaotaru.voxelmap.legacy.Matrix4f;
 
 public class VoxelMapGuiGraphics {
     private static void submitGuiElement(GuiGraphics graphics, GuiElementRenderState state) {

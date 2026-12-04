@@ -9,23 +9,25 @@ import com.mamiyaotaru.voxelmap.rendering.VoxelMapPipelines;
 import com.mamiyaotaru.voxelmap.rendering.VoxelMapRenderTarget;
 import com.mamiyaotaru.voxelmap.textures.ConfiguredDynamicTexture;
 import com.mamiyaotaru.voxelmap.util.ARGB;
-import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.VertexBuffer;
+import com.mamiyaotaru.voxelmap.legacy.NativeImage;
+import com.mamiyaotaru.voxelmap.legacy.LightTexture;
+import com.mamiyaotaru.voxelmap.legacy.OverlayTexture;
+import com.mamiyaotaru.voxelmap.legacy.RenderSystem;
+import com.mamiyaotaru.voxelmap.legacy.DefaultVertexFormat;
+import com.mamiyaotaru.voxelmap.legacy.VertexBuffer;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.renderer.texture.ITextureObject;
+import net.minecraft.client.renderer.texture.TextureMap;
+import net.minecraft.util.ResourceLocation;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL13;
 
 public final class Map3DRenderer implements AutoCloseable {
     private static final ResourceLocation WHITE = new ResourceLocation("voxelmap", "map3d/white");
     private static final ResourceLocation LIGHTMAP = new ResourceLocation("voxelmap", "map3d/lightmap");
-    private final Minecraft minecraft = Minecraft.getInstance();
+    private final Minecraft minecraft = Minecraft.getMinecraft();
     private final CachedProjectionMatrixBuffer projection = CachedProjectionMatrixBuffer.orthographic("VoxelMap 3D Projection", 1.0F, 16384.0F, true);
     private final ConfiguredDynamicTexture white;
     private final ConfiguredDynamicTexture lightmap;
@@ -35,9 +37,9 @@ public final class Map3DRenderer implements AutoCloseable {
         NativeImage image = new NativeImage(16, 16, false);
         image.fillRect(0, 0, 16, 16, 0xFFFFFFFF);
         this.white = new ConfiguredDynamicTexture(() -> "VoxelMap 3D White", image);
-        this.minecraft.getTextureManager().register(WHITE, this.white);
+        this.minecraft.getTextureManager().loadTexture(WHITE, this.white);
         this.lightmap = new ConfiguredDynamicTexture(() -> "VoxelMap 3D Lightmap", new NativeImage(16, 16, false));
-        this.minecraft.getTextureManager().register(LIGHTMAP, this.lightmap);
+        this.minecraft.getTextureManager().loadTexture(LIGHTMAP, this.lightmap);
     }
 
     public VoxelMapRenderTarget render(int width, int height, Matrix4f view, boolean textured, int background, int[] lightmapColors, List<Map3DTileCache.Tile> tiles) {
@@ -51,7 +53,7 @@ public final class Map3DRenderer implements AutoCloseable {
         Matrix4f projectionMatrix = this.projection.getBuffer(width, height);
         RenderUtils.setupProjectionMatrix(projectionMatrix, ProjectionType.ORTHOGRAPHIC);
         int clear = 0xFF000000 | background & 0x00FFFFFF;
-        AbstractTexture light = this.white;
+        ITextureObject light = this.white;
         if (lightmapColors != null) {
             NativeImage pixels = this.lightmap.getPixels();
             for (int i = 0; i < 256; i++) {
@@ -67,21 +69,21 @@ public final class Map3DRenderer implements AutoCloseable {
         this.target.begin(clear, 1.0, true);
         try {
             if (maxIndexCount > 0) {
-                ResourceLocation texture = textured ? TextureAtlas.LOCATION_BLOCKS : WHITE;
-                AbstractTexture atlas = this.minecraft.getTextureManager().getTexture(texture);
-                int[] atlasParameters = GpuSampler.save(atlas.getId());
+                ResourceLocation texture = textured ? TextureMap.LOCATION_BLOCKS_TEXTURE : WHITE;
+                ITextureObject atlas = this.minecraft.getTextureManager().getTexture(texture);
+                int[] atlasParameters = GpuSampler.save(atlas.getGlTextureId());
                 boolean fog = GL11.glIsEnabled(GL11.GL_FOG);
                 try {
-                    new GpuSampler(false, true, false, textured).apply(atlas.getId());
-                    RenderUtils.getSampler(true, false).apply(light.getId());
+                    new GpuSampler(false, true, false, textured).apply(atlas.getGlTextureId());
+                    RenderUtils.getSampler(true, false).apply(light.getGlTextureId());
                     RenderSystem.disableFog();
                     VoxelMapPipelines.MAP_3D.setup(texture);
-                    com.mojang.math.Matrix4f viewMatrix = JomlMath.toMojang(view);
-                    this.minecraft.gameRenderer.overlayTexture().setupOverlayColor();
-                    this.minecraft.gameRenderer.lightTexture().turnOnLightLayer();
-                    RenderSystem.activeTexture(GL13.GL_TEXTURE2);
-                    RenderSystem.bindTexture(light.getId());
-                    RenderSystem.activeTexture(GL13.GL_TEXTURE0);
+                    com.mamiyaotaru.voxelmap.legacy.Matrix4f viewMatrix = JomlMath.toMojang(view);
+                    OverlayTexture.setupOverlayColor();
+                    LightTexture.turnOnLightLayer();
+                    RenderSystem.activeTexture(OpenGlHelper.lightmapTexUnit);
+                    RenderSystem.bindTexture(light.getGlTextureId());
+                    RenderSystem.activeTexture(OpenGlHelper.defaultTexUnit);
                     RenderSystem.pushMatrix();
                     RenderSystem.loadIdentity();
                     RenderSystem.multMatrix(viewMatrix);
@@ -98,11 +100,11 @@ public final class Map3DRenderer implements AutoCloseable {
                     RenderSystem.popMatrix();
                     DefaultVertexFormat.NEW_ENTITY.clearBufferState();
                     VertexBuffer.unbind();
-                    this.minecraft.gameRenderer.lightTexture().turnOffLightLayer();
-                    this.minecraft.gameRenderer.overlayTexture().teardownOverlayColor();
+                    LightTexture.turnOffLightLayer();
+                    OverlayTexture.teardownOverlayColor();
                     VoxelMapPipelines.MAP_3D.clear();
                 } finally {
-                    GpuSampler.restore(atlas.getId(), atlasParameters);
+                    GpuSampler.restore(atlas.getGlTextureId(), atlasParameters);
                     if (fog) {
                         RenderSystem.enableFog();
                     }
@@ -128,7 +130,7 @@ public final class Map3DRenderer implements AutoCloseable {
             this.target.destroyBuffers();
             this.target = null;
         }
-        this.minecraft.getTextureManager().release(WHITE);
-        this.minecraft.getTextureManager().release(LIGHTMAP);
+        this.minecraft.getTextureManager().deleteTexture(WHITE);
+        this.minecraft.getTextureManager().deleteTexture(LIGHTMAP);
     }
 }

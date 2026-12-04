@@ -17,11 +17,11 @@ import net.minecraft.client.model.ModelBox;
 import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.client.model.PositionTextureVertex;
 import net.minecraft.client.model.TexturedQuad;
-import net.minecraft.util.math.Vec3d;
-import net.minecraftforge.fml.common.ObfuscationReflectionHelper;
+import net.minecraft.util.Vec3;
+import net.minecraftforge.fml.relauncher.ReflectionHelper;
 
 public interface ModelPartAccess {
-    Field QUAD_LIST = ObfuscationReflectionHelper.findField(ModelBox.class, "field_78254_i");
+    Field QUAD_LIST = ReflectionHelper.findField(ModelBox.class, "field_78254_i", "quadList");
 
     static List<ModelRenderer> children(ModelRenderer part) {
         return part.childModels == null ? Collections.emptyList() : part.childModels;
@@ -79,17 +79,17 @@ public interface ModelPartAccess {
                 if (quad == null || quad.vertexPositions == null || quad.vertexPositions.length < 4) {
                     continue;
                 }
-                Vec3d edge0 = quad.vertexPositions[1].vector3D.subtractReverse(quad.vertexPositions[0].vector3D);
-                Vec3d edge1 = quad.vertexPositions[1].vector3D.subtractReverse(quad.vertexPositions[2].vector3D);
-                Vec3d faceNormal = edge1.crossProduct(edge0).normalize();
+                Vec3 edge0 = quad.vertexPositions[1].vector3D.subtractReverse(quad.vertexPositions[0].vector3D);
+                Vec3 edge1 = quad.vertexPositions[1].vector3D.subtractReverse(quad.vertexPositions[2].vector3D);
+                Vec3 faceNormal = edge1.crossProduct(edge0).normalize();
                 for (int i = 0; i < 4; i++) {
                     PositionTextureVertex vertex = quad.vertexPositions[i];
-                    buffer.vertex(pose, (float) vertex.vector3D.x / 16.0F, (float) vertex.vector3D.y / 16.0F, (float) vertex.vector3D.z / 16.0F)
+                    buffer.vertex(pose, (float) vertex.vector3D.xCoord / 16.0F, (float) vertex.vector3D.yCoord / 16.0F, (float) vertex.vector3D.zCoord / 16.0F)
                             .color(1.0F, 1.0F, 1.0F, 1.0F)
                             .uv(vertex.texturePositionX, vertex.texturePositionY)
                             .overlayCoords(overlay)
                             .uv2(light)
-                            .normal(normal, (float) faceNormal.x, (float) faceNormal.y, (float) faceNormal.z)
+                            .normal(normal, (float) faceNormal.xCoord, (float) faceNormal.yCoord, (float) faceNormal.zCoord)
                             .endVertex();
                 }
             }

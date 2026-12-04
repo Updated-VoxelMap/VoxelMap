@@ -121,7 +121,7 @@ public class ArmorVariantDataFactory {
             return SKULL_TEXTURES.get(stack.getMetadata());
         }
         if (stack.getItem() instanceof ItemBlock) {
-            return TextureMap.LOCATION_BLOCKS_TEXTURE;
+            return TextureMap.locationBlocksTexture;
         }
 
         if (stack.getItem() instanceof ItemArmor armorItem) {
@@ -158,7 +158,7 @@ public class ArmorVariantDataFactory {
 
     private static GameProfile getSkullProfile(ItemStack stack) {
         NBTTagCompound tag = stack.getTagCompound();
-        if (stack.getItem() != Items.SKULL || stack.getMetadata() != 3 || tag == null) {
+        if (stack.getItem() != Items.skull || stack.getMetadata() != 3 || tag == null) {
             return null;
         }
         if (tag.hasKey("SkullOwner", 10)) {
@@ -181,7 +181,7 @@ public class ArmorVariantDataFactory {
         ResourceLocation defaultSkin = DefaultPlayerSkin.getDefaultSkin(uuid);
         SKIN_TEXTURES.put(uuid, defaultSkin);
 
-        CompletableFuture.supplyAsync(() -> TileEntitySkull.updateGameProfile(profile), ForkJoinPool.commonPool()).thenAcceptAsync(profile2 -> {
+        CompletableFuture.supplyAsync(() -> TileEntitySkull.updateGameprofile(profile), ForkJoinPool.commonPool()).thenAcceptAsync(profile2 -> {
             SkinManager skinManager = VoxelConstants.getMinecraft().getSkinManager();
             MinecraftProfileTexture texture = VoxelConstants.getMinecraft().getSessionService().getTextures(profile2, false).get(MinecraftProfileTexture.Type.SKIN);
             if (texture != null) {

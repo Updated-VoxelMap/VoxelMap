@@ -1,10 +1,11 @@
 package com.mamiyaotaru.voxelmap.util;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.textures.Sprite;
 import java.util.UUID;
 import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.IChatComponent;
 
 public class Contact {
     public enum DisplayState {
@@ -18,7 +19,7 @@ public class Contact {
 
     public DisplayState displayState = DisplayState.HIDDEN;
 
-    public ITextComponent name;
+    public IChatComponent name;
     public double x;
     public double z;
     public double y;
@@ -39,8 +40,8 @@ public class Contact {
     }
 
     public void updateLocation() {
-        this.x = this.entity.prevPosX + (this.entity.posX - this.entity.prevPosX) * VoxelConstants.getMinecraft().getRenderPartialTicks();
+        this.x = this.entity.prevPosX + (this.entity.posX - this.entity.prevPosX) * Legacy.partialTicks();
         this.y = this.entity.posY + this.yFudge;
-        this.z = this.entity.prevPosZ + (this.entity.posZ - this.entity.prevPosZ) * VoxelConstants.getMinecraft().getRenderPartialTicks();
+        this.z = this.entity.prevPosZ + (this.entity.posZ - this.entity.prevPosZ) * Legacy.partialTicks();
     }
 }

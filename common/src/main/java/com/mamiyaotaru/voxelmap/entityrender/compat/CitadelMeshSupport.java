@@ -9,7 +9,7 @@ import java.util.function.BiConsumer;
 import net.minecraft.client.model.ModelBase;
 import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.client.renderer.entity.Render;
-import net.minecraft.client.renderer.entity.RenderLivingBase;
+import net.minecraft.client.renderer.entity.RendererLivingEntity;
 import org.jetbrains.annotations.Nullable;
 
 final class CitadelMeshSupport {
@@ -37,7 +37,7 @@ final class CitadelMeshSupport {
             getAllParts = advancedEntityModel.getMethod("getAllParts");
             boxName = Class.forName(ADVANCED_MODEL_BOX_CLASS, false, loader).getField("boxName");
         }
-        if (!(renderer instanceof RenderLivingBase livingRenderer) || !advancedEntityModel.isInstance(livingRenderer.getMainModel())) {
+        if (!(renderer instanceof RendererLivingEntity livingRenderer) || !advancedEntityModel.isInstance(livingRenderer.getMainModel())) {
             return false;
         }
 

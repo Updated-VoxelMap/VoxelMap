@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.entityrender;
 
+import com.mamiyaotaru.voxelmap.legacy.BakedQuads;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.entityrender.compat.AlexsMobsCompat;
 import com.mamiyaotaru.voxelmap.entityrender.compat.GeckolibCompat;
@@ -19,21 +20,17 @@ import net.minecraft.client.model.ModelBlaze;
 import net.minecraft.client.model.ModelChicken;
 import net.minecraft.client.model.ModelCreeper;
 import net.minecraft.client.model.ModelDragon;
-import net.minecraft.client.model.ModelDragonHead;
 import net.minecraft.client.model.ModelEnderMite;
 import net.minecraft.client.model.ModelGhast;
 import net.minecraft.client.model.ModelGuardian;
 import net.minecraft.client.model.ModelHorse;
 import net.minecraft.client.model.ModelHumanoidHead;
-import net.minecraft.client.model.ModelIllager;
 import net.minecraft.client.model.ModelIronGolem;
 import net.minecraft.client.model.ModelMagmaCube;
 import net.minecraft.client.model.ModelOcelot;
-import net.minecraft.client.model.ModelParrot;
 import net.minecraft.client.model.ModelQuadruped;
 import net.minecraft.client.model.ModelRabbit;
 import net.minecraft.client.model.ModelRenderer;
-import net.minecraft.client.model.ModelShulker;
 import net.minecraft.client.model.ModelSilverfish;
 import net.minecraft.client.model.ModelSkeletonHead;
 import net.minecraft.client.model.ModelSlime;
@@ -44,21 +41,21 @@ import net.minecraft.client.model.ModelVillager;
 import net.minecraft.client.model.ModelWither;
 import net.minecraft.client.model.ModelWolf;
 import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.renderer.block.model.IBakedModel;
+import net.minecraft.client.resources.model.IBakedModel;
 import net.minecraft.client.renderer.entity.Render;
-import net.minecraft.client.renderer.entity.RenderLivingBase;
+import net.minecraft.client.renderer.entity.RendererLivingEntity;
 import net.minecraft.client.renderer.vertex.VertexFormat;
 import net.minecraft.client.renderer.vertex.VertexFormatElement;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.passive.AbstractChestHorse;
+import net.minecraft.entity.passive.EntityHorse;
 import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemSkull;
 import net.minecraft.item.ItemStack;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.util.EnumFacing;
-import net.minecraft.util.math.Vec3i;
+import net.minecraft.util.Vec3i;
 import com.mamiyaotaru.voxelmap.util.ARGB;
 import net.minecraftforge.client.model.pipeline.LightUtil;
 import net.minecraftforge.fml.common.ObfuscationReflectionHelper;
@@ -70,7 +67,6 @@ public class EntityMeshBuilder {
     private final ModelSlime slimeOuterModel;
     private final ModelSkeletonHead skullModel;
     private final ModelSkeletonHead humanoidHeadModel;
-    private final ModelDragonHead dragonHeadModel;
 
     private static final int LIGHT = 15 << 4 | 15 << 20;
     private static final int OVERLAY = 10 << 16;
@@ -82,7 +78,6 @@ public class EntityMeshBuilder {
         slimeOuterModel = new ModelSlime(0);
         skullModel = new ModelSkeletonHead(0, 0, 64, 32);
         humanoidHeadModel = new ModelHumanoidHead();
-        dragonHeadModel = new ModelDragonHead(0.0F);
     }
 
     @SuppressWarnings("rawtypes")
@@ -115,7 +110,7 @@ public class EntityMeshBuilder {
 
     @SuppressWarnings("rawtypes")
     private void prepareModel(Entity entity, Render renderer) {
-        if (!(renderer instanceof RenderLivingBase livingRenderer) || !(entity instanceof EntityLivingBase living)) {
+        if (!(renderer instanceof RendererLivingEntity livingRenderer) || !(entity instanceof EntityLivingBase living)) {
             return;
         }
         ModelBase model = livingRenderer.getMainModel();
@@ -143,7 +138,7 @@ public class EntityMeshBuilder {
             matrix.mulPose(JomlMath.toMojang(Axis.ZP.rotationDegrees(180.0F)));
             matrix.scale(0.625F, 0.625F, 0.625F);
             IBlockState state = blockItem.getBlock().getDefaultState();
-            IBakedModel blockModel = minecraft.getBlockRendererDispatcher().getModelForState(state);
+            IBakedModel blockModel = minecraft.getBlockRendererDispatcher().getBlockModelShapes().getModelForState(state);
             renderBlockToBuffer(matrix, buffer, blockModel, state, LIGHT, OVERLAY, 0xFFFFFFFF);
         } else if (itemStack.getItem() instanceof ItemArmor) {
             ModelRenderer part = humanoidModel;
@@ -157,7 +152,6 @@ public class EntityMeshBuilder {
     private ModelBase skullModel(int type) {
         return switch (type) {
             case 2, 3 -> humanoidHeadModel;
-            case 5 -> dragonHeadModel;
             default -> skullModel;
         };
     }
@@ -166,28 +160,16 @@ public class EntityMeshBuilder {
         PoseStack.Pose pose = poseStack.last();
         float[] data = new float[4];
         for (EnumFacing direction : allDirections) {
-            for (BakedQuad quad : model.getQuads(state, direction, 42L)) {
-                VertexFormat format = quad.getFormat();
-                int position = -1;
-                int uv = -1;
-                for (int e = 0; e < format.getElementCount(); e++) {
-                    VertexFormatElement element = format.getElement(e);
-                    if (element.getUsage() == VertexFormatElement.EnumUsage.POSITION) {
-                        position = e;
-                    } else if (element.getUsage() == VertexFormatElement.EnumUsage.UV && element.getIndex() == 0) {
-                        uv = e;
-                    }
-                }
-                if (position < 0 || uv < 0) {
-                    continue;
-                }
+            for (BakedQuad quad : BakedQuads.get(model, direction, 42L)) {
+                int[] vertexData = quad.getVertexData();
+                int stride = BakedQuads.stride(quad);
                 Vec3i normal = quad.getFace() == null ? new Vec3i(0, 1, 0) : quad.getFace().getDirectionVec();
                 for (int v = 0; v < 4; v++) {
-                    LightUtil.unpack(quad.getVertexData(), data, format, v, position);
-                    float x = data[0];
-                    float y = data[1];
-                    float z = data[2];
-                    LightUtil.unpack(quad.getVertexData(), data, format, v, uv);
+                    float x = Float.intBitsToFloat(vertexData[v * stride]);
+                    float y = Float.intBitsToFloat(vertexData[v * stride + 1]);
+                    float z = Float.intBitsToFloat(vertexData[v * stride + 2]);
+                    data[0] = Float.intBitsToFloat(vertexData[v * stride + BakedQuads.UV_OFFSET]);
+                    data[1] = Float.intBitsToFloat(vertexData[v * stride + BakedQuads.UV_OFFSET + 1]);
                     vertexConsumer.vertex(pose.pose(), x, y, z)
                             .color(ARGB.redFloat(color), ARGB.greenFloat(color), ARGB.blueFloat(color), 1.0F)
                             .uv(data[0], data[1])
@@ -203,7 +185,7 @@ public class EntityMeshBuilder {
     @SuppressWarnings("rawtypes")
     private ModelRenderer[] getPartToRender(Render renderer, Entity entity) {
         ModelBase model;
-        if (renderer instanceof RenderLivingBase renderer2) {
+        if (renderer instanceof RendererLivingEntity renderer2) {
             model = renderer2.getMainModel();
         } else {
             return null;
@@ -225,19 +207,19 @@ public class EntityMeshBuilder {
         } else if (model instanceof ModelVillager villagerModel) {
             return parts(villagerModel.villagerHead);
         } else if (model instanceof ModelDragon) {
-            return parts(field(model, ModelDragon.class, "field_78221_a"));
+            return parts(field(model, ModelDragon.class, "field_78221_a", "head"));
         } else if (model instanceof ModelHorse) {
-            boolean mule = entity instanceof AbstractChestHorse;
-            return parts(field(model, ModelHorse.class, "field_110709_a"),
-                    field(model, ModelHorse.class, mule ? "field_110703_f" : "field_110705_d"),
-                    field(model, ModelHorse.class, mule ? "field_110704_g" : "field_110706_e"));
+            boolean mule = entity instanceof EntityHorse horse && (horse.getHorseType() == 1 || horse.getHorseType() == 2);
+            return parts(field(model, ModelHorse.class, "field_110709_a", "head"),
+                    field(model, ModelHorse.class, mule ? "field_110703_f" : "field_110705_d", mule ? "muleLeftEar" : "horseLeftEar"),
+                    field(model, ModelHorse.class, mule ? "field_110704_g" : "field_110706_e", mule ? "muleRightEar" : "horseRightEar"));
         } else if (model instanceof ModelGuardian) {
-            ModelRenderer eye = field(model, ModelGuardian.class, "field_178708_b");
+            ModelRenderer eye = field(model, ModelGuardian.class, "field_178708_b", "guardianEye");
             if (eye != null) {
                 eye.rotationPointX = 0.0F;
                 eye.rotationPointY = 0.0F;
             }
-            return parts(field(model, ModelGuardian.class, "field_178710_a"));
+            return parts(field(model, ModelGuardian.class, "field_178710_a", "guardianBody"));
         }
 
         if (model instanceof ModelBiped biped) {
@@ -249,38 +231,32 @@ public class EntityMeshBuilder {
         } else if (model instanceof ModelWolf wolf) {
             return parts(wolf.wolfHeadMain);
         } else if (model instanceof ModelOcelot) {
-            return parts(field(model, ModelOcelot.class, "field_78156_g"));
+            return parts(field(model, ModelOcelot.class, "field_78156_g", "ocelotHead"));
         }
 
         if (model instanceof ModelIronGolem golem) {
             return parts(golem.ironGolemHead);
-        } else if (model instanceof ModelIllager illager) {
-            return parts(illager.head);
         } else if (model instanceof ModelSnowMan snowMan) {
             return parts(snowMan.head);
-        } else if (model instanceof ModelShulker shulker) {
-            return parts(shulker.head);
-        } else if (model instanceof ModelParrot) {
-            return parts(field(model, ModelParrot.class, "field_192768_e"));
         } else if (model instanceof ModelRabbit) {
-            return parts(field(model, ModelRabbit.class, "field_178704_h"), field(model, ModelRabbit.class, "field_178705_i"),
-                    field(model, ModelRabbit.class, "field_178702_j"), field(model, ModelRabbit.class, "field_178700_l"));
+            return parts(field(model, ModelRabbit.class, "field_178704_h", "rabbitHead"), field(model, ModelRabbit.class, "field_178705_i", "rabbitRightEar"),
+                    field(model, ModelRabbit.class, "field_178702_j", "rabbitLeftEar"), field(model, ModelRabbit.class, "field_178700_l", "rabbitNose"));
         }
 
         if (model instanceof ModelBat) {
-            return parts(field(model, ModelBat.class, "field_82895_a"));
+            return parts(field(model, ModelBat.class, "field_82895_a", "batHead"));
         } else if (model instanceof ModelBlaze) {
-            return parts(field(model, ModelBlaze.class, "field_78105_b"));
+            return parts(field(model, ModelBlaze.class, "field_78105_b", "blazeHead"));
         } else if (model instanceof ModelCreeper creeper) {
             return parts(creeper.head);
         } else if (model instanceof ModelGhast) {
-            return parts(field(model, ModelGhast.class, "field_78128_a"));
+            return parts(field(model, ModelGhast.class, "field_78128_a", "body"));
         } else if (model instanceof ModelSquid) {
-            return parts(field(model, ModelSquid.class, "field_78202_a"));
+            return parts(field(model, ModelSquid.class, "field_78202_a", "squidBody"));
         } else if (model instanceof ModelEnderMite) {
             return firstTwo(array(model, ModelEnderMite.class, "field_178713_d"));
         } else if (model instanceof ModelSilverfish) {
-            return firstTwo(array(model, ModelSilverfish.class, "field_78171_a"));
+            return firstTwo(array(model, ModelSilverfish.class, "field_78171_a", "silverfishBodyParts"));
         } else if (model instanceof ModelSpider spider) {
             return parts(spider.spiderHead, spider.spiderNeck);
         }
@@ -298,18 +274,18 @@ public class EntityMeshBuilder {
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
-    private static ModelRenderer field(ModelBase model, Class<? extends ModelBase> owner, String srgName) {
+    private static ModelRenderer field(ModelBase model, Class<? extends ModelBase> owner, String... names) {
         try {
-            return (ModelRenderer) ObfuscationReflectionHelper.getPrivateValue((Class) owner, model, srgName);
+            return (ModelRenderer) ObfuscationReflectionHelper.getPrivateValue((Class) owner, model, names);
         } catch (RuntimeException e) {
             return null;
         }
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
-    private static ModelRenderer[] array(ModelBase model, Class<? extends ModelBase> owner, String srgName) {
+    private static ModelRenderer[] array(ModelBase model, Class<? extends ModelBase> owner, String... names) {
         try {
-            return (ModelRenderer[]) ObfuscationReflectionHelper.getPrivateValue((Class) owner, model, srgName);
+            return (ModelRenderer[]) ObfuscationReflectionHelper.getPrivateValue((Class) owner, model, names);
         } catch (RuntimeException e) {
             return null;
         }

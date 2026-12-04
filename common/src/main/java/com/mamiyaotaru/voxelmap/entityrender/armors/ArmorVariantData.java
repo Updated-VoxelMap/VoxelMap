@@ -29,7 +29,7 @@ public class ArmorVariantData extends VariantDataHolder {
     }
 
     private static String buildName(Item type, String id, boolean addBorder) {
-        return type.getTranslationKey() + "id: \"" + id + "\", addBorder:" + addBorder;
+        return type.getUnlocalizedName() + "id: \"" + id + "\", addBorder:" + addBorder;
     }
 
     public Item type() {

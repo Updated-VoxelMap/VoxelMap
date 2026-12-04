@@ -33,11 +33,9 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.monster.EntityEnderman;
 import net.minecraft.entity.boss.EntityDragon;
 import net.minecraft.init.Items;
-import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemStack;
-import net.minecraftforge.fml.common.registry.ForgeRegistries;
 
 public class EntityMapImageManager {
     public static final ResourceLocation resourceTextureAtlasMarker = new ResourceLocation(VoxelConstants.MOD_ID, "atlas/mobs");
@@ -80,11 +78,11 @@ public class EntityMapImageManager {
         addVariantDataFactory(new EntityVariantDataFactory(EntityEnderman.class, new ResourceLocation("textures/entity/enderman/enderman_eyes.png"), 0xFFFFFFFF));
         addVariantDataFactory(new EnderDragonVariantDataFactory(EntityDragon.class));
 
-        addVariantDataFactory(new ArmorVariantDataFactory(Items.LEATHER_HELMET, new ResourceLocation("textures/models/armor/leather_layer_1_overlay.png"), 0xFFFFFFFF));
+        addVariantDataFactory(new ArmorVariantDataFactory(Items.leather_helmet, new ResourceLocation("textures/models/armor/leather_layer_1_overlay.png"), 0xFFFFFFFF));
 
         if (VoxelConstants.DEBUG) {
             VoxelConstants.getLogger().info("EntityMapImageManager: Resetting");
-            ForgeRegistries.ENTITIES.getValuesCollection().forEach(t -> requestImageForMobType(t.getEntityClass(), true));
+            EntityTypes.all().forEach(t -> requestImageForMobType(t, true));
         }
     }
 
@@ -128,7 +126,7 @@ public class EntityMapImageManager {
 
     public Sprite requestImageForMobType(Class<? extends Entity> type, boolean addBorder) {
         try {
-            if (minecraft.world != null && EntityTypes.create(type, minecraft.world) instanceof EntityLivingBase entity) {
+            if (minecraft.theWorld != null && EntityTypes.create(type, minecraft.theWorld) instanceof EntityLivingBase entity) {
                 entity.setEntityId(-1);
                 return requestImageForMob(entity, addBorder);
             }
@@ -274,7 +272,7 @@ public class EntityMapImageManager {
 
     public Sprite requestImageForArmor(Entity entity, boolean addBorder) {
         ItemStack itemStack;
-        if (!(entity instanceof EntityLivingBase livingEntity) || (itemStack = livingEntity.getItemStackFromSlot(EntityEquipmentSlot.HEAD)).isEmpty()) {
+        if (!(entity instanceof EntityLivingBase livingEntity) || (itemStack = livingEntity.getCurrentArmor(3)) == null) {
             return null;
         }
 

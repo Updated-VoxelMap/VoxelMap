@@ -18,11 +18,12 @@ import com.mamiyaotaru.voxelmap.util.ARGB;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EnumPlayerModelParts;
+import net.minecraft.scoreboard.ScorePlayerTeam;
 import net.minecraft.scoreboard.Team;
-import net.minecraft.util.text.ITextComponent;
-import net.minecraft.util.text.Style;
-import net.minecraft.util.text.TextComponentString;
-import net.minecraft.util.text.TextFormatting;
+import net.minecraft.util.IChatComponent;
+import net.minecraft.util.ChatStyle;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.EnumChatFormatting;
 import org.joml.Matrix4fStack;
 
 public class Radar extends AbstractRadar {
@@ -51,7 +52,7 @@ public class Radar extends AbstractRadar {
             contact.name = radarOptions.showFullEntityNames ? contact.entity.getDisplayName() : getSimplifiedName(contact);
         }
 
-        if (contact.entity.getRidingEntity() != null && isEntityShown(contact.entity.getRidingEntity())) {
+        if (contact.entity.ridingEntity != null && isEntityShown(contact.entity.ridingEntity)) {
             contact.yFudge = 1;
         }
 
@@ -116,7 +117,7 @@ public class Radar extends AbstractRadar {
 
                 float zOffset = (i % 1000) * 0.1F; // 0.0 - 100.0
                 float yOffset = 0.0F;
-                if (contact.entity.getRidingEntity() != null && isEntityShown(contact.entity.getRidingEntity())) {
+                if (contact.entity.ridingEntity != null && isEntityShown(contact.entity.ridingEntity)) {
                     yOffset = -4.0F;
                 }
 
@@ -152,10 +153,10 @@ public class Radar extends AbstractRadar {
         matrixStack.popMatrix();
     }
 
-    private ITextComponent getSimplifiedName(Contact contact) {
-        ITextComponent copy = new TextComponentString(contact.entity.getName());
+    private IChatComponent getSimplifiedName(Contact contact) {
+        IChatComponent copy = new ChatComponentText(contact.entity.getName());
         Team team = contact.entity.getTeam();
-        copy.setStyle(new Style().setColor(team != null && team.getColor().isColor() ? team.getColor() : TextFormatting.WHITE));
+        copy.setChatStyle(new ChatStyle().setColor(team instanceof ScorePlayerTeam scoreTeam && scoreTeam.getChatFormat().isColor() ? scoreTeam.getChatFormat() : EnumChatFormatting.WHITE));
 
         return copy;
     }

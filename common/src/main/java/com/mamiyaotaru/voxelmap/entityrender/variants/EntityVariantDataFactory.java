@@ -6,10 +6,10 @@ import java.lang.reflect.Method;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.ResourceLocation;
-import net.minecraftforge.fml.common.ObfuscationReflectionHelper;
+import net.minecraftforge.fml.relauncher.ReflectionHelper;
 
 public class EntityVariantDataFactory {
-    private static final Method GET_ENTITY_TEXTURE = ObfuscationReflectionHelper.findMethod(Render.class, "func_110775_a", ResourceLocation.class, Entity.class);
+    private static final Method GET_ENTITY_TEXTURE = ReflectionHelper.findMethod(Render.class, null, new String[] {"func_110775_a", "getEntityTexture"}, Entity.class);
     private final Class<? extends Entity> type;
     private final ResourceLocation tex1;
     private final int col1;

@@ -5,7 +5,7 @@ import com.mamiyaotaru.voxelmap.legacy.PoseStack;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
-import net.minecraft.client.renderer.GlStateManager;
+import com.mamiyaotaru.voxelmap.legacy.GlStateManager;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.IChatComponent;
 import org.lwjgl.input.Keyboard;
@@ -134,7 +134,7 @@ public class Button extends AbstractWidget {
         graphics.blit(WIDGETS_LOCATION, this.x + this.width / 2, this.y, 200 - this.width / 2, 46 + image * 20, this.width / 2, this.height, 256, 256);
         this.renderBg(graphics.pose(), minecraft, mouseX, mouseY);
         int color = this.active ? 0xFFFFFF : 0xA0A0A0;
-        this.renderString(graphics, minecraft.fontRendererObj, color | MathHelper.ceiling_float_int(this.alpha * 255.0F) << 24);
+        this.renderString(graphics, minecraft.fontRenderer, color | MathHelper.ceiling_float_int(this.alpha * 255.0F) << 24);
     }
 
     public void renderString(GuiGraphics graphics, FontRenderer font, int color) {

@@ -8,7 +8,7 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.renderer.GlStateManager;
+import com.mamiyaotaru.voxelmap.legacy.GlStateManager;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.shader.Framebuffer;
 import net.minecraft.client.shader.ShaderGroup;
@@ -59,7 +59,7 @@ public class GuiScreenMinimap extends GuiScreen implements ContainerEventHandler
     public void init(Minecraft minecraft, int width, int height) {
         renderables.clear();
         this.minecraft = minecraft;
-        this.font = minecraft.fontRendererObj;
+        this.font = minecraft.fontRenderer;
         this.width = width;
         this.height = height;
         this.buttons.clear();
@@ -86,19 +86,44 @@ public class GuiScreenMinimap extends GuiScreen implements ContainerEventHandler
         return true;
     }
 
+    private boolean legacyInitialized;
+
     @Override
     public void setWorldAndResolution(Minecraft mc, int width, int height) {
+        if (this.legacyInitialized && this.mc == mc && mc.currentScreen == this && (width != this.width || height != this.height)) {
+            resize(mc, width, height);
+            return;
+        }
+        this.legacyInitialized = true;
         this.mc = mc;
-        this.itemRender = mc.getRenderItem();
-        this.fontRendererObj = mc.fontRendererObj;
+        this.fontRendererObj = mc.fontRenderer;
         added();
         Keyboard.enableRepeatEvents(true);
         init(mc, width, height);
     }
 
-    @Override
-    public void onResize(Minecraft mc, int width, int height) {
-        resize(mc, width, height);
+    public static boolean isAltKeyDown() {
+        return Keyboard.isKeyDown(Keyboard.KEY_LMENU) || Keyboard.isKeyDown(Keyboard.KEY_RMENU);
+    }
+
+    private static boolean isKeyCombo(int keyCode, int key) {
+        return keyCode == key && isCtrlKeyDown() && !isShiftKeyDown() && !isAltKeyDown();
+    }
+
+    public static boolean isKeyComboCtrlA(int keyCode) {
+        return isKeyCombo(keyCode, Keyboard.KEY_A);
+    }
+
+    public static boolean isKeyComboCtrlC(int keyCode) {
+        return isKeyCombo(keyCode, Keyboard.KEY_C);
+    }
+
+    public static boolean isKeyComboCtrlV(int keyCode) {
+        return isKeyCombo(keyCode, Keyboard.KEY_V);
+    }
+
+    public static boolean isKeyComboCtrlX(int keyCode) {
+        return isKeyCombo(keyCode, Keyboard.KEY_X);
     }
 
     @Override
@@ -169,7 +194,7 @@ public class GuiScreenMinimap extends GuiScreen implements ContainerEventHandler
         } else if (typed >= ' ' && ChatAllowedCharacters.isAllowedCharacter(typed)) {
             charTyped(typed, modifiers);
         }
-        this.mc.dispatchKeypresses();
+        this.mc.func_152348_aa();
     }
 
     @Override

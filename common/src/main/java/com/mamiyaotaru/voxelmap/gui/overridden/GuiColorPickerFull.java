@@ -120,7 +120,7 @@ public class GuiColorPickerFull extends AbstractColorPicker {
         graphics.pose().popPose();
 
         // render texts
-        FontRenderer font = VoxelConstants.getMinecraft().fontRendererObj;
+        FontRenderer font = VoxelConstants.getMinecraft().fontRenderer;
         graphics.drawString(font, "H", wheelX - wheelRadius, wheelY + wheelRadius - 9, 0xFFFFFFFF);
         graphics.drawString(font, "S", sSliderX - (SLIDER_WIDTH / 2) - font.getStringWidth("S") - 4, sSliderY + wheelRadius - 9, 0xFFFFFFFF);
         graphics.drawString(font, "V", vSliderX - (SLIDER_WIDTH / 2) - font.getStringWidth("V") - 4, vSliderY + wheelRadius - 9, 0xFFFFFFFF);

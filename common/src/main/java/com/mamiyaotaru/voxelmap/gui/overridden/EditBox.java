@@ -6,10 +6,10 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.renderer.WorldRenderer;
-import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.renderer.Tessellator;
-import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import com.mamiyaotaru.voxelmap.legacy.WorldRenderer;
+import com.mamiyaotaru.voxelmap.legacy.GlStateManager;
+import com.mamiyaotaru.voxelmap.legacy.Tessellator;
+import com.mamiyaotaru.voxelmap.legacy.DefaultVertexFormats;
 import net.minecraft.util.ChatAllowedCharacters;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.IChatComponent;
@@ -152,7 +152,7 @@ public class EditBox extends AbstractWidget {
         int start = Math.min(this.cursorPos, this.highlightPos);
         int end = Math.max(this.cursorPos, this.highlightPos);
         int room = this.maxLength - this.value.length() - (start - end);
-        String filtered = ChatAllowedCharacters.filterAllowedCharacters(text);
+        String filtered = ChatAllowedCharacters.filerAllowedCharacters(text);
         int length = filtered.length();
         if (room < length) {
             filtered = filtered.substring(0, room);
@@ -275,19 +275,19 @@ public class EditBox extends AbstractWidget {
             return false;
         }
         this.shiftPressed = GuiScreen.isShiftKeyDown();
-        if (GuiScreen.isKeyComboCtrlA(keyCode)) {
+        if (GuiScreenMinimap.isKeyComboCtrlA(keyCode)) {
             this.moveCursorToEnd();
             this.setHighlightPos(0);
             return true;
-        } else if (GuiScreen.isKeyComboCtrlC(keyCode)) {
+        } else if (GuiScreenMinimap.isKeyComboCtrlC(keyCode)) {
             GuiScreen.setClipboardString(this.getHighlighted());
             return true;
-        } else if (GuiScreen.isKeyComboCtrlV(keyCode)) {
+        } else if (GuiScreenMinimap.isKeyComboCtrlV(keyCode)) {
             if (this.isEditable) {
                 this.insertText(GuiScreen.getClipboardString());
             }
             return true;
-        } else if (GuiScreen.isKeyComboCtrlX(keyCode)) {
+        } else if (GuiScreenMinimap.isKeyComboCtrlX(keyCode)) {
             GuiScreen.setClipboardString(this.getHighlighted());
             if (this.isEditable) {
                 this.insertText("");

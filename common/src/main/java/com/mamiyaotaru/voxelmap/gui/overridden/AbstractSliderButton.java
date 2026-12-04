@@ -3,7 +3,7 @@ package com.mamiyaotaru.voxelmap.gui.overridden;
 import com.mamiyaotaru.voxelmap.legacy.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.SoundHandler;
-import net.minecraft.client.renderer.GlStateManager;
+import com.mamiyaotaru.voxelmap.legacy.GlStateManager;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.IChatComponent;
 import org.lwjgl.input.Keyboard;

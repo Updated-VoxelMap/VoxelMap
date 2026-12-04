@@ -159,7 +159,7 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
     }
 
     private void teleportClicked() {
-        boolean hasCeiling = VoxelConstants.getPlayer().worldObj.provider.doesWaterVaporize();
+        boolean hasCeiling = VoxelConstants.getPlayer().worldObj.provider.isHellWorld;
         int minY = 0;
         int maxY = (VoxelConstants.getPlayer().worldObj.getHeight() - 1);
         int targetY = selectedWaypoint.getY() > minY ? selectedWaypoint.getY() : (!hasCeiling ? maxY : 64);
@@ -324,7 +324,7 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
         }
 
         try {
-            return integratedServer.get().getConfigurationManager().canSendCommands(VoxelConstants.getPlayer().getGameProfile());
+            return integratedServer.get().getConfigurationManager().func_152596_g(VoxelConstants.getPlayer().getGameProfile());
         } catch (RuntimeException exception) {
             return integratedServer.get().worldServers[0].getWorldInfo().areCommandsAllowed();
         }

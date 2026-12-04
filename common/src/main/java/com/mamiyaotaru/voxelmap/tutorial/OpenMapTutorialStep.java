@@ -7,7 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.client.renderer.GlStateManager;
+import com.mamiyaotaru.voxelmap.legacy.GlStateManager;
 import net.minecraft.client.settings.GameSettings;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChatComponentTranslation;
@@ -60,7 +60,7 @@ public final class OpenMapTutorialStep {
         if (step == null || step.shownAt < 0L || minecraft.theWorld == null || minecraft.gameSettings.hideGUI) {
             return;
         }
-        ScaledResolution resolution = new ScaledResolution(minecraft);
+        ScaledResolution resolution = new ScaledResolution(minecraft, minecraft.displayWidth, minecraft.displayHeight);
         minecraft.entityRenderer.setupOverlayRendering();
         float slide = Math.min(1.0F, (Minecraft.getSystemTime() - step.shownAt) / (float) SLIDE_MILLISECONDS);
         int x = resolution.getScaledWidth() - (int) (WIDTH * slide);
@@ -69,7 +69,7 @@ public final class OpenMapTutorialStep {
         GlStateManager.enableBlend();
         Gui.drawRect(x, y, x + WIDTH, y + HEIGHT, 0xFF3F3F3F);
         Gui.drawRect(x + 1, y + 1, x + WIDTH - 1, y + HEIGHT - 1, 0xFFF0F0F0);
-        FontRenderer font = minecraft.fontRendererObj;
+        FontRenderer font = minecraft.fontRenderer;
         MapSettingsManager options = VoxelConstants.getVoxelMapInstance().getMapOptions();
         IChatComponent keyName = new ChatComponentText(GameSettings.getKeyDisplayString(options.keyBindMenu.getKeyCode())).setChatStyle(new ChatStyle().setColor(EnumChatFormatting.YELLOW));
         String title = new ChatComponentTranslation("tutorial.voxelmap.open_menu.title").getFormattedText();

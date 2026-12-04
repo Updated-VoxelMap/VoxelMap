@@ -108,7 +108,7 @@ public class GuiColorPickerSimple extends AbstractColorPicker {
         VoxelMapGuiGraphics.blitFloat(graphics, RenderPipelines.GUI_TEXTURED, roundHandleTint, wheelHandleX - 4, wheelHandleY - 4, 8, 8, 0.0F, 1.0F, 0.0F, 1.0F, hsColor);
 
         // render texts
-        FontRenderer font = VoxelConstants.getMinecraft().fontRendererObj;
+        FontRenderer font = VoxelConstants.getMinecraft().fontRenderer;
         graphics.drawString(font, "H/S", wheelX - wheelRadius, wheelY + wheelRadius - 9, 0xFFFFFFFF);
         graphics.drawString(font, "V", sliderX - (SLIDER_WIDTH / 2) - font.getStringWidth("V") - 4, sliderY + wheelRadius - 9, 0xFFFFFFFF);
 

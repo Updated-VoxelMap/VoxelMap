@@ -4,7 +4,7 @@ import org.lwjgl.input.Keyboard;
 import com.google.common.collect.ImmutableList;
 import org.lwjgl.opengl.GL11;
 
-import net.minecraft.client.renderer.GlStateManager;
+import com.mamiyaotaru.voxelmap.legacy.GlStateManager;
 
 import com.mamiyaotaru.voxelmap.ColorManager;
 import com.mamiyaotaru.voxelmap.MapSettingsManager;
@@ -267,7 +267,7 @@ public class GuiAddWaypoint extends GuiScreenMinimap implements IPopupGuiScreen 
     }
 
     private boolean pasteCoordinateTriple(int keyCode, int scanCode, int modifiers) {
-        if (!GuiScreen.isKeyComboCtrlV(keyCode) || !waypointX.isFocused()) {
+        if (!GuiScreenMinimap.isKeyComboCtrlV(keyCode) || !waypointX.isFocused()) {
             return false;
         }
 

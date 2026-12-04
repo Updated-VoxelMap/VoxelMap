@@ -11,14 +11,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.client.renderer.WorldRenderer;
-import net.minecraft.client.renderer.GlStateManager;
+import com.mamiyaotaru.voxelmap.legacy.WorldRenderer;
+import com.mamiyaotaru.voxelmap.legacy.GlStateManager;
 import net.minecraft.client.renderer.RenderHelper;
-import net.minecraft.client.renderer.Tessellator;
-import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import com.mamiyaotaru.voxelmap.legacy.Tessellator;
+import com.mamiyaotaru.voxelmap.legacy.DefaultVertexFormats;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.IChatComponent;
-import net.minecraftforge.fml.client.config.GuiUtils;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
@@ -39,11 +38,11 @@ public class GuiGraphics {
     }
 
     public int guiWidth() {
-        return new ScaledResolution(Minecraft.getMinecraft()).getScaledWidth();
+        return new ScaledResolution(Minecraft.getMinecraft(), Minecraft.getMinecraft().displayWidth, Minecraft.getMinecraft().displayHeight).getScaledWidth();
     }
 
     public int guiHeight() {
-        return new ScaledResolution(Minecraft.getMinecraft()).getScaledHeight();
+        return new ScaledResolution(Minecraft.getMinecraft(), Minecraft.getMinecraft().displayWidth, Minecraft.getMinecraft().displayHeight).getScaledHeight();
     }
 
     public void applyPose() {
@@ -104,6 +103,11 @@ public class GuiGraphics {
 
     public void fillGradient(int x0, int y0, int x1, int y1, int colorFrom, int colorTo) {
         applyPose();
+        gradient(x0, y0, x1, y1, colorFrom, colorTo);
+        restorePose();
+    }
+
+    private static void gradient(int x0, int y0, int x1, int y1, int colorFrom, int colorTo) {
         GlStateManager.disableTexture2D();
         GlStateManager.enableBlend();
         GlStateManager.disableAlpha();
@@ -121,7 +125,6 @@ public class GuiGraphics {
         GlStateManager.disableBlend();
         GlStateManager.enableAlpha();
         GlStateManager.enableTexture2D();
-        restorePose();
     }
 
     public void renderOutline(int x, int y, int width, int height, int color) {
@@ -156,7 +159,7 @@ public class GuiGraphics {
 
     private static void applyScissor(int x0, int y0, int x1, int y1) {
         Minecraft minecraft = Minecraft.getMinecraft();
-        double scale = new ScaledResolution(minecraft).getScaleFactor();
+        double scale = new ScaledResolution(minecraft, minecraft.displayWidth, minecraft.displayHeight).getScaleFactor();
         GL11.glEnable(GL11.GL_SCISSOR_TEST);
         GL11.glScissor((int) (x0 * scale), (int) (minecraft.displayHeight - y1 * scale), Math.max(0, (int) ((x1 - x0) * scale)), Math.max(0, (int) ((y1 - y0) * scale)));
     }
@@ -169,21 +172,21 @@ public class GuiGraphics {
         bindTexture(texture);
         applyPose();
         GlStateManager.translate(0.0F, 0.0F, blitOffset);
-        Gui.drawModalRectWithCustomSizedTexture(x, y, u, v, width, height, textureWidth, textureHeight);
+        Gui.func_146110_a(x, y, u, v, width, height, textureWidth, textureHeight);
         restorePose();
     }
 
     public void blit(ResourceLocation texture, int x, int y, float u, float v, int width, int height, int textureWidth, int textureHeight) {
         bindTexture(texture);
         applyPose();
-        Gui.drawModalRectWithCustomSizedTexture(x, y, u, v, width, height, textureWidth, textureHeight);
+        Gui.func_146110_a(x, y, u, v, width, height, textureWidth, textureHeight);
         restorePose();
     }
 
     public void blit(ResourceLocation texture, int x, int y, int width, int height, float u, float v, int regionWidth, int regionHeight, int textureWidth, int textureHeight) {
         bindTexture(texture);
         applyPose();
-        Gui.drawScaledCustomSizeModalRect(x, y, u, v, regionWidth, regionHeight, width, height, textureWidth, textureHeight);
+        Gui.func_152125_a(x, y, u, v, regionWidth, regionHeight, width, height, textureWidth, textureHeight);
         restorePose();
     }
 
@@ -191,13 +194,59 @@ public class GuiGraphics {
         Minecraft.getMinecraft().getTextureManager().bindTexture(texture);
     }
 
+    private static void drawHoveringText(List<String> lines, int mouseX, int mouseY, int screenWidth, int screenHeight, FontRenderer font) {
+        GlStateManager.disableRescaleNormal();
+        RenderHelper.disableStandardItemLighting();
+        GlStateManager.disableLighting();
+        GlStateManager.disableDepth();
+        int width = 0;
+        for (String line : lines) {
+            width = Math.max(width, font.getStringWidth(line));
+        }
+        int x = mouseX + 12;
+        int y = mouseY - 12;
+        int height = 8 + (lines.size() > 1 ? 2 + (lines.size() - 1) * 10 : 0);
+        if (x + width + 4 > screenWidth) {
+            x = mouseX - 16 - width;
+            if (x < 4) {
+                x = mouseX > screenWidth / 2 ? mouseX - 12 - width : mouseX + 12;
+            }
+        }
+        if (y + height + 6 > screenHeight) {
+            y = screenHeight - height - 6;
+        }
+        if (y < 4) {
+            y = 4;
+        }
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(0.0F, 0.0F, 300.0F);
+        int background = 0xF0100010;
+        int borderStart = 0x505000FF;
+        int borderEnd = (borderStart & 0xFEFEFE) >> 1 | borderStart & 0xFF000000;
+        gradient(x - 3, y - 4, x + width + 3, y - 3, background, background);
+        gradient(x - 3, y + height + 3, x + width + 3, y + height + 4, background, background);
+        gradient(x - 3, y - 3, x + width + 3, y + height + 3, background, background);
+        gradient(x - 4, y - 3, x - 3, y + height + 3, background, background);
+        gradient(x + width + 3, y - 3, x + width + 4, y + height + 3, background, background);
+        gradient(x - 3, y - 2, x - 2, y + height + 2, borderStart, borderEnd);
+        gradient(x + width + 2, y - 2, x + width + 3, y + height + 2, borderStart, borderEnd);
+        gradient(x - 3, y - 3, x + width + 3, y - 2, borderStart, borderStart);
+        gradient(x - 3, y + height + 2, x + width + 3, y + height + 3, borderEnd, borderEnd);
+        for (int i = 0; i < lines.size(); i++) {
+            font.drawStringWithShadow(lines.get(i), x, y, -1);
+            y += i == 0 ? 12 : 10;
+        }
+        GlStateManager.popMatrix();
+        GlStateManager.enableDepth();
+    }
+
     public void renderTooltip(FontRenderer font, List<String> lines, int x, int y) {
         if (lines.isEmpty()) {
             return;
         }
-        ScaledResolution resolution = new ScaledResolution(Minecraft.getMinecraft());
+        ScaledResolution resolution = new ScaledResolution(Minecraft.getMinecraft(), Minecraft.getMinecraft().displayWidth, Minecraft.getMinecraft().displayHeight);
         applyPose();
-        GuiUtils.drawHoveringText(new ArrayList<>(lines), x, y, resolution.getScaledWidth(), resolution.getScaledHeight(), -1, font);
+        drawHoveringText(lines, x, y, resolution.getScaledWidth(), resolution.getScaledHeight(), font);
         restorePose();
         RenderHelper.disableStandardItemLighting();
         GlStateManager.disableLighting();

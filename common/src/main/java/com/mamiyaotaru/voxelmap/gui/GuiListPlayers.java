@@ -15,14 +15,13 @@ import com.mamiyaotaru.voxelmap.gui.overridden.Button;
 import com.mamiyaotaru.voxelmap.gui.overridden.Tooltip;
 import com.mamiyaotaru.voxelmap.gui.overridden.ConfirmScreen;
 import net.minecraft.client.network.NetHandlerPlayClient;
-import net.minecraft.client.network.NetworkPlayerInfo;
+import com.mamiyaotaru.voxelmap.legacy.NetworkPlayerInfo;
 import com.mamiyaotaru.voxelmap.rendering.RenderPipelines;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.EnumPlayerModelParts;
 
 public class GuiListPlayers extends VoxelMapSelectionList<GuiListPlayers.Row> {
     private final ArrayList<NetworkPlayerInfo> players;
@@ -40,8 +39,8 @@ public class GuiListPlayers extends VoxelMapSelectionList<GuiListPlayers.Row> {
         super(VoxelConstants.getMinecraft(), parentGui.getWidth(), parentGui.getHeight() - 65 + 4 - 89, 89, 25);
         this.parentGui = parentGui;
 
-        NetHandlerPlayClient connection = VoxelConstants.getPlayer().sendQueue;
-        players = new ArrayList<>(connection.getPlayerInfoMap());
+        NetHandlerPlayClient connection = VoxelConstants.getMinecraft().getNetHandler();
+        players = new ArrayList<>(NetworkPlayerInfo.all(connection));
         sort();
 
         Button everyoneButton = new Button.Builder(EVERYONE, button -> {}).bounds(parentGui.getWidth() / 2 - 75, 0, 150, 20).build();
@@ -147,13 +146,10 @@ public class GuiListPlayers extends VoxelMapSelectionList<GuiListPlayers.Row> {
 
         private void drawIconForButton(GuiGraphics graphics, Button button, int id) {
             GameProfile gameProfile = playersFiltered.get(id).getGameProfile();
-            EntityPlayer player = VoxelConstants.getPlayer().worldObj.getPlayerEntityByUUID(gameProfile.getId());
             ResourceLocation skinIdentifier = playersFiltered.get(id).getLocationSkin();
             if (skinIdentifier != null) {
-                VoxelMapGuiGraphics.blit(graphics, RenderPipelines.GUI_TEXTURED, skinIdentifier, button.getX() + 6, button.getY() + 6, 8.0F, 8.0F, 8, 8, 8, 8, 64, 64);
-                if (player != null && player.isWearing(EnumPlayerModelParts.HAT)) {
-                    VoxelMapGuiGraphics.blit(graphics, RenderPipelines.GUI_TEXTURED, skinIdentifier, button.getX() + 6, button.getY() + 6, 40.0F, 8.0F, 8, 8, 8, 8, 64, 64);
-                }
+                VoxelMapGuiGraphics.blit(graphics, RenderPipelines.GUI_TEXTURED, skinIdentifier, button.getX() + 6, button.getY() + 6, 8.0F, 8.0F, 8, 8, 8, 8, 64, 32);
+                VoxelMapGuiGraphics.blit(graphics, RenderPipelines.GUI_TEXTURED, skinIdentifier, button.getX() + 6, button.getY() + 6, 40.0F, 8.0F, 8, 8, 8, 8, 64, 32);
             }
         }
 

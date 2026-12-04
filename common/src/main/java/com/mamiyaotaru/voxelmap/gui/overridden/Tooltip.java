@@ -20,7 +20,7 @@ public final class Tooltip {
 
     public List<String> toCharSequence(Minecraft minecraft) {
         if (cachedLines == null) {
-            cachedLines = minecraft.fontRendererObj.listFormattedStringToWidth(message.getFormattedText(), MAX_WIDTH);
+            cachedLines = minecraft.fontRenderer.listFormattedStringToWidth(message.getFormattedText(), MAX_WIDTH);
         }
         return cachedLines;
     }
@@ -39,7 +39,7 @@ public final class Tooltip {
         Tooltip tooltip = pending;
         pending = null;
         if (tooltip != null) {
-            graphics.renderTooltip(Minecraft.getMinecraft().fontRendererObj, tooltip.toCharSequence(Minecraft.getMinecraft()), mouseX, mouseY);
+            graphics.renderTooltip(Minecraft.getMinecraft().fontRenderer, tooltip.toCharSequence(Minecraft.getMinecraft()), mouseX, mouseY);
         }
     }
 

@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.gui;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.persistent.VoxelMapMigration;
 import net.minecraft.client.Minecraft;
@@ -51,7 +52,7 @@ public final class VoxelMapMigrationFlow {
         GuiMigrationProgress progressScreen = new GuiMigrationProgress(title, progress);
         minecraft.displayGuiScreen(progressScreen);
 
-        job.copyAsync(progress, () -> minecraft.addScheduledTask(() -> {
+        job.copyAsync(progress, () -> Legacy.addScheduledTask(() -> {
             if (progress.failed) {
                 handler.onKeepLegacy();
                 handler.resolved();

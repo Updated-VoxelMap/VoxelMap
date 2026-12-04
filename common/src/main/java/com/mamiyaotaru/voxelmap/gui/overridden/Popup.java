@@ -18,7 +18,7 @@ public class Popup {
     private final int padding = 6;
 
     public Popup(int x, int y, int directX, int directY, int minWidth, ArrayList<PopupEntry> entries, PopupGuiScreen parentGui) {
-        this.fontRendererObj = VoxelConstants.getMinecraft().fontRendererObj;
+        this.fontRendererObj = VoxelConstants.getMinecraft().fontRenderer;
         this.parentGui = parentGui;
         this.clickedDirectX = directX;
         this.clickedDirectY = directY;

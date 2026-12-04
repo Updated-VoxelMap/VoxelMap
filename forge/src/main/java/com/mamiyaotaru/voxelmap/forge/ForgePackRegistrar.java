@@ -16,7 +16,7 @@ import net.minecraft.client.resources.ResourcePackListEntry;
 import net.minecraft.client.resources.ResourcePackListEntryFound;
 import net.minecraft.client.resources.ResourcePackRepository;
 import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.IChatComponent;
 
 public class ForgePackRegistrar implements PackRegistrar {
     private static final ArrayList<PackInfo> PACKS_TO_REGISTER = new ArrayList<>();
@@ -24,7 +24,7 @@ public class ForgePackRegistrar implements PackRegistrar {
     private static Field repositoryEntriesAll;
 
     @Override
-    public void registerPack(ResourceLocation location, ITextComponent displayName) {
+    public void registerPack(ResourceLocation location, IChatComponent displayName) {
         PACKS_TO_REGISTER.add(new PackInfo(location, displayName));
     }
 
@@ -36,13 +36,24 @@ public class ForgePackRegistrar implements PackRegistrar {
             if (repositoryEntriesAll == null) {
                 return;
             }
-            Constructor<ResourcePackRepository.Entry> constructor = ResourcePackRepository.Entry.class.getDeclaredConstructor(ResourcePackRepository.class, IResourcePack.class);
+            Constructor<ResourcePackRepository.Entry> constructor = ResourcePackRepository.Entry.class.getDeclaredConstructor(ResourcePackRepository.class, java.io.File.class);
             constructor.setAccessible(true);
+            Field packField = ForgeReflection.field(ResourcePackRepository.Entry.class, "field_110524_c", "reResourcePack");
+            Field metadataField = ForgeReflection.field(ResourcePackRepository.Entry.class, "field_110521_d", "rePackMetadataSection");
+            Field iconField = ForgeReflection.field(ResourcePackRepository.Entry.class, "field_110522_e", "texturePackIcon");
             for (PackInfo packInfo : PACKS_TO_REGISTER) {
-                String source = "resourcepacks/" + packInfo.location().getPath();
-                PathResourcePack pack = new PathResourcePack(TextUtils.prettify(packInfo.location().getPath()), source);
-                ResourcePackRepository.Entry entry = constructor.newInstance(repository, pack);
-                entry.updateResourcePack();
+                String source = "resourcepacks/" + packInfo.location().getResourcePath();
+                PathResourcePack pack = new PathResourcePack(TextUtils.prettify(packInfo.location().getResourcePath()), source);
+                ResourcePackRepository.Entry entry = constructor.newInstance(repository, new java.io.File(source));
+                packField.set(entry, pack);
+                metadataField.set(entry, pack.getPackMetadata(repository.rprMetadataSerializer, "pack"));
+                java.awt.image.BufferedImage icon;
+                try {
+                    icon = pack.getPackImage();
+                } catch (java.io.IOException e) {
+                    icon = null;
+                }
+                iconField.set(entry, icon != null ? icon : repository.rprDefaultResourcePack.getPackImage());
                 ENTRIES.add(entry);
             }
         } catch (Exception e) {
@@ -99,7 +110,7 @@ public class ForgePackRegistrar implements PackRegistrar {
 
     private static boolean contains(List<ResourcePackListEntry> list, ResourcePackRepository.Entry entry) {
         for (ResourcePackListEntry listEntry : list) {
-            if (listEntry instanceof ResourcePackListEntryFound found && found.getResourcePackEntry().equals(entry)) {
+            if (listEntry instanceof ResourcePackListEntryFound found && found.func_148318_i().equals(entry)) {
                 return true;
             }
         }
@@ -107,6 +118,6 @@ public class ForgePackRegistrar implements PackRegistrar {
     }
 
     @Desugar
-    static record PackInfo(ResourceLocation location, ITextComponent displayName) {
+    static record PackInfo(ResourceLocation location, IChatComponent displayName) {
     }
 }

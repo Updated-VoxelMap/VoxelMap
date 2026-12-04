@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import com.mamiyaotaru.voxelmap.util.Resource;
 import com.mamiyaotaru.voxelmap.interfaces.AbstractRadar;
 import com.mamiyaotaru.voxelmap.interfaces.IReloadListener;
@@ -31,8 +32,8 @@ import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.resources.IResourceManager;
 import net.minecraft.client.resources.IResourceManagerReloadListener;
 import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.text.TextComponentString;
-import net.minecraft.util.text.TextComponentTranslation;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChatComponentTranslation;
 
 public class VoxelMap implements IResourceManagerReloadListener {
     private static final boolean SHOW_UNDER_MENUS = true;
@@ -58,7 +59,7 @@ public class VoxelMap implements IResourceManagerReloadListener {
     private WorldClient world;
     private String worldName = "";
     private String passMessage;
-    private Properties imageProperties;
+    private Properties imageProperties = new Properties();
 
     private final VoxelMapDataStore dataStore = new VoxelMapDataStore();
     private final ArrayDeque<Runnable> executionQueue = new ArrayDeque<>();
@@ -170,7 +171,7 @@ public class VoxelMap implements IResourceManagerReloadListener {
     }
 
     public void registerPacks(PackRegistrar registrar) {
-        registrar.registerPack(new ResourceLocation(VoxelConstants.MOD_ID, "voxelmap_legacy"), new TextComponentTranslation("resourcePack.minimap.voxelmapLegacy.title"));
+        registrar.registerPack(new ResourceLocation(VoxelConstants.MOD_ID, "voxelmap_legacy"), new ChatComponentTranslation("resourcePack.minimap.voxelmapLegacy.title"));
     }
 
     public void onEventsSet(Events events) {
@@ -182,10 +183,16 @@ public class VoxelMap implements IResourceManagerReloadListener {
 
         map.onTickInGame(graphics);
         if (passMessage != null) {
-            VoxelConstants.getMinecraft().ingameGUI.getChatGUI().printChatMessage(new TextComponentString(passMessage));
+            VoxelConstants.getMinecraft().ingameGUI.getChatGUI().printChatMessage(new ChatComponentText(passMessage));
             passMessage = null;
         }
 
+    }
+
+    public void ensureInitialized() {
+        if (!initialized) {
+            lateInit(SHOW_UNDER_MENUS, IS_FAIR);
+        }
     }
 
     public void onTick() {
@@ -202,7 +209,7 @@ public class VoxelMap implements IResourceManagerReloadListener {
         if (world != newWorld) {
             world = newWorld;
             waypointManager.newWorld(world);
-            String serverSubworldName = world == null ? null : serverSubworldNames.get(world.provider.getDimension());
+            String serverSubworldName = world == null ? null : serverSubworldNames.get(world.provider.getDimensionId());
             if (serverSubworldName != null) {
                 waypointManager.setSubworldName(serverSubworldName, true);
             }
@@ -295,7 +302,7 @@ public class VoxelMap implements IResourceManagerReloadListener {
     public synchronized void newSubWorldName(String name, boolean fromServer) {
         runOnWorldSet(() -> {
             if (fromServer) {
-                serverSubworldNames.put(world.provider.getDimension(), name);
+                serverSubworldNames.put(world.provider.getDimensionId(), name);
             }
             waypointManager.setSubworldName(name, fromServer);
             map.newWorldName();

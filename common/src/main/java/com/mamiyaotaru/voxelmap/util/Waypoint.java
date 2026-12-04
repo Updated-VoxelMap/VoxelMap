@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.util;
 
+import com.mamiyaotaru.voxelmap.legacy.DimensionType;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import java.io.Serializable;
 import java.util.Locale;
@@ -49,11 +50,11 @@ public class Waypoint implements Serializable, Comparable<Waypoint> {
     }
 
     public int getX() {
-        return (int) (this.x / DimensionScale.of(VoxelConstants.getPlayer().world.provider.getDimensionType()));
+        return (int) (this.x / DimensionScale.of(DimensionType.of(VoxelConstants.getPlayer().worldObj.provider)));
     }
 
     public int getZ() {
-        return (int) (this.z / DimensionScale.of(VoxelConstants.getPlayer().world.provider.getDimensionType()));
+        return (int) (this.z / DimensionScale.of(DimensionType.of(VoxelConstants.getPlayer().worldObj.provider)));
     }
 
     public int getY() {
@@ -61,11 +62,11 @@ public class Waypoint implements Serializable, Comparable<Waypoint> {
     }
 
     public void setX(int x) {
-        this.x = (int) (x * DimensionScale.of(VoxelConstants.getPlayer().world.provider.getDimensionType()));
+        this.x = (int) (x * DimensionScale.of(DimensionType.of(VoxelConstants.getPlayer().worldObj.provider)));
     }
 
     public void setZ(int z) {
-        this.z = (int) (z * DimensionScale.of(VoxelConstants.getPlayer().world.provider.getDimensionType()));
+        this.z = (int) (z * DimensionScale.of(DimensionType.of(VoxelConstants.getPlayer().worldObj.provider)));
     }
 
     public void setY(int y) {

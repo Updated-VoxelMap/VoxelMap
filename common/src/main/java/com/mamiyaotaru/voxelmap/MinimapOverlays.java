@@ -13,7 +13,7 @@ import com.mamiyaotaru.voxelmap.textures.TextureAtlas;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.MathHelper;
 import org.joml.Matrix4fStack;
 
 final class MinimapOverlays {
@@ -62,7 +62,7 @@ final class MinimapOverlays {
                         float az = (float) (zs[j] - centerZ);
                         float bx = (float) (xs[i] - centerX);
                         float bz = (float) (zs[i] - centerZ);
-                        float length = MathHelper.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
+                        float length = MathHelper.sqrt_float((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
                         if (length <= 0.0F) {
                             continue;
                         }
@@ -124,7 +124,7 @@ final class MinimapOverlays {
         float sin = MathHelper.sin(rotation * ((float) Math.PI / 180.0F));
         float size = ICON_SIZE;
         for (LivePlayers.Entry player : players) {
-            if (radarPlayers && Minecraft.getMinecraft().world != null && Minecraft.getMinecraft().world.getPlayerEntityByUUID(player.id()) != null) {
+            if (radarPlayers && Minecraft.getMinecraft().theWorld != null && Minecraft.getMinecraft().theWorld.getPlayerEntityByUUID(player.id()) != null) {
                 continue;
             }
             float dx = (float) (player.x(now) + 0.5 - centerX) * blockScale;

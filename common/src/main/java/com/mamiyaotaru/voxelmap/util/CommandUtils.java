@@ -22,14 +22,14 @@ import net.minecraft.client.network.NetHandlerPlayClient;
 import net.minecraft.client.network.NetworkPlayerInfo;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.text.ITextComponent;
-import net.minecraft.util.text.Style;
-import net.minecraft.util.text.TextComponentString;
-import net.minecraft.util.text.TextComponentTranslation;
-import net.minecraft.util.text.TextFormatting;
-import net.minecraft.util.text.event.ClickEvent;
-import net.minecraft.util.text.event.HoverEvent;
+import net.minecraft.util.BlockPos;
+import net.minecraft.util.IChatComponent;
+import net.minecraft.util.ChatStyle;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.event.ClickEvent;
+import net.minecraft.event.HoverEvent;
 import net.minecraft.world.World;
 import org.lwjgl.input.Keyboard;
 
@@ -53,10 +53,10 @@ public final class CommandUtils {
             DimensionManager.NETHER, "advancements.nether.root.title",
             DimensionManager.END, "advancements.end.root.title");
 
-    private static final TextFormatting SHARE_TEXT_COLOR = TextFormatting.GRAY;
-    private static final TextFormatting SHARE_NAME_COLOR = TextFormatting.AQUA;
-    private static final TextFormatting SHARE_ADD_COLOR = TextFormatting.GREEN;
-    private static final TextFormatting SHARE_HIGHLIGHT_COLOR = TextFormatting.RED;
+    private static final EnumChatFormatting SHARE_TEXT_COLOR = EnumChatFormatting.GRAY;
+    private static final EnumChatFormatting SHARE_NAME_COLOR = EnumChatFormatting.AQUA;
+    private static final EnumChatFormatting SHARE_ADD_COLOR = EnumChatFormatting.GREEN;
+    private static final EnumChatFormatting SHARE_HIGHLIGHT_COLOR = EnumChatFormatting.RED;
 
     private CommandUtils() {
     }
@@ -98,7 +98,7 @@ public final class CommandUtils {
         return appendShareInfo(locInfo, SHARED_WITH_EVERYONE);
     }
 
-    public static ITextComponent checkForWaypoints(ITextComponent chat) {
+    public static IChatComponent checkForWaypoints(IChatComponent chat) {
         String plainMessage = chat.getUnformattedText();
         List<SharedWaypoint> sharedWaypoints = findSharedWaypoints(plainMessage);
 
@@ -107,7 +107,7 @@ public final class CommandUtils {
         }
 
         ChatSource chatSource = findChatSource(chat, sharedWaypoints.get(0).start());
-        ITextComponent finalMessage = new TextComponentString("");
+        IChatComponent finalMessage = new ChatComponentText("");
 
         for (int i = 0; i < sharedWaypoints.size(); i++) {
             if (i > 0) {
@@ -120,7 +120,7 @@ public final class CommandUtils {
         }
 
         if (chatSource != null && !chatSource.comment().isEmpty()) {
-            finalMessage.appendText("\n").appendSibling(new TextComponentString(chatSource.comment()).setStyle(new Style().setColor(SHARE_TEXT_COLOR)));
+            finalMessage.appendText("\n").appendSibling(new ChatComponentText(chatSource.comment()).setChatStyle(new ChatStyle().setColor(SHARE_TEXT_COLOR)));
         }
 
         return finalMessage;
@@ -153,51 +153,51 @@ public final class CommandUtils {
         return sharedWaypoints;
     }
 
-    private static ITextComponent buildShareMessage(ChatSource source, Waypoint waypoint, String dataPart) {
+    private static IChatComponent buildShareMessage(ChatSource source, Waypoint waypoint, String dataPart) {
         ShareDirection direction = source == null ? ShareDirection.UNKNOWN : source.direction();
         boolean named = !waypoint.name.isEmpty();
         String key = "minimap.waypointShare.chat.shared" + (named ? "" : "Coordinate") + direction.keySuffix;
 
-        List<ITextComponent> arguments = new ArrayList<>();
+        List<IChatComponent> arguments = new ArrayList<>();
         if (direction != ShareDirection.UNKNOWN) {
             arguments.add(direction.sentByUs()
-                    ? new TextComponentTranslation("minimap.waypointShare.chat.you").setStyle(new Style().setColor(SHARE_NAME_COLOR))
-                    : new TextComponentString(source.name()).setStyle(new Style().setColor(SHARE_NAME_COLOR)));
+                    ? new ChatComponentTranslation("minimap.waypointShare.chat.you").setChatStyle(new ChatStyle().setColor(SHARE_NAME_COLOR))
+                    : new ChatComponentText(source.name()).setChatStyle(new ChatStyle().setColor(SHARE_NAME_COLOR)));
         }
 
         if (named) {
-            arguments.add(new TextComponentString(waypoint.name).setStyle(new Style().setColor(SHARE_NAME_COLOR)));
+            arguments.add(new ChatComponentText(waypoint.name).setChatStyle(new ChatStyle().setColor(SHARE_NAME_COLOR)));
         }
 
         arguments.add(getSharedDimensionName(waypoint));
 
         if (direction == ShareDirection.SENT_PRIVATELY) {
-            arguments.add(new TextComponentString(source.name()).setStyle(new Style().setColor(SHARE_NAME_COLOR)));
+            arguments.add(new ChatComponentText(source.name()).setChatStyle(new ChatStyle().setColor(SHARE_NAME_COLOR)));
         }
 
-        return new TextComponentTranslation(key, arguments.toArray())
-                .setStyle(new Style().setColor(SHARE_TEXT_COLOR))
+        return new ChatComponentTranslation(key, arguments.toArray())
+                .setChatStyle(new ChatStyle().setColor(SHARE_TEXT_COLOR))
                 .appendText(" ")
                 .appendSibling(buildShareButton("minimap.waypointShare.chat.add", "minimap.waypointShare.chat.addTooltip", ADD_WAYPOINT_COMMAND + dataPart, SHARE_ADD_COLOR, waypoint))
                 .appendText(" ")
                 .appendSibling(buildShareButton("minimap.waypointShare.chat.highlight", "minimap.waypointShare.chat.highlightTooltip", HIGHLIGHT_WAYPOINT_COMMAND + dataPart, SHARE_HIGHLIGHT_COLOR, waypoint));
     }
 
-    private static ITextComponent buildShareButton(String labelKey, String tooltipKey, String command, TextFormatting color, Waypoint waypoint) {
-        ITextComponent tooltip = new TextComponentTranslation(tooltipKey).appendText("\n").appendSibling(new TextComponentString(getSharedCoordinates(waypoint)).setStyle(new Style().setColor(SHARE_TEXT_COLOR)));
+    private static IChatComponent buildShareButton(String labelKey, String tooltipKey, String command, EnumChatFormatting color, Waypoint waypoint) {
+        IChatComponent tooltip = new ChatComponentTranslation(tooltipKey).appendText("\n").appendSibling(new ChatComponentText(getSharedCoordinates(waypoint)).setChatStyle(new ChatStyle().setColor(SHARE_TEXT_COLOR)));
 
-        return new TextComponentString("")
+        return new ChatComponentText("")
                 .appendText("[")
-                .appendSibling(new TextComponentTranslation(labelKey))
+                .appendSibling(new ChatComponentTranslation(labelKey))
                 .appendText("]")
-                .setStyle(new Style()
+                .setChatStyle(new ChatStyle()
                         .setColor(color)
-                        .setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/" + command))
-                        .setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, tooltip)));
+                        .setChatClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/" + command))
+                        .setChatHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, tooltip)));
     }
 
-    private static ITextComponent getSharedDimensionName(Waypoint waypoint) {
-        ITextComponent dimensionNames = new TextComponentString("");
+    private static IChatComponent getSharedDimensionName(Waypoint waypoint) {
+        IChatComponent dimensionNames = new ChatComponentText("");
         boolean firstDimension = true;
 
         for (DimensionContainer dimension : waypoint.dimensions) {
@@ -212,18 +212,18 @@ public final class CommandUtils {
         return dimensionNames;
     }
 
-    private static ITextComponent getDimensionName(DimensionContainer dimension) {
+    private static IChatComponent getDimensionName(DimensionContainer dimension) {
         ResourceLocation identifier = dimension.Identifier;
         if (identifier == null) {
-            return new TextComponentString(dimension.getDisplayName());
+            return new ChatComponentText(dimension.getDisplayName());
         }
 
         String key = VANILLA_DIMENSION_NAME_KEYS.get(identifier);
         if (key == null) {
-            key = "dimension." + identifier.getNamespace() + "." + identifier.getPath();
+            key = "dimension." + identifier.getResourceDomain() + "." + identifier.getResourcePath();
         }
 
-        return I18n.hasKey(key) ? new TextComponentTranslation(key) : new TextComponentString(dimension.getDisplayName());
+        return !I18n.format(key).equals(key) ? new ChatComponentTranslation(key) : new ChatComponentText(dimension.getDisplayName());
     }
 
     private static String getSharedCoordinates(Waypoint waypoint) {
@@ -266,7 +266,7 @@ public final class CommandUtils {
         return new ChatSource(sharedBy, !everyone && isLocalPlayer(sharedWith) ? ShareDirection.RECEIVED_PRIVATELY : ShareDirection.RECEIVED, "");
     }
 
-    private static ChatSource findChatSource(ITextComponent chat, int firstWaypointStart) {
+    private static ChatSource findChatSource(IChatComponent chat, int firstWaypointStart) {
         ChatSource source = findChatSourceFromContents(chat);
         if (source != null) {
             return source;
@@ -282,8 +282,8 @@ public final class CommandUtils {
         return sender == null ? null : new ChatSource(sender, isLocalPlayer(sender) ? ShareDirection.SENT : ShareDirection.RECEIVED, "");
     }
 
-    private static ChatSource findChatSourceFromContents(ITextComponent component) {
-        if (component instanceof TextComponentTranslation contents) {
+    private static ChatSource findChatSourceFromContents(IChatComponent component) {
+        if (component instanceof ChatComponentTranslation contents) {
             String key = contents.getKey();
             Object[] arguments = contents.getFormatArgs();
 
@@ -305,7 +305,7 @@ public final class CommandUtils {
             }
         }
 
-        for (ITextComponent sibling : component.getSiblings()) {
+        for (IChatComponent sibling : component.getSiblings()) {
             ChatSource source = findChatSourceFromContents(sibling);
             if (source != null) {
                 return source;
@@ -320,7 +320,7 @@ public final class CommandUtils {
     }
 
     private static String argumentAsString(Object argument) {
-        if (argument instanceof ITextComponent component) {
+        if (argument instanceof IChatComponent component) {
             return component.getUnformattedText();
         }
 
@@ -342,7 +342,7 @@ public final class CommandUtils {
     }
 
     private static String findOnlinePlayerName(String text) {
-        NetHandlerPlayClient connection = VoxelConstants.getMinecraft().getConnection();
+        NetHandlerPlayClient connection = VoxelConstants.getMinecraft().getNetHandler();
         if (connection == null) {
             return null;
         }
@@ -380,7 +380,7 @@ public final class CommandUtils {
 
             TreeSet<DimensionContainer> dimensions = new TreeSet<>();
             DimensionContainer dimension = getXaeroDimension(getXaeroWorldField(matcher.group(9)));
-            dimensions.add(dimension != null ? dimension : VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().world));
+            dimensions.add(dimension != null ? dimension : VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().worldObj));
 
             double dimensionScale = dimensions.first().type != null ? DimensionScale.of(dimensions.first().type) : 1.0;
             String world = VoxelConstants.getVoxelMapInstance().getWaypointManager().getCurrentSubworldDescriptor(false);
@@ -417,7 +417,7 @@ public final class CommandUtils {
         }
 
         for (DimensionContainer dimension : dimensionManager.getDimensions()) {
-            if (dimension.Identifier != null && (descriptor.equals(dimension.Identifier.getPath()) || descriptor.endsWith("_" + dimension.Identifier.getPath()))) {
+            if (dimension.Identifier != null && (descriptor.equals(dimension.Identifier.getResourcePath()) || descriptor.endsWith("_" + dimension.Identifier.getResourcePath()))) {
                 return dimension;
             }
         }
@@ -532,7 +532,7 @@ public final class CommandUtils {
             }
 
             if (dimensions.isEmpty()) {
-                dimensions.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().world));
+                dimensions.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().worldObj));
             }
 
             if (x != null && z != null) {
@@ -614,7 +614,7 @@ public final class CommandUtils {
     }
 
     public static void sendWaypoint(Waypoint waypoint) {
-        ResourceLocation Identifier = VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().world).Identifier;
+        ResourceLocation Identifier = VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().worldObj).Identifier;
         int color = ((int) (waypoint.red * 255.0F) & 0xFF) << 16 | ((int) (waypoint.green * 255.0F) & 0xFF) << 8 | (int) (waypoint.blue * 255.0F) & 0xFF;
         StringBuilder hexColor = new StringBuilder(Integer.toHexString(color));
 
@@ -653,7 +653,7 @@ public final class CommandUtils {
 
         for (Waypoint wp : VoxelConstants.getVoxelMapInstance().getWaypointManager().getWaypoints()) {
             if (wp.name.equalsIgnoreCase(details) && wp.inDimension && wp.inWorld) {
-                int y = wp.getY() > 0 ? wp.getY() : (!VoxelConstants.getPlayer().world.provider.isNether() ? (VoxelConstants.getPlayer().world.getHeight() - 1) : 64);
+                int y = wp.getY() > 0 ? wp.getY() : (!VoxelConstants.getPlayer().worldObj.provider.doesWaterVaporize() ? (VoxelConstants.getPlayer().worldObj.getHeight() - 1) : 64);
                 VoxelConstants.playerRunTeleportCommand(wp.getX(), y, wp.getZ());
                 return;
             }
@@ -661,9 +661,9 @@ public final class CommandUtils {
     }
 
     public static int getSafeHeight(int x, int y, int z, World worldObj) {
-        boolean inNetherDimension = worldObj.provider.isNether();
+        boolean inNetherDimension = worldObj.provider.doesWaterVaporize();
         BlockPos blockPos = new BlockPos(x, y, z);
-        worldObj.getChunk(blockPos);
+        worldObj.getChunkFromBlockCoords(blockPos);
         worldObj.getChunkProvider().provideChunk(blockPos.getX() >> 4, blockPos.getZ() >> 4);
         if (inNetherDimension) {
             int safeY = -1;
@@ -692,13 +692,13 @@ public final class CommandUtils {
         BlockPos blockPos = new BlockPos(par1, par2, par3);
         IBlockState blockState = worldObj.getBlockState(blockPos);
         Block block = blockState.getBlock();
-        return block != null && blockState.getCollisionBoundingBox(worldObj, blockPos) != Block.NULL_AABB;
+        return block != null && block.getCollisionBoundingBox(worldObj, blockPos, blockState) != null;
     }
 
     private static boolean isBlockOpen(World worldObj, int par1, int par2, int par3) {
         BlockPos blockPos = new BlockPos(par1, par2, par3);
         IBlockState blockState = worldObj.getBlockState(blockPos);
         Block block = blockState.getBlock();
-        return block == null || !blockState.causesSuffocation();
+        return block == null || !(block.getMaterial().blocksMovement() && block.isFullCube());
     }
 }

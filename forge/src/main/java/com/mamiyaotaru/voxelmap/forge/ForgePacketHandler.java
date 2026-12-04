@@ -60,7 +60,7 @@ public class ForgePacketHandler {
     }
 
     static <T> boolean sendToPlayer(FMLEventChannel channel, EntityPlayerMP player, ResourceLocation id, StreamCodec<PacketBuffer, T> codec, T payload) {
-        if (channel == null || player.connection == null) {
+        if (channel == null || player.playerNetServerHandler == null) {
             return false;
         }
         channel.sendTo(new FMLProxyPacket(encode(codec, payload), id.toString()), player);
@@ -68,7 +68,7 @@ public class ForgePacketHandler {
     }
 
     static boolean sendToPlayer(FMLEventChannel channel, EntityPlayerMP player, String id, byte[] data) {
-        if (channel == null || player.connection == null) {
+        if (channel == null || player.playerNetServerHandler == null) {
             return false;
         }
         channel.sendTo(new FMLProxyPacket(new PacketBuffer(Unpooled.wrappedBuffer(data)), id), player);
@@ -94,7 +94,7 @@ public class ForgePacketHandler {
     public static final class ClientReceiver {
         @SubscribeEvent
         public void onPacket(FMLNetworkEvent.ClientCustomPacketEvent event) {
-            String channel = event.getPacket().channel();
+            String channel = event.packet.channel();
             if (VoxelMapSettingsPayload.PACKET_ID.id().toString().equals(channel)) {
                 receive(event, VoxelMapSettingsPayload.PACKET_CODEC, VoxelMapSettingsPayload::parse);
             } else if (VoxelMapWorldIdPayload.PACKET_ID.id().toString().equals(channel)) {
@@ -107,13 +107,16 @@ public class ForgePacketHandler {
         private static <T> void receive(FMLNetworkEvent.ClientCustomPacketEvent event, StreamCodec<PacketBuffer, T> codec, Consumer<T> handler) {
             T payload;
             try {
-                payload = codec.decode(copy(event.getPacket()));
+                payload = codec.decode(copy(event.packet));
             } catch (RuntimeException e) {
-                VoxelConstants.getLogger().warn("Ignoring malformed VoxelMap payload on " + event.getPacket().channel() + ": " + e.getMessage());
+                VoxelConstants.getLogger().warn("Ignoring malformed VoxelMap payload on " + event.packet.channel() + ": " + e.getMessage());
                 return;
             }
             if (payload != null) {
-                Minecraft.getMinecraft().addScheduledTask(() -> handler.accept(payload));
+                Minecraft.getMinecraft().addScheduledTask(() -> {
+                    VoxelConstants.getVoxelMapInstance().ensureInitialized();
+                    handler.accept(payload);
+                });
             }
         }
     }

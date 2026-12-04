@@ -16,7 +16,7 @@ public record VoxelMapSettingsPayload(String settingsJson) implements CustomPack
 
     public static VoxelMapSettingsPayload decode(PacketBuffer buf) {
         buf.readByte();
-        return new VoxelMapSettingsPayload(buf.readString(32767));
+        return new VoxelMapSettingsPayload(buf.readStringFromBuffer(32767));
     }
 
     public void encode(PacketBuffer buf) {

@@ -42,13 +42,13 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
-import net.minecraft.util.text.ITextComponent;
-import net.minecraft.util.text.Style;
-import net.minecraft.util.text.TextComponentString;
-import net.minecraft.util.text.TextComponentTranslation;
-import net.minecraft.util.text.TextFormatting;
-import net.minecraft.util.text.event.ClickEvent;
-import net.minecraft.util.text.event.HoverEvent;
+import net.minecraft.util.IChatComponent;
+import net.minecraft.util.ChatStyle;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.event.ClickEvent;
+import net.minecraft.event.HoverEvent;
 import net.minecraftforge.common.ForgeVersion;
 import org.apache.logging.log4j.Level;
 import org.jetbrains.annotations.Nullable;
@@ -73,8 +73,8 @@ public class ModrinthUpdateChecker {
     @Nullable
     private final String minecraftVersion;
 
-    private static final TextFormatting green = TextFormatting.GREEN;
-    private static final TextFormatting red = TextFormatting.RED;
+    private static final EnumChatFormatting green = EnumChatFormatting.GREEN;
+    private static final EnumChatFormatting red = EnumChatFormatting.RED;
 
     /**
      * Data we need for update UI:
@@ -176,12 +176,21 @@ public class ModrinthUpdateChecker {
     /**
      * Modrinth version objects include "game_versions" and "loaders". [page:2]
      */
+    private static boolean containsString(JsonArray array, String value) {
+        for (JsonElement element : array) {
+            if (element.isJsonPrimitive() && element.getAsString().equals(value)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     protected boolean isVersionCompatible(JsonObject version) {
         JsonArray gameVersions = version.get("game_versions").getAsJsonArray();
         JsonArray loaders = version.get("loaders").getAsJsonArray();
 
-        boolean mcOk = (minecraftVersion == null) || gameVersions.contains(new JsonPrimitive(minecraftVersion));
-        boolean loaderOk = loaders.contains(new JsonPrimitive(loader));
+        boolean mcOk = (minecraftVersion == null) || containsString(gameVersions, minecraftVersion);
+        boolean loaderOk = containsString(loaders, loader);
         return mcOk && loaderOk;
     }
 
@@ -251,30 +260,30 @@ public class ModrinthUpdateChecker {
      * <p>
      * It respects multi-line changelog strings by splitting on line separators.
      */
-    public static ITextComponent buildAggregatedChangelogHover(List<VersionInfo> updates) {
+    public static IChatComponent buildAggregatedChangelogHover(List<VersionInfo> updates) {
         if (updates == null || updates.isEmpty()) {
-            return new TextComponentTranslation("voxelmap.update.noChangelogAvailable");
+            return new ChatComponentTranslation("voxelmap.update.noChangelogAvailable");
         }
 
-        ITextComponent out = new TextComponentTranslation("voxelmap.update.changes").setStyle(new Style().setColor(red)).appendText("\n");
+        IChatComponent out = new ChatComponentTranslation("voxelmap.update.changes").setChatStyle(new ChatStyle().setColor(red)).appendText("\n");
 
         for (int i = 0; i < updates.size(); i++) {
             VersionInfo v = updates.get(i);
 
-            if (i > 0) out = out.createCopy().appendSibling(new TextComponentString("\n"));
+            if (i > 0) out = out.createCopy().appendSibling(new ChatComponentText("\n"));
 
-            out = out.createCopy().appendSibling(new TextComponentString(v.version() + ":").setStyle(new Style().setColor(red)));
+            out = out.createCopy().appendSibling(new ChatComponentText(v.version() + ":").setChatStyle(new ChatStyle().setColor(red)));
 
             String changelog = (v.changelog() == null) ? "" : v.changelog();
             String[] lines = changelog.split("\\R", -1);
 
             if (lines.length == 0 || (lines.length == 1 && lines[0].trim().isEmpty())) {
-                out = out.createCopy().appendSibling(new TextComponentString("\n ").appendSibling(new TextComponentTranslation("voxelmap.update.noChangelogProvided")).setStyle(new Style().setColor(green)));
+                out = out.createCopy().appendSibling(new ChatComponentText("\n ").appendSibling(new ChatComponentTranslation("voxelmap.update.noChangelogProvided")).setChatStyle(new ChatStyle().setColor(green)));
                 continue;
             }
 
             for (String line : lines) {
-                out = out.createCopy().appendSibling(new TextComponentString("\n " + line).setStyle(new Style().setColor(green)));
+                out = out.createCopy().appendSibling(new ChatComponentText("\n " + line).setChatStyle(new ChatStyle().setColor(green)));
             }
         }
 
@@ -298,13 +307,13 @@ public class ModrinthUpdateChecker {
             }
 
             String url = "https://modrinth.com/mod/voxelmap-updated/version/" + result.latestVersion();
-            ITextComponent prefix = new TextComponentTranslation("voxelmap.update.prefix", result.latestVersion()).setStyle(new Style().setColor(green));
-            ITextComponent suffix = new TextComponentTranslation("voxelmap.update.suffix").setStyle(new Style().setColor(green));
-            ITextComponent hover = buildAggregatedChangelogHover(result.updates());
-            Style linkStyle = new Style().setColor(red).setUnderlined(true).setClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, url)).setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hover));
+            IChatComponent prefix = new ChatComponentTranslation("voxelmap.update.prefix", result.latestVersion()).setChatStyle(new ChatStyle().setColor(green));
+            IChatComponent suffix = new ChatComponentTranslation("voxelmap.update.suffix").setChatStyle(new ChatStyle().setColor(green));
+            IChatComponent hover = buildAggregatedChangelogHover(result.updates());
+            ChatStyle linkStyle = new ChatStyle().setColor(red).setUnderlined(true).setChatClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, url)).setChatHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hover));
 
-            ITextComponent link = new TextComponentTranslation("voxelmap.update.link").setStyle(linkStyle);
-            ITextComponent msg = prefix.createCopy().appendSibling(link).appendSibling(suffix);
+            IChatComponent link = new ChatComponentTranslation("voxelmap.update.link").setChatStyle(linkStyle);
+            IChatComponent msg = prefix.createCopy().appendSibling(link).appendSibling(suffix);
             VoxelConstants.getMinecraft().addScheduledTask(() -> VoxelConstants.getMinecraft().ingameGUI.getChatGUI().printChatMessage(msg));
         });
     }

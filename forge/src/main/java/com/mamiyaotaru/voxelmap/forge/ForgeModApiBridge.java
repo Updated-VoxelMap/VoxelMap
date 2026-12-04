@@ -20,7 +20,6 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
-import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.client.ForgeHooksClient;
 import net.minecraftforge.fml.common.Loader;
@@ -40,7 +39,7 @@ public class ForgeModApiBridge implements ModApiBridge {
     @Override
     public String getArmorTexture(ItemStack stack, String defaultTexture) {
         try {
-            String texture = ForgeHooksClient.getArmorTexture(Minecraft.getMinecraft().player, stack, defaultTexture, EntityEquipmentSlot.HEAD, null);
+            String texture = ForgeHooksClient.getArmorTexture(Minecraft.getMinecraft().thePlayer, stack, defaultTexture, 0, null);
             return texture != null ? texture : defaultTexture;
         } catch (RuntimeException e) {
             return defaultTexture;

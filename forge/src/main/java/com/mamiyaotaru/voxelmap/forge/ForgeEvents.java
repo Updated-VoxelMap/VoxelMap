@@ -23,19 +23,14 @@ import net.minecraft.client.gui.GuiScreenAddServer;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.client.resources.IReloadableResourceManager;
-import net.minecraft.client.tutorial.ITutorialStep;
-import net.minecraft.client.tutorial.Tutorial;
-import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.network.PacketBuffer;
-import net.minecraft.network.play.client.CPacketCustomPayload;
+import net.minecraft.network.play.client.C17PacketCustomPayload;
 import net.minecraft.scoreboard.Score;
 import net.minecraft.scoreboard.ScoreObjective;
 import net.minecraft.scoreboard.ScorePlayerTeam;
 import net.minecraft.scoreboard.Scoreboard;
-import net.minecraft.util.text.ChatType;
 import net.minecraft.world.World;
 import net.minecraftforge.client.GuiIngameForge;
-import net.minecraftforge.client.event.ClientChatEvent;
 import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.client.event.EntityViewRenderEvent;
 import net.minecraftforge.client.event.GuiOpenEvent;
@@ -53,7 +48,6 @@ public class ForgeEvents implements Events {
     private static final int ALIAS_BUTTON_ID = 0x564D41;
     private static final Field RUNNING = ForgeReflection.field(Minecraft.class, "field_71425_J", "running");
     private static final Field SERVER_DATA = ForgeReflection.field(GuiScreenAddServer.class, "field_146311_h", "serverData");
-    private static final Field TUTORIAL_STEP = ForgeReflection.field(Tutorial.class, "field_193305_b", "tutorialStep");
 
     private static final Method RENDER_SCOREBOARD = ForgeReflection.method(GuiIngame.class, new String[] {"func_180475_a", "renderScoreboard"}, ScoreObjective.class, ScaledResolution.class);
 
@@ -79,6 +73,7 @@ public class ForgeEvents implements Events {
         ((IReloadableResourceManager) minecraft.getResourceManager()).registerReloadListener(map);
         ForgePackRegistrar.registerPacks();
         MigrationSaveFormat.install(minecraft);
+        ForgeClientCommand.registerAll();
         map.onClientStarted();
         map.onConfigurationInit();
     }
@@ -90,15 +85,15 @@ public class ForgeEvents implements Events {
         }
 
         Minecraft minecraft = Minecraft.getMinecraft();
-        attachWorldListener(minecraft.world);
+        attachWorldListener(minecraft.theWorld);
         VoxelConstants.clientTick();
-        attachWorldListener(minecraft.world);
-        installOpenMapTutorial();
+        attachWorldListener(minecraft.theWorld);
+        OpenMapTutorialStep.tick(minecraft, map.isRunning() && map.getMapOptions().isWelcomeTutorialPending());
 
-        if (registerPending && minecraft.player != null && minecraft.getConnection() != null) {
+        if (registerPending && minecraft.thePlayer != null && minecraft.getNetHandler() != null) {
             registerPending = false;
             String channels = String.join("\0", ForgePacketHandler.CHANNELS);
-            minecraft.getConnection().sendPacket(new CPacketCustomPayload("REGISTER", new PacketBuffer(Unpooled.wrappedBuffer(channels.getBytes(StandardCharsets.UTF_8)))));
+            minecraft.getNetHandler().addToSendQueue(new C17PacketCustomPayload("REGISTER", new PacketBuffer(Unpooled.wrappedBuffer(channels.getBytes(StandardCharsets.UTF_8)))));
         }
     }
 
@@ -108,6 +103,7 @@ public class ForgeEvents implements Events {
             return;
         }
 
+        OpenMapTutorialStep.render(Minecraft.getMinecraft());
         Boolean running = ForgeReflection.get(RUNNING, Minecraft.getMinecraft());
         if (Boolean.FALSE.equals(running)) {
             stopped = true;
@@ -121,32 +117,32 @@ public class ForgeEvents implements Events {
 
     @SubscribeEvent
     public void onRenderOverlayPre(RenderGameOverlayEvent.Pre event) {
-        if (event.getType() == RenderGameOverlayEvent.ElementType.ALL) {
+        if (event.type == RenderGameOverlayEvent.ElementType.ALL) {
             overlayRendered = false;
         }
     }
 
     @SubscribeEvent
     public void onRenderOverlay(RenderGameOverlayEvent.Post event) {
-        RenderGameOverlayEvent.ElementType type = event.getType();
+        RenderGameOverlayEvent.ElementType type = event.type;
         if (type == RenderGameOverlayEvent.ElementType.BOSSHEALTH || type == RenderGameOverlayEvent.ElementType.ALL && !overlayRendered) {
             overlayRendered = true;
             VoxelConstants.renderOverlay(new GuiGraphics(new PoseStack()));
-        } else if (type == RenderGameOverlayEvent.ElementType.SUBTITLES) {
-            prepareScoreboardMove(event.getResolution());
+        } else if (type == RenderGameOverlayEvent.ElementType.TEXT) {
+            prepareScoreboardMove(event.resolution);
         }
     }
 
     @SubscribeEvent(receiveCanceled = true)
     public void onRenderChat(RenderGameOverlayEvent.Pre event) {
-        if (event.getType() == RenderGameOverlayEvent.ElementType.CHAT && scoreboardObjective != null) {
+        if (event.type == RenderGameOverlayEvent.ElementType.CHAT && scoreboardObjective != null) {
             ScoreObjective objective = scoreboardObjective;
             scoreboardObjective = null;
             GuiIngameForge.renderObjective = true;
             GlStateManager.pushMatrix();
             GlStateManager.translate(0.0F, (float) scoreboardOffset, 0.0F);
             try {
-                RENDER_SCOREBOARD.invoke(Minecraft.getMinecraft().ingameGUI, objective, event.getResolution());
+                RENDER_SCOREBOARD.invoke(Minecraft.getMinecraft().ingameGUI, objective, event.resolution);
             } catch (ReflectiveOperationException | RuntimeException e) {
                 VoxelConstants.getLogger().warn("Could not draw the moved scoreboard", e);
             } finally {
@@ -157,15 +153,15 @@ public class ForgeEvents implements Events {
 
     private void prepareScoreboardMove(ScaledResolution resolution) {
         Minecraft minecraft = Minecraft.getMinecraft();
-        if (RENDER_SCOREBOARD == null || !GuiIngameForge.renderObjective || !(minecraft.ingameGUI instanceof GuiIngameForge) || minecraft.world == null || minecraft.player == null || !map.isRunning()) {
+        if (RENDER_SCOREBOARD == null || !GuiIngameForge.renderObjective || !(minecraft.ingameGUI instanceof GuiIngameForge) || minecraft.theWorld == null || minecraft.thePlayer == null || !map.isRunning()) {
             return;
         }
 
-        Scoreboard scoreboard = minecraft.world.getScoreboard();
+        Scoreboard scoreboard = minecraft.theWorld.getScoreboard();
         ScoreObjective objective = null;
-        ScorePlayerTeam team = scoreboard.getPlayersTeam(minecraft.player.getName());
+        ScorePlayerTeam team = scoreboard.getPlayersTeam(minecraft.thePlayer.getName());
         if (team != null) {
-            int slot = team.getColor().getColorIndex();
+            int slot = team.getChatFormat().getColorIndex();
             if (slot >= 0) {
                 objective = scoreboard.getObjectiveInDisplaySlot(3 + slot);
             }
@@ -183,7 +179,7 @@ public class ForgeEvents implements Events {
                 entries++;
             }
         }
-        int entriesHeight = Math.min(entries, 15) * minecraft.fontRenderer.FONT_HEIGHT;
+        int entriesHeight = Math.min(entries, 15) * minecraft.fontRendererObj.FONT_HEIGHT;
         int bottom = resolution.getScaledHeight() / 2 + entriesHeight / 3;
         int offset = VoxelConstants.moveScoreboard(bottom, entriesHeight) - bottom;
         if (offset != 0) {
@@ -200,8 +196,8 @@ public class ForgeEvents implements Events {
 
     @SubscribeEvent
     public void onWorldLoad(WorldEvent.Load event) {
-        if (event.getWorld().isRemote) {
-            attachWorldListener(event.getWorld());
+        if (event.world.isRemote) {
+            attachWorldListener(event.world);
         }
     }
 
@@ -210,29 +206,18 @@ public class ForgeEvents implements Events {
             return;
         }
         listenedWorld = new WeakReference<>(world);
-        world.addEventListener(map.getWorldUpdateListener());
+        world.addWorldAccess(map.getWorldUpdateListener());
     }
 
     @SubscribeEvent
     public void onRenderWorldLast(RenderWorldLastEvent event) {
-        VoxelConstants.onRenderWaypoints(event.getPartialTicks());
+        VoxelConstants.onRenderWaypoints(event.partialTicks);
     }
 
     @SubscribeEvent(priority = EventPriority.LOW)
     public void onChatReceived(ClientChatReceivedEvent event) {
-        if (event.getType() != ChatType.GAME_INFO && event.getMessage() != null) {
-            event.setMessage(VoxelConstants.getModifiedChatMessage(event.getMessage()));
-        }
-    }
-
-    @SubscribeEvent
-    public void onChatSend(ClientChatEvent event) {
-        String message = event.getMessage();
-        if (message.startsWith("/")) {
-            VoxelConstants.getLogger().info("Command: " + message.substring(1));
-            if (!VoxelConstants.onSendChatMessage(message.substring(1))) {
-                event.setCanceled(true);
-            }
+        if (event.type != 2 && event.message != null) {
+            event.message = VoxelConstants.getModifiedChatMessage(event.message);
         }
     }
 
@@ -240,25 +225,25 @@ public class ForgeEvents implements Events {
     public void onGuiOpen(GuiOpenEvent event) {
         CursorTypes.beginFrame();
         CursorTypes.endFrame();
-        if (event.getGui() instanceof GuiScreenMinimap minimapScreen) {
+        if (event.gui instanceof GuiScreenMinimap minimapScreen) {
             minimapScreen.added();
         }
     }
 
     @SubscribeEvent
     public void onInitGui(GuiScreenEvent.InitGuiEvent.Post event) {
-        if (event.getGui() instanceof GuiScreenAddServer) {
+        if (event.gui instanceof GuiScreenAddServer) {
             int buttonWidth = 120;
-            int x = event.getGui().width - buttonWidth - 8;
-            int y = event.getGui().height - 28;
-            event.getButtonList().add(new GuiButton(ALIAS_BUTTON_ID, x, y, buttonWidth, 20, I18n.format("voxelmap.alias.editButton")));
+            int x = event.gui.width - buttonWidth - 8;
+            int y = event.gui.height - 28;
+            event.buttonList.add(new GuiButton(ALIAS_BUTTON_ID, x, y, buttonWidth, 20, I18n.format("voxelmap.alias.editButton")));
         }
-        ForgePackRegistrar.onInitGui(event.getGui());
+        ForgePackRegistrar.onInitGui(event.gui);
     }
 
     @SubscribeEvent
     public void onActionPerformed(GuiScreenEvent.ActionPerformedEvent.Pre event) {
-        if (event.getGui() instanceof GuiScreenAddServer screen && event.getButton().id == ALIAS_BUTTON_ID) {
+        if (event.gui instanceof GuiScreenAddServer screen && event.button.id == ALIAS_BUTTON_ID) {
             ServerData serverData = ForgeReflection.get(SERVER_DATA, screen);
             if (serverData == null) {
                 return;
@@ -270,8 +255,9 @@ public class ForgeEvents implements Events {
 
     @SubscribeEvent
     public void onConnect(FMLNetworkEvent.ClientConnectedToServerEvent event) {
-        registerPending = !event.isLocal() && !"MODDED".equals(event.getConnectionType());
+        registerPending = !event.isLocal && !"MODDED".equals(event.connectionType);
         Minecraft.getMinecraft().addScheduledTask(() -> {
+            map.ensureInitialized();
             map.onConfigurationInit();
             map.onJoinServer();
         });
@@ -281,28 +267,5 @@ public class ForgeEvents implements Events {
     public void onDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
         registerPending = false;
         Minecraft.getMinecraft().addScheduledTask(map::onDisconnect);
-    }
-
-    private void installOpenMapTutorial() {
-        Minecraft minecraft = Minecraft.getMinecraft();
-        if (!map.isRunning() || minecraft.world == null || minecraft.gameSettings.tutorialStep != TutorialSteps.NONE
-                || !map.getMapOptions().isWelcomeTutorialPending()) {
-            return;
-        }
-
-        Tutorial tutorial = minecraft.getTutorial();
-        if (TUTORIAL_STEP == null) {
-            return;
-        }
-
-        ITutorialStep instance = ForgeReflection.get(TUTORIAL_STEP, tutorial);
-        if (instance instanceof OpenMapTutorialStep) {
-            return;
-        }
-
-        if (instance != null) {
-            instance.onStop();
-        }
-        ForgeReflection.set(TUTORIAL_STEP, tutorial, new OpenMapTutorialStep(tutorial));
     }
 }

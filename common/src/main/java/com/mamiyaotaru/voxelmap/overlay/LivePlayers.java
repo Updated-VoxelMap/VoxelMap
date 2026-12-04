@@ -2,7 +2,7 @@ package com.mamiyaotaru.voxelmap.overlay;
 
 import com.github.bsideup.jabel.Desugar;
 import java.util.ArrayList;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.MathHelper;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,7 +17,7 @@ public final class LivePlayers {
     @Desugar
     public record Entry(UUID id, String name, double fromX, double fromY, double fromZ, int x, int y, int z, long updatedAt, long lerpMillis, long expiresAt) {
         private double progress(long now) {
-            return this.lerpMillis <= 0 ? 1.0 : MathHelper.clamp((double) (now - this.updatedAt) / this.lerpMillis, 0.0, 1.0);
+            return this.lerpMillis <= 0 ? 1.0 : MathHelper.clamp_double((double) (now - this.updatedAt) / this.lerpMillis, 0.0, 1.0);
         }
 
         public double x(long now) {
@@ -57,7 +57,7 @@ public final class LivePlayers {
     }
 
     public static ResourceLocation skinTexture(UUID id) {
-        NetHandlerPlayClient connection = Minecraft.getMinecraft().getConnection();
+        NetHandlerPlayClient connection = Minecraft.getMinecraft().getNetHandler();
         NetworkPlayerInfo info = connection == null ? null : connection.getPlayerInfo(id);
         return info != null ? info.getLocationSkin() : DefaultPlayerSkin.getDefaultSkin(id);
     }

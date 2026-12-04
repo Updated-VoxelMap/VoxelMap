@@ -2,17 +2,16 @@ package com.mamiyaotaru.voxelmap.forge;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.gui.WorldLoadMigrationHook;
-import java.io.File;
 import java.util.List;
 import net.minecraft.client.AnvilConverterException;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.gui.GuiWorldSelection;
+import net.minecraft.client.gui.GuiSelectWorld;
 import net.minecraft.util.IProgressUpdate;
 import net.minecraft.world.storage.ISaveFormat;
 import net.minecraft.world.storage.ISaveHandler;
 import net.minecraft.world.storage.WorldInfo;
-import net.minecraft.world.storage.WorldSummary;
+import net.minecraft.world.storage.SaveFormatComparator;
 import net.minecraftforge.fml.client.FMLClientHandler;
 
 public class MigrationSaveFormat implements ISaveFormat {
@@ -42,18 +41,18 @@ public class MigrationSaveFormat implements ISaveFormat {
         }
 
         GuiScreen screen = Minecraft.getMinecraft().currentScreen;
-        if (!(screen instanceof GuiWorldSelection selection)) {
+        if (!(screen instanceof GuiSelectWorld selection)) {
             return true;
         }
 
         return !WorldLoadMigrationHook.interceptWorldLoad(saveName, selection, () -> resume(selection, saveName));
     }
 
-    private void resume(GuiWorldSelection selection, String saveName) {
+    private void resume(GuiSelectWorld selection, String saveName) {
         try {
-            for (WorldSummary summary : delegate.getSaveList()) {
+            for (SaveFormatComparator summary : delegate.getSaveList()) {
                 if (summary.getFileName().equals(saveName)) {
-                    FMLClientHandler.instance().tryLoadExistingWorld(selection, summary);
+                    FMLClientHandler.instance().tryLoadExistingWorld(selection, summary.getFileName(), summary.getDisplayName());
                     return;
                 }
             }
@@ -74,7 +73,7 @@ public class MigrationSaveFormat implements ISaveFormat {
     }
 
     @Override
-    public List<WorldSummary> getSaveList() throws AnvilConverterException {
+    public List<SaveFormatComparator> getSaveList() throws AnvilConverterException {
         return delegate.getSaveList();
     }
 
@@ -116,10 +115,5 @@ public class MigrationSaveFormat implements ISaveFormat {
     @Override
     public boolean convertMapFormat(String filename, IProgressUpdate progressCallback) {
         return delegate.convertMapFormat(filename, progressCallback);
-    }
-
-    @Override
-    public File getFile(String saveName, String filePath) {
-        return delegate.getFile(saveName, filePath);
     }
 }

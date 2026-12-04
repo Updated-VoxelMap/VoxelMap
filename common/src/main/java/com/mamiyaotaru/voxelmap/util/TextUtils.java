@@ -5,9 +5,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import net.minecraft.util.text.ITextComponent;
-import net.minecraft.util.text.Style;
-import net.minecraft.util.text.TextFormatting;
+import net.minecraft.util.IChatComponent;
+import net.minecraft.util.ChatStyle;
+import net.minecraft.util.EnumChatFormatting;
 import org.jetbrains.annotations.NotNull;
 
 public final class TextUtils {
@@ -94,18 +94,18 @@ public final class TextUtils {
     }
 
     @NotNull
-    public static String asFormattedString(ITextComponent text2) {
+    public static String asFormattedString(IChatComponent text2) {
         StringBuilder stringBuilder = new StringBuilder();
         String lastStyleString = "";
 
-        for (ITextComponent text : stream(text2)) {
-            String contentString = text.getUnformattedComponentText();
+        for (IChatComponent text : stream(text2)) {
+            String contentString = text.getUnformattedTextForChat();
 
             if (contentString.isEmpty()) {
                 continue;
             }
 
-            String styleString = asString(text.getStyle());
+            String styleString = asString(text.getChatStyle());
 
             if (styleString.equals(lastStyleString)) {
                 stringBuilder.append(styleString);
@@ -113,7 +113,7 @@ public final class TextUtils {
             }
 
             if (!(lastStyleString.isEmpty())) {
-                stringBuilder.append(TextFormatting.RESET);
+                stringBuilder.append(EnumChatFormatting.RESET);
             }
 
             stringBuilder.append(styleString);
@@ -123,17 +123,17 @@ public final class TextUtils {
         }
 
         if (!(lastStyleString.isEmpty())) {
-            stringBuilder.append(TextFormatting.RESET);
+            stringBuilder.append(EnumChatFormatting.RESET);
         }
         return stringBuilder.toString();
     }
 
     @NotNull
-    private static List<ITextComponent> stream(ITextComponent text) {
-        List<ITextComponent> stream = new ArrayList<>();
+    private static List<IChatComponent> stream(IChatComponent text) {
+        List<IChatComponent> stream = new ArrayList<>();
         stream.add(text);
 
-        for (ITextComponent sibling : text.getSiblings()) {
+        for (IChatComponent sibling : text.getSiblings()) {
             stream.addAll(stream(sibling));
         }
 
@@ -141,7 +141,7 @@ public final class TextUtils {
     }
 
     @NotNull
-    private static String asString(Style style) {
+    private static String asString(ChatStyle style) {
         if (style == null || style.isEmpty()) {
             return "";
         }
@@ -149,7 +149,7 @@ public final class TextUtils {
         StringBuilder stringBuilder = new StringBuilder();
 
         if (style.getColor() != null) {
-            TextFormatting colorFormat = getLegacyColor(style.getColor().getFriendlyName());
+            EnumChatFormatting colorFormat = getLegacyColor(style.getColor().getFriendlyName());
 
             if (colorFormat != null) {
                 stringBuilder.append(colorFormat);
@@ -157,41 +157,41 @@ public final class TextUtils {
         }
 
         if (style.getBold()) {
-            stringBuilder.append(TextFormatting.BOLD);
+            stringBuilder.append(EnumChatFormatting.BOLD);
         }
         if (style.getItalic()) {
-            stringBuilder.append(TextFormatting.ITALIC);
+            stringBuilder.append(EnumChatFormatting.ITALIC);
         }
         if (style.getUnderlined()) {
-            stringBuilder.append(TextFormatting.UNDERLINE);
+            stringBuilder.append(EnumChatFormatting.UNDERLINE);
         }
         if (style.getObfuscated()) {
-            stringBuilder.append(TextFormatting.OBFUSCATED);
+            stringBuilder.append(EnumChatFormatting.OBFUSCATED);
         }
         if (style.getStrikethrough()) {
-            stringBuilder.append(TextFormatting.STRIKETHROUGH);
+            stringBuilder.append(EnumChatFormatting.STRIKETHROUGH);
         }
         return stringBuilder.toString();
     }
 
-    private static TextFormatting getLegacyColor(String colorName) {
+    private static EnumChatFormatting getLegacyColor(String colorName) {
         return switch (colorName) {
-            case "black" -> TextFormatting.BLACK;
-            case "dark_blue" -> TextFormatting.DARK_BLUE;
-            case "dark_green" -> TextFormatting.DARK_GREEN;
-            case "dark_aqua" -> TextFormatting.DARK_AQUA;
-            case "dark_red" -> TextFormatting.DARK_RED;
-            case "dark_purple" -> TextFormatting.DARK_PURPLE;
-            case "gold" -> TextFormatting.GOLD;
-            case "gray" -> TextFormatting.GRAY;
-            case "dark_gray" -> TextFormatting.DARK_GRAY;
-            case "blue" -> TextFormatting.BLUE;
-            case "green" -> TextFormatting.GREEN;
-            case "aqua" -> TextFormatting.AQUA;
-            case "red" -> TextFormatting.RED;
-            case "light_purple" -> TextFormatting.LIGHT_PURPLE;
-            case "yellow" -> TextFormatting.YELLOW;
-            case "white" -> TextFormatting.WHITE;
+            case "black" -> EnumChatFormatting.BLACK;
+            case "dark_blue" -> EnumChatFormatting.DARK_BLUE;
+            case "dark_green" -> EnumChatFormatting.DARK_GREEN;
+            case "dark_aqua" -> EnumChatFormatting.DARK_AQUA;
+            case "dark_red" -> EnumChatFormatting.DARK_RED;
+            case "dark_purple" -> EnumChatFormatting.DARK_PURPLE;
+            case "gold" -> EnumChatFormatting.GOLD;
+            case "gray" -> EnumChatFormatting.GRAY;
+            case "dark_gray" -> EnumChatFormatting.DARK_GRAY;
+            case "blue" -> EnumChatFormatting.BLUE;
+            case "green" -> EnumChatFormatting.GREEN;
+            case "aqua" -> EnumChatFormatting.AQUA;
+            case "red" -> EnumChatFormatting.RED;
+            case "light_purple" -> EnumChatFormatting.LIGHT_PURPLE;
+            case "yellow" -> EnumChatFormatting.YELLOW;
+            case "white" -> EnumChatFormatting.WHITE;
             default -> null;
         };
     }

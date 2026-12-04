@@ -1,7 +1,7 @@
 package com.mamiyaotaru.voxelmap.overlay;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.MathHelper;
 import io.netty.buffer.Unpooled;
 import java.io.File;
 import java.io.IOException;
@@ -61,17 +61,17 @@ public final class OverlayManager {
         if (version != PROTOCOL_VERSION) {
             throw new IllegalArgumentException("unsupported protocol version " + version);
         }
-        int count = buf.readVarInt();
+        int count = buf.readVarIntFromBuffer();
         if (count < 0 || count > 100000) {
             throw new IllegalArgumentException("bad op count " + count);
         }
         List<Consumer<Void>> ops = new ArrayList<>(Math.min(count, 1024));
         for (int i = 0; i < count; i++) {
-            int code = buf.readVarInt();
+            int code = buf.readVarIntFromBuffer();
             switch (code) {
                 case 0 -> ops.add(ignored -> clear());
                 case 1 -> {
-                    OverlayCategory category = new OverlayCategory(id(buf), buf.readString(MAX_STRING), buf.readInt(), buf.readBoolean(), buf.readVarInt());
+                    OverlayCategory category = new OverlayCategory(id(buf), buf.readStringFromBuffer(MAX_STRING), buf.readInt(), buf.readBoolean(), buf.readVarIntFromBuffer());
                     ops.add(ignored -> categories.put(category.id(), category));
                 }
                 case 2 -> {
@@ -87,7 +87,7 @@ public final class OverlayManager {
                     ops.add(ignored -> regions.remove(id));
                 }
                 case 5 -> {
-                    OverlayMarker marker = new OverlayMarker(id(buf), categoryId(buf), buf.readString(MAX_STRING), buf.readString(MAX_STRING), buf.readInt(), buf.readInt(), buf.readInt(), buf.readString(64), buf.readInt());
+                    OverlayMarker marker = new OverlayMarker(id(buf), categoryId(buf), buf.readStringFromBuffer(MAX_STRING), buf.readStringFromBuffer(MAX_STRING), buf.readInt(), buf.readInt(), buf.readInt(), buf.readStringFromBuffer(64), buf.readInt());
                     ops.add(ignored -> markers.put(marker.id(), marker));
                 }
                 case 6 -> {
@@ -95,34 +95,39 @@ public final class OverlayManager {
                     ops.add(ignored -> markers.remove(id));
                 }
                 case 7 -> {
-                    int n = buf.readVarInt();
+                    int n = buf.readVarIntFromBuffer();
                     if (n < 0 || n > 65536) {
                         throw new IllegalArgumentException("bad manifest size " + n);
                     }
                     List<String> hashes = new ArrayList<>(n);
                     for (int k = 0; k < n; k++) {
-                        hashes.add(buf.readString(64));
+                        hashes.add(buf.readStringFromBuffer(64));
                     }
                     ops.add(ignored -> OverlayIcons.manifest(hashes));
                 }
                 case 8 -> {
-                    String hash = buf.readString(64);
-                    int total = buf.readVarInt();
-                    int offset = buf.readVarInt();
-                    byte[] chunk = buf.readByteArray(OverlayIcons.MAX_ICON_BYTES);
+                    String hash = buf.readStringFromBuffer(64);
+                    int total = buf.readVarIntFromBuffer();
+                    int offset = buf.readVarIntFromBuffer();
+                    int chunkLength = buf.readVarIntFromBuffer();
+                    if (chunkLength < 0 || chunkLength > OverlayIcons.MAX_ICON_BYTES || chunkLength > buf.readableBytes()) {
+                        throw new io.netty.handler.codec.DecoderException("ByteArray with size " + chunkLength + " is bigger than allowed " + OverlayIcons.MAX_ICON_BYTES);
+                    }
+                    byte[] chunk = new byte[chunkLength];
+                    buf.readBytes(chunk);
                     ops.add(ignored -> OverlayIcons.data(hash, total, offset, chunk));
                 }
                 case 9 -> {
-                    UUID id = UUID.fromString(buf.readString(36));
-                    String name = buf.readString(MAX_ID);
+                    UUID id = UUID.fromString(buf.readStringFromBuffer(36));
+                    String name = buf.readStringFromBuffer(MAX_ID);
                     int x = buf.readInt();
                     int y = buf.readInt();
                     int z = buf.readInt();
-                    int ttl = MathHelper.clamp(buf.readVarInt(), 0, 600_000);
+                    int ttl = MathHelper.clamp_int(buf.readVarIntFromBuffer(), 0, 600_000);
                     ops.add(ignored -> LivePlayers.put(id, name, x, y, z, ttl, System.currentTimeMillis()));
                 }
                 case 10 -> {
-                    UUID id = UUID.fromString(buf.readString(36));
+                    UUID id = UUID.fromString(buf.readStringFromBuffer(36));
                     ops.add(ignored -> LivePlayers.remove(id));
                 }
                 default -> throw new IllegalArgumentException("unknown op " + code);
@@ -134,15 +139,15 @@ public final class OverlayManager {
     private static OverlayRegion readRegion(PacketBuffer buf) {
         String id = id(buf);
         String categoryId = categoryId(buf);
-        String label = buf.readString(MAX_STRING);
-        String tooltip = buf.readString(MAX_STRING);
+        String label = buf.readStringFromBuffer(MAX_STRING);
+        String tooltip = buf.readStringFromBuffer(MAX_STRING);
         int fill = buf.readInt();
         int stroke = buf.readInt();
         int shape = buf.readByte();
         OverlayRegion region = switch (shape) {
             case 0 -> OverlayRegion.rectangle(id, categoryId, label, tooltip, fill, stroke, buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt());
             case 1 -> {
-                int n = buf.readVarInt();
+                int n = buf.readVarIntFromBuffer();
                 if (n < 3 || n > OverlayRegion.MAX_POINTS) {
                     throw new IllegalArgumentException("bad polygon size " + n);
                 }
@@ -173,7 +178,7 @@ public final class OverlayManager {
     }
 
     private static String id(PacketBuffer buf) {
-        String id = buf.readString(MAX_ID);
+        String id = buf.readStringFromBuffer(MAX_ID);
         if (id.isEmpty()) {
             throw new IllegalArgumentException("empty id");
         }
@@ -181,7 +186,7 @@ public final class OverlayManager {
     }
 
     private static String categoryId(PacketBuffer buf) {
-        return buf.readString(MAX_ID);
+        return buf.readStringFromBuffer(MAX_ID);
     }
 
     public static void clear() {
@@ -243,7 +248,7 @@ public final class OverlayManager {
     }
 
     private static File visibilityFile() {
-        return new File(Minecraft.getMinecraft().gameDir, "config/voxelmap-overlay-categories.properties");
+        return new File(Minecraft.getMinecraft().mcDataDir, "config/voxelmap-overlay-categories.properties");
     }
 
     private static String currentWorld() {

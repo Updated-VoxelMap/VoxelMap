@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap;
 
+import com.mamiyaotaru.voxelmap.legacy.DimensionType;
 import com.mamiyaotaru.voxelmap.util.DimensionScale;
 import com.mamiyaotaru.voxelmap.interfaces.IReloadListener;
 import com.mamiyaotaru.voxelmap.persistent.ThreadManager;
@@ -134,7 +135,7 @@ public class WaypointManager implements IReloadListener {
                 return 0;
             }
             return 1;
-        }).thenComparing(ResourceLocation::compareTo));
+        }).thenComparing(ResourceLocation::toString));
 
         for (ResourceLocation Identifier : images) {
             String name = Identifier.toString();
@@ -307,7 +308,7 @@ public class WaypointManager implements IReloadListener {
 
         try {
             ServerData serverData = VoxelConstants.getMinecraft().getCurrentServerData();
-            NetHandlerPlayClient netHandler = VoxelConstants.getMinecraft().getConnection();
+            NetHandlerPlayClient netHandler = VoxelConstants.getMinecraft().getNetHandler();
 
             if (serverData != null) {
                 boolean isOnLAN = serverData.isOnLAN();
@@ -396,8 +397,8 @@ public class WaypointManager implements IReloadListener {
 
         if (this.options.deathpoints != 0) {
             TreeSet<DimensionContainer> dimensions = new TreeSet<>();
-            dimensions.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().world));
-            double dimensionScale = DimensionScale.of(VoxelConstants.getPlayer().world.provider.getDimensionType());
+            dimensions.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().worldObj));
+            double dimensionScale = DimensionScale.of(DimensionType.of(VoxelConstants.getPlayer().worldObj.provider));
             this.addWaypoint(new Waypoint("Latest Death", (int) (GameVariableAccessShim.xCoord() * dimensionScale), (int) (GameVariableAccessShim.zCoord() * dimensionScale), GameVariableAccessShim.yCoord() - 1, true, 1.0F, 1.0F, 1.0F, "Skull", this.getCurrentSubworldDescriptor(false), dimensions));
         }
 
@@ -712,7 +713,7 @@ public class WaypointManager implements IReloadListener {
 
     private boolean loadWaypointsExtensible(String worldNameStandard) {
         File settingsFileNew = VoxelConstants.getVoxelMapInstance().getDataStore().getPointsFile();
-        File settingsFileOld = new File(minecraft.gameDir, "/mods/mamiyaotaru/voxelmap/" + worldNameStandard + ".points");
+        File settingsFileOld = new File(minecraft.mcDataDir, "/mods/mamiyaotaru/voxelmap/" + worldNameStandard + ".points");
         if (!settingsFileOld.exists() && !settingsFileNew.exists()) {
             return false;
         } else {

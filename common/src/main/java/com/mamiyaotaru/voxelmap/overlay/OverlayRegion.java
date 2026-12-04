@@ -1,7 +1,7 @@
 package com.mamiyaotaru.voxelmap.overlay;
 
 import java.util.ArrayList;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.MathHelper;
 import java.util.List;
 
 public final class OverlayRegion {
@@ -61,7 +61,7 @@ public final class OverlayRegion {
     }
 
     public static OverlayRegion circle(String id, String categoryId, String label, String tooltip, int fill, int stroke, int centerX, int centerZ, int radius) {
-        int segments = MathHelper.clamp(radius / 2, 16, 128);
+        int segments = MathHelper.clamp_int(radius / 2, 16, 128);
         radius = Math.max(radius, 1);
         float[] xs = new float[segments];
         float[] zs = new float[segments];

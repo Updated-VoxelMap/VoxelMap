@@ -15,7 +15,7 @@ import java.util.Set;
 import net.minecraft.client.renderer.texture.TextureUtil;
 import net.minecraft.client.resources.IResourcePack;
 import net.minecraft.client.resources.data.IMetadataSection;
-import net.minecraft.client.resources.data.MetadataSerializer;
+import net.minecraft.client.resources.data.IMetadataSerializer;
 import net.minecraft.client.resources.data.PackMetadataSection;
 import net.minecraft.util.ResourceLocation;
 
@@ -38,7 +38,7 @@ public class PathResourcePack implements IResourcePack {
     }
 
     private static String path(ResourceLocation location) {
-        return "assets/" + location.getNamespace() + "/" + location.getPath();
+        return "assets/" + location.getResourceDomain() + "/" + location.getResourcePath();
     }
 
     @Override
@@ -69,7 +69,7 @@ public class PathResourcePack implements IResourcePack {
 
     @Override
     @SuppressWarnings("unchecked")
-    public <T extends IMetadataSection> T getPackMetadata(MetadataSerializer metadataSerializer, String metadataSectionName) throws IOException {
+    public <T extends IMetadataSection> T getPackMetadata(IMetadataSerializer metadataSerializer, String metadataSectionName) throws IOException {
         JsonObject json;
         try (Reader reader = new InputStreamReader(open("pack.mcmeta"), StandardCharsets.UTF_8)) {
             json = new JsonParser().parse(reader).getAsJsonObject();
@@ -78,7 +78,7 @@ public class PathResourcePack implements IResourcePack {
         }
         T section = metadataSerializer.parseMetadataSection(metadataSectionName, json);
         if (section instanceof PackMetadataSection pack) {
-            return (T) new PackMetadataSection(pack.getPackDescription(), 3);
+            return (T) new PackMetadataSection(pack.getPackDescription(), 1);
         }
         return section;
     }

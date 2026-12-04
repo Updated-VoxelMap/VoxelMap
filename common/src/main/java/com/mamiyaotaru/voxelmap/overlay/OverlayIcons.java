@@ -88,7 +88,7 @@ public final class OverlayIcons {
             List<String> part = hashes.subList(start, Math.min(hashes.size(), start + 256));
             PacketBuffer buf = new PacketBuffer(Unpooled.buffer());
             buf.writeByte(1);
-            buf.writeVarInt(part.size());
+            buf.writeVarIntToBuffer(part.size());
             for (String hash : part) {
                 buf.writeString(hash);
             }
@@ -197,7 +197,7 @@ public final class OverlayIcons {
     }
 
     private static File cacheDir() {
-        return new File(Minecraft.getMinecraft().gameDir, "voxelmap/cache/icons");
+        return new File(Minecraft.getMinecraft().mcDataDir, "voxelmap/cache/icons");
     }
 
     private static File cacheFile(String hash) {

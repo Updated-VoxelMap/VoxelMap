@@ -21,8 +21,8 @@ import net.minecraft.command.ICommandSender;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.network.NetHandlerPlayServer;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.util.text.TextComponentString;
-import net.minecraft.world.DimensionType;
+import net.minecraft.util.ChatComponentText;
+import com.mamiyaotaru.voxelmap.legacy.DimensionType;
 import net.minecraft.world.World;
 import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.MinecraftForge;
@@ -75,18 +75,12 @@ public final class VoxelMapForgeServerMod implements OverlayStore.Listener {
     }
 
     static String dimensionPath(World world) {
-        int id = world.provider.getDimension();
-        if (id == 0 || id == -1 || id == 1) {
-            return id == 0 ? "overworld" : id == -1 ? "the_nether" : "the_end";
-        }
-        DimensionType type = world.provider.getDimensionType();
-        String name = type.getName() == null ? "dim" + id : type.getName().toLowerCase(Locale.ROOT).replace(' ', '_');
-        return DimensionManager.getDimensions(type).length > 1 ? name + "_" + id : name;
+        return DimensionType.path(world.provider);
     }
 
     static List<EntityPlayerMP> players() {
         MinecraftServer server = FMLCommonHandler.instance().getMinecraftServerInstance();
-        return server == null || server.getPlayerList() == null ? new ArrayList<>() : server.getPlayerList().getPlayers();
+        return server == null || server.getConfigurationManager() == null ? new ArrayList<>() : server.getConfigurationManager().playerEntityList;
     }
 
     @SubscribeEvent
@@ -123,7 +117,7 @@ public final class VoxelMapForgeServerMod implements OverlayStore.Listener {
 
     @SubscribeEvent
     public void onDeath(LivingDeathEvent event) {
-        if (event.getEntityLiving() instanceof EntityPlayerMP player && !player.world.isRemote) {
+        if (event.entityLiving instanceof EntityPlayerMP player && !player.worldObj.isRemote) {
             livePlayers.remove(player.getUniqueID(), players());
         }
     }
@@ -149,12 +143,12 @@ public final class VoxelMapForgeServerMod implements OverlayStore.Listener {
 
     @SubscribeEvent
     public void onIconRequest(FMLNetworkEvent.ServerCustomPacketEvent event) {
-        if (!ForgePacketHandler.CHANNELS[2].equals(event.getPacket().channel())) {
+        if (!ForgePacketHandler.CHANNELS[2].equals(event.packet.channel())) {
             return;
         }
-        EntityPlayerMP player = ((NetHandlerPlayServer) event.getHandler()).player;
-        byte[] data = new byte[event.getPacket().payload().readableBytes()];
-        event.getPacket().payload().getBytes(event.getPacket().payload().readerIndex(), data);
+        EntityPlayerMP player = ((NetHandlerPlayServer) event.handler).playerEntity;
+        byte[] data = new byte[event.packet.payload().readableBytes()];
+        event.packet.payload().getBytes(event.packet.payload().readerIndex(), data);
         runOnServer(() -> handleIconRequest(player, data));
     }
 
@@ -176,7 +170,7 @@ public final class VoxelMapForgeServerMod implements OverlayStore.Listener {
     public void onChange(String worldId, byte[] payload) {
         runOnServer(() -> {
             for (EntityPlayerMP player : players()) {
-                if (worldId.equals(worldId(player.world))) {
+                if (worldId.equals(worldId(player.worldObj))) {
                     sendOverlay(player, payload);
                 }
             }
@@ -224,10 +218,10 @@ public final class VoxelMapForgeServerMod implements OverlayStore.Listener {
     }
 
     private void sendOverlays(EntityPlayerMP player) {
-        if (player.world == null || player.connection == null) {
+        if (player.worldObj == null || player.playerNetServerHandler == null) {
             return;
         }
-        for (byte[] data : overlayStore.createFullSync(worldId(player.world))) {
+        for (byte[] data : overlayStore.createFullSync(worldId(player.worldObj))) {
             sendOverlay(player, data);
         }
     }
@@ -251,12 +245,12 @@ public final class VoxelMapForgeServerMod implements OverlayStore.Listener {
     private boolean sendVoxelmapSettings(String event, EntityPlayerMP player) {
         loadInitialConfig();
 
-        if (player.world == null) {
+        if (player.worldObj == null) {
             LOGGER.warn("Skipping VoxelMap settings send for " + player.getName() + " (" + event + "): player has no level");
             return false;
         }
 
-        String worldId = worldId(player.world);
+        String worldId = worldId(player.worldObj);
         String settingsJson = getConfigManager().createSettingsJson(worldId);
         if (!ForgePacketHandler.sendToPlayer(ForgePacketHandler.settingsChannel(), player, ForgePacketHandler.CHANNELS[0], VoxelmapSettingsPayloadEncoder.encode(settingsJson))) {
             LOGGER.debug("Skipping VoxelMap settings send for " + player.getName() + " (" + event + "): client cannot receive settings packet");
@@ -279,7 +273,7 @@ public final class VoxelMapForgeServerMod implements OverlayStore.Listener {
 
         @Override
         public String world(EntityPlayerMP player) {
-            return worldId(player.world);
+            return worldId(player.worldObj);
         }
 
         @Override
@@ -340,12 +334,12 @@ public final class VoxelMapForgeServerMod implements OverlayStore.Listener {
 
     private final class ReloadCommand extends CommandBase {
         @Override
-        public String getName() {
+        public String getCommandName() {
             return "voxelmap";
         }
 
         @Override
-        public String getUsage(ICommandSender sender) {
+        public String getCommandUsage(ICommandSender sender) {
             return "/voxelmap reload";
         }
 
@@ -355,9 +349,9 @@ public final class VoxelMapForgeServerMod implements OverlayStore.Listener {
         }
 
         @Override
-        public void execute(MinecraftServer server, ICommandSender sender, String[] args) {
+        public void processCommand(ICommandSender sender, String[] args) {
             if (args.length != 1 || !"reload".equals(args[0])) {
-                sender.sendMessage(new TextComponentString(getUsage(sender)));
+                sender.addChatMessage(new ChatComponentText(getCommandUsage(sender)));
                 return;
             }
             VoxelmapServerConfigManager manager = getConfigManager();
@@ -366,11 +360,11 @@ public final class VoxelMapForgeServerMod implements OverlayStore.Listener {
                 configLoaded = true;
                 loadOverlays();
                 int sentPackets = sendVoxelmapSettingsToAll("reload");
-                sender.sendMessage(new TextComponentString("Reloaded VoxelMap server config and sent settings to " + sentPackets + " player(s)."));
+                sender.addChatMessage(new ChatComponentText("Reloaded VoxelMap server config and sent settings to " + sentPackets + " player(s)."));
                 LOGGER.info("Reloaded VoxelMap server config from " + manager.getConfigFile());
             } catch (Exception e) {
                 LOGGER.error("Failed to reload VoxelMap server config from " + manager.getConfigFile(), e);
-                sender.sendMessage(new TextComponentString("Failed to reload VoxelMap server config: " + e.getMessage()));
+                sender.addChatMessage(new ChatComponentText("Failed to reload VoxelMap server config: " + e.getMessage()));
             }
         }
     }

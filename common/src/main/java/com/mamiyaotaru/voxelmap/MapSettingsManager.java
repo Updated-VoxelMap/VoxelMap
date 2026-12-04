@@ -24,9 +24,9 @@ import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.client.settings.KeyBinding;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.text.ITextComponent;
-import net.minecraft.util.text.TextComponentString;
+import net.minecraft.util.MathHelper;
+import net.minecraft.util.IChatComponent;
+import net.minecraft.util.ChatComponentText;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
 import org.lwjgl.input.Keyboard;
 
@@ -148,7 +148,7 @@ public class MapSettingsManager implements ISettingsManager {
 
     @Override
     public void loadAll() {
-        settingsFile = new File(VoxelConstants.getMinecraft().gameDir, "config/voxelmap.properties");
+        settingsFile = new File(VoxelConstants.getMinecraft().mcDataDir, "config/voxelmap.properties");
 
         try {
             if (settingsFile.exists()) {
@@ -163,17 +163,17 @@ public class MapSettingsManager implements ISettingsManager {
                     String[] curLine = sCurrentLine.split(":");
                     switch (curLine[0]) {
                         case "Welcome Message" -> welcome = Boolean.parseBoolean(curLine[1]);
-                        case "Zoom Level" -> zoom = MathHelper.clamp(Integer.parseInt(curLine[1]), 0, 4);
+                        case "Zoom Level" -> zoom = MathHelper.clamp_int(Integer.parseInt(curLine[1]), 0, 4);
                         case "Old North" -> oldNorth = Boolean.parseBoolean(curLine[1]);
-                        case "Color Picker Mode" -> colorPickerMode = MathHelper.clamp(Integer.parseInt(curLine[1]), 0, 1);
+                        case "Color Picker Mode" -> colorPickerMode = MathHelper.clamp_int(Integer.parseInt(curLine[1]), 0, 1);
                         case "Real Time Torch Flicker" -> realTimeTorches = Boolean.parseBoolean(curLine[1]);
 
                         case "Hide Minimap" -> hide = Boolean.parseBoolean(curLine[1]);
                         case "Update Notifier" -> updateNotifier = Boolean.parseBoolean(curLine[1]);
                         case "Display Biome" -> showBiome = Boolean.parseBoolean(curLine[1]);
-                        case "Display Coordinates" -> coordsMode = MathHelper.clamp(Integer.parseInt(curLine[1]), 0, 2);
-                        case "Map Corner" -> mapCorner = MathHelper.clamp(Integer.parseInt(curLine[1]), 0, 3);
-                        case "Map Size" -> sizeModifier = MathHelper.clamp(Integer.parseInt(curLine[1]), -1, 4);
+                        case "Display Coordinates" -> coordsMode = MathHelper.clamp_int(Integer.parseInt(curLine[1]), 0, 2);
+                        case "Map Corner" -> mapCorner = MathHelper.clamp_int(Integer.parseInt(curLine[1]), 0, 3);
+                        case "Map Size" -> sizeModifier = MathHelper.clamp_int(Integer.parseInt(curLine[1]), -1, 4);
                         case "Square Map" -> squareMap = Boolean.parseBoolean(curLine[1]);
                         case "Rotation" -> rotates = Boolean.parseBoolean(curLine[1]);
                         case "Waypoint Beacons" -> showWaypointBeacons = Boolean.parseBoolean(curLine[1]);
@@ -188,37 +188,37 @@ public class MapSettingsManager implements ISettingsManager {
                         case "Water Transparency" -> waterTransparency = Boolean.parseBoolean(curLine[1]);
                         case "Block Transparency" -> blockTransparency = Boolean.parseBoolean(curLine[1]);
                         case "Biomes" -> biomes = Boolean.parseBoolean(curLine[1]);
-                        case "Biome Overlay" -> biomeOverlay = MathHelper.clamp(Integer.parseInt(curLine[1]), 0, 2);
+                        case "Biome Overlay" -> biomeOverlay = MathHelper.clamp_int(Integer.parseInt(curLine[1]), 0, 2);
                         case "Chunk Grid" -> chunkGrid = Boolean.parseBoolean(curLine[1]);
                         case "Slime Chunks" -> slimeChunks = Boolean.parseBoolean(curLine[1]);
                         case "World Border" -> worldBorder = Boolean.parseBoolean(curLine[1]);
                         case "Filtering" -> filtering = Boolean.parseBoolean(curLine[1]);
                         case "Teleport Command" -> teleportCommand = curLine[1];
 
-                        case "Waypoint Sort By" -> waypointSort = MathHelper.clamp(Integer.parseInt(curLine[1]), 1, 4);
-                        case "Waypoint Max Distance" -> maxWaypointDisplayDistance = MathHelper.clamp(Integer.parseInt(curLine[1]), -1, 10000);
-                        case "Waypoint Sign Scale" -> waypointSignScale = MathHelper.clamp(Float.parseFloat(curLine[1]), 0.5F, 1.5F);
+                        case "Waypoint Sort By" -> waypointSort = MathHelper.clamp_int(Integer.parseInt(curLine[1]), 1, 4);
+                        case "Waypoint Max Distance" -> maxWaypointDisplayDistance = MathHelper.clamp_int(Integer.parseInt(curLine[1]), -1, 10000);
+                        case "Waypoint Sign Scale" -> waypointSignScale = MathHelper.clamp_float(Float.parseFloat(curLine[1]), 0.5F, 1.5F);
                         case "Deathpoints" -> {
-                            deathpoints = MathHelper.clamp(Integer.parseInt(curLine[1]), 0, 2);
+                            deathpoints = MathHelper.clamp_int(Integer.parseInt(curLine[1]), 0, 2);
                             if (deathpoints == 2) {
                                 deathpoints = 1;
                                 deathpointsKeep = -1;
                             }
                         }
-                        case "Deathpoints Keep" -> deathpointsKeep = MathHelper.clamp(Integer.parseInt(curLine[1]), -1, 100);
-                        case "Deathpoints Shown" -> deathpointsShown = MathHelper.clamp(Integer.parseInt(curLine[1]), -1, 100);
+                        case "Deathpoints Keep" -> deathpointsKeep = MathHelper.clamp_int(Integer.parseInt(curLine[1]), -1, 100);
+                        case "Deathpoints Shown" -> deathpointsShown = MathHelper.clamp_int(Integer.parseInt(curLine[1]), -1, 100);
                         case "Show Server Regions" -> showRegions = Boolean.parseBoolean(curLine[1]);
                         case "Show Server Markers" -> showMarkers = Boolean.parseBoolean(curLine[1]);
                         case "Show Live Players" -> showLivePlayers = Boolean.parseBoolean(curLine[1]);
                         case "Minimap From Cache" -> minimapFromCache = Boolean.parseBoolean(curLine[1]);
-                        case "Nether Scale" -> netherScale = MathHelper.clamp(Double.parseDouble(curLine[1]), 0.0, 1024.0);
+                        case "Nether Scale" -> netherScale = MathHelper.clamp_double(Double.parseDouble(curLine[1]), 0.0, 1024.0);
                         case "Show Other Dimension Waypoints" -> showOtherDimensionWaypoints = Boolean.parseBoolean(curLine[1]);
                         case "Path Trail" -> pathTrail = Boolean.parseBoolean(curLine[1]);
-                        case "3D Capture" -> map3dCapture = MathHelper.clamp(Integer.parseInt(curLine[1]), 0, 3);
+                        case "3D Capture" -> map3dCapture = MathHelper.clamp_int(Integer.parseInt(curLine[1]), 0, 3);
                         case "3D Textured" -> map3dTextured = Boolean.parseBoolean(curLine[1]);
-                        case "3D Radius" -> map3dRadius = MathHelper.clamp(Integer.parseInt(curLine[1]), 2, 16);
-                        case "Waypoint Distance Unit Conversion" -> waypointDistanceConversion = MathHelper.clamp(Integer.parseInt(curLine[1]), 0, 2);
-                        case "Waypoint Sign Layout" -> waypointSignLayout = MathHelper.clamp(Integer.parseInt(curLine[1]), 0, 3);
+                        case "3D Radius" -> map3dRadius = MathHelper.clamp_int(Integer.parseInt(curLine[1]), 2, 16);
+                        case "Waypoint Distance Unit Conversion" -> waypointDistanceConversion = MathHelper.clamp_int(Integer.parseInt(curLine[1]), 0, 2);
+                        case "Waypoint Sign Layout" -> waypointSignLayout = MathHelper.clamp_int(Integer.parseInt(curLine[1]), 0, 3);
                         case "Highlight Sign on Focus" -> highlightSignOnFocus = Boolean.parseBoolean(curLine[1]);
 
                     }
@@ -239,7 +239,7 @@ public class MapSettingsManager implements ISettingsManager {
 
     @Override
     public void saveAll() {
-        File settingsFileDir = new File(VoxelConstants.getMinecraft().gameDir, "/config/");
+        File settingsFileDir = new File(VoxelConstants.getMinecraft().mcDataDir, "/config/");
         if (!settingsFileDir.exists()) {
             settingsFileDir.mkdirs();
         }
@@ -605,13 +605,13 @@ public class MapSettingsManager implements ISettingsManager {
         return I18n.format(rawName);
     }
 
-    public ITextComponent getKeybindDisplayString(int keybindIndex) {
+    public IChatComponent getKeybindDisplayString(int keybindIndex) {
         KeyBinding keyBinding = keyBindings[keybindIndex];
         return getKeybindDisplayString(keyBinding);
     }
 
-    public ITextComponent getKeybindDisplayString(KeyBinding keyBinding) {
-        return new TextComponentString(keyBinding.getDisplayName());
+    public IChatComponent getKeybindDisplayString(KeyBinding keyBinding) {
+        return new ChatComponentText(net.minecraft.client.settings.GameSettings.getKeyDisplayString(keyBinding.getKeyCode()));
     }
 
     public boolean isWelcomeTutorialPending() {

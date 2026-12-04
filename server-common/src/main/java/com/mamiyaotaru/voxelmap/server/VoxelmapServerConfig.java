@@ -6,6 +6,7 @@ import com.github.bsideup.jabel.Desugar;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -176,7 +177,7 @@ public final class VoxelmapServerConfig {
             JsonObject json = new JsonObject();
             JsonArray worldsJson = new JsonArray();
             for (String world : worlds) {
-                worldsJson.add(world);
+                worldsJson.add(new JsonPrimitive(world));
             }
             json.add(WORLDS, worldsJson);
             json.add(SETTINGS, settings.toConfigJson());

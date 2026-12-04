@@ -97,7 +97,7 @@ class ModrinthUpdateCheckerTest {
 
     private static JsonArray strings(String value) {
         JsonArray array = new JsonArray();
-        array.add(value);
+        array.add(new com.google.gson.JsonPrimitive(value));
         return array;
     }
 }

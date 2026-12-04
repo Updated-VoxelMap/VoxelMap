@@ -8,19 +8,20 @@ import com.mamiyaotaru.voxelmap.textures.TextureAtlas;
 import java.util.ArrayList;
 import java.util.Collections;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.BufferBuilder;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.client.renderer.WorldRenderer;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.RenderManager;
-import net.minecraft.client.renderer.tileentity.TileEntityBeaconRenderer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.entity.Entity;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.MathHelper;
+import net.minecraft.util.Vec3;
 import org.lwjgl.opengl.GL11;
 
 public class WaypointContainer {
+    private static final ResourceLocation BEACON_BEAM = new ResourceLocation("textures/entity/beacon_beam.png");
     private final Minecraft minecraft = Minecraft.getMinecraft();
     private final MapSettingsManager options;
     private final WaypointManager waypointManager;
@@ -79,7 +80,7 @@ public class WaypointContainer {
             GlStateManager.enableDepth();
             GlStateManager.depthFunc(GL11.GL_LEQUAL);
             GlStateManager.depthMask(true);
-            GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+            GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
             GlStateManager.disableBlend();
             GlStateManager.enableCull();
             GlStateManager.enableAlpha();
@@ -144,7 +145,7 @@ public class WaypointContainer {
 
     private void sortWaypoints(Entity camera, float partialTick) {
         RenderManager renderManager = minecraft.getRenderManager();
-        Vec3d look = camera.getLook(partialTick);
+        Vec3 look = camera.getLook(partialTick);
         for (RenderableWaypoint renderable : renderables) {
             Waypoint waypoint = renderable.getWaypoint();
             boolean isHighlighted = renderable.isHighlighted();
@@ -160,12 +161,12 @@ public class WaypointContainer {
         renderables.sort(Collections.reverseOrder());
     }
 
-    private float getCenterOffset(Waypoint waypoint, double distance, Vec3d look, RenderManager renderManager) {
+    private float getCenterOffset(Waypoint waypoint, double distance, Vec3 look, RenderManager renderManager) {
         float dx = (waypoint.getX() + 0.5F) - (float) renderManager.viewerPosX;
         float dy = (waypoint.getY() + 1.5F) - (float) renderManager.viewerPosY;
         float dz = (waypoint.getZ() + 0.5F) - (float) renderManager.viewerPosZ;
 
-        float zo = (float) (look.x * dx + look.y * dy + look.z * dz);
+        float zo = (float) (look.xCoord * dx + look.yCoord * dy + look.zCoord * dz);
         if (zo < 0.0F) {
             return INVALID_OFFSET;
         }
@@ -183,14 +184,18 @@ public class WaypointContainer {
         return INVALID_OFFSET;
     }
 
+    private static double frac(double value) {
+        return value - Math.floor(value);
+    }
+
     private void renderBeam(Entity camera, Waypoint waypoint, double distance, double baseX, double baseY, double baseZ, float partialTick) {
         int height = VoxelConstants.getClientWorld().getHeight();
         float spentTime = camera.ticksExisted + partialTick;
-        float texturePos = (float) MathHelper.frac(spentTime * 0.2F - MathHelper.floor(spentTime * 0.1F));
+        float texturePos = (float) frac(spentTime * 0.2F - MathHelper.floor_float(spentTime * 0.1F));
 
-        minecraft.getTextureManager().bindTexture(TileEntityBeaconRenderer.TEXTURE_BEACON_BEAM);
-        GlStateManager.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_REPEAT);
-        GlStateManager.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_REPEAT);
+        minecraft.getTextureManager().bindTexture(BEACON_BEAM);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_REPEAT);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_REPEAT);
         GlStateManager.enableTexture2D();
         GlStateManager.enableDepth();
         GlStateManager.depthFunc(GL11.GL_LEQUAL);
@@ -209,7 +214,7 @@ public class WaypointContainer {
         GlStateManager.disableBlend();
         GlStateManager.depthMask(true);
         Tessellator tessellator = Tessellator.getInstance();
-        BufferBuilder buffer = tessellator.getBuffer();
+        WorldRenderer buffer = tessellator.getWorldRenderer();
         buffer.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
         for (int face = 0; face < 4; ++face) {
             float x = (face == 0 || face == 3) ? -beamRadius : beamRadius;
@@ -232,7 +237,7 @@ public class WaypointContainer {
         int glowColor = waypoint.getUnifiedColor(0.125F);
 
         GlStateManager.enableBlend();
-        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+        GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
         GlStateManager.depthMask(false);
         buffer.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
         for (int face = 0; face < 4; ++face) {
@@ -293,7 +298,7 @@ public class WaypointContainer {
         }
 
         GlStateManager.enableBlend();
-        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+        GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
         GlStateManager.depthMask(false);
         GlStateManager.enableTexture2D();
         textureAtlas.bind();
@@ -363,7 +368,7 @@ public class WaypointContainer {
 
     private void renderIcon(Sprite icon, float size, int color) {
         Tessellator tessellator = Tessellator.getInstance();
-        BufferBuilder buffer = tessellator.getBuffer();
+        WorldRenderer buffer = tessellator.getWorldRenderer();
         buffer.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
         buffer.pos(-size, -size, 0.0F).tex(icon.getMinU(), icon.getMinV()).color(ARGB.red(color), ARGB.green(color), ARGB.blue(color), ARGB.alpha(color)).endVertex();
         buffer.pos(-size, size, 0.0F).tex(icon.getMinU(), icon.getMaxV()).color(ARGB.red(color), ARGB.green(color), ARGB.blue(color), ARGB.alpha(color)).endVertex();
@@ -378,26 +383,26 @@ public class WaypointContainer {
         }
 
         if (!mainLabel.isEmpty()) {
-            float halfWidth = minecraft.fontRenderer.getStringWidth(mainLabel) / 2.0F;
-            minecraft.fontRenderer.drawString(mainLabel, -halfWidth, mainLabelY, color, false);
+            float halfWidth = minecraft.fontRendererObj.getStringWidth(mainLabel) / 2.0F;
+            minecraft.fontRendererObj.drawString(mainLabel, -halfWidth, mainLabelY, color, false);
         }
 
         if (!subLabel.isEmpty()) {
-            float halfWidth = minecraft.fontRenderer.getStringWidth(subLabel) / 2.0F;
+            float halfWidth = minecraft.fontRendererObj.getStringWidth(subLabel) / 2.0F;
             float scale = 0.75F;
             GlStateManager.pushMatrix();
             GlStateManager.scale(scale, scale, 1.0F);
-            minecraft.fontRenderer.drawString(subLabel, -halfWidth, subLabelY, color, false);
+            minecraft.fontRendererObj.drawString(subLabel, -halfWidth, subLabelY, color, false);
             GlStateManager.popMatrix();
         }
     }
 
     private void renderLabelBackgrounds(String mainLabel, String subLabel, int mainLabelY, int subLabelY, int color1, int color2) {
         Tessellator tessellator = Tessellator.getInstance();
-        BufferBuilder buffer = tessellator.getBuffer();
+        WorldRenderer buffer = tessellator.getWorldRenderer();
 
         if (!mainLabel.isEmpty()) {
-            float halfWidth = minecraft.fontRenderer.getStringWidth(mainLabel) / 2.0F;
+            float halfWidth = minecraft.fontRendererObj.getStringWidth(mainLabel) / 2.0F;
 
             float x00 = -halfWidth - 2.0F;
             float x01 = halfWidth + 2.0F;
@@ -416,7 +421,7 @@ public class WaypointContainer {
         }
 
         if (!subLabel.isEmpty()) {
-            float halfWidth = minecraft.fontRenderer.getStringWidth(subLabel) / 2.0F;
+            float halfWidth = minecraft.fontRendererObj.getStringWidth(subLabel) / 2.0F;
             float scale = 0.75F;
 
             float x00 = (-halfWidth - 2) * scale;
@@ -436,7 +441,7 @@ public class WaypointContainer {
         }
     }
 
-    private static void quad(BufferBuilder buffer, float x0, float y0, float x1, float y1, int color) {
+    private static void quad(WorldRenderer buffer, float x0, float y0, float x1, float y1, int color) {
         buffer.pos(x0, y0, 0.0F).color(ARGB.red(color), ARGB.green(color), ARGB.blue(color), ARGB.alpha(color)).endVertex();
         buffer.pos(x0, y1, 0.0F).color(ARGB.red(color), ARGB.green(color), ARGB.blue(color), ARGB.alpha(color)).endVertex();
         buffer.pos(x1, y1, 0.0F).color(ARGB.red(color), ARGB.green(color), ARGB.blue(color), ARGB.alpha(color)).endVertex();

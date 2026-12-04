@@ -20,7 +20,7 @@ public final class Resource {
     }
 
     public static Optional<Resource> get(IResourceManager manager, ResourceLocation location) {
-        try (IResource ignored = manager.getResource(location)) {
+        try (InputStream ignored = manager.getResource(location).getInputStream()) {
             return Optional.of(new Resource(manager, location));
         } catch (IOException e) {
             return Optional.empty();
@@ -32,7 +32,7 @@ public final class Resource {
     }
 
     public InputStream open() throws IOException {
-        try (IResource resource = this.manager.getResource(this.location); InputStream input = resource.getInputStream()) {
+        try (InputStream input = this.manager.getResource(this.location).getInputStream()) {
             return new ByteArrayInputStream(ByteStreams.toByteArray(input));
         }
     }

@@ -215,13 +215,14 @@ public final class Map3DMesher {
                     if (state.isAir()) {
                         continue;
                     }
-                    if (state.getBlock() instanceof LiquidBlock) {
-                        if (fluids) {
-                            this.meshFluid(builder, state, worldX, y, worldZ);
+                    if (fluids) {
+                        FluidState fluid = state.getFluidState();
+                        if (!fluid.isEmpty()) {
+                            this.meshFluid(builder, fluid.createLegacyBlock(), worldX, y, worldZ);
                         }
                         continue;
                     }
-                    if (fluids || state.getRenderShape() != RenderShape.MODEL) {
+                    if (state.getBlock() instanceof LiquidBlock || state.getRenderShape() != RenderShape.MODEL) {
                         continue;
                     }
                     this.meshBlock(builder, state, worldX, y, worldZ);

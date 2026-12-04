@@ -1,7 +1,7 @@
 package com.mamiyaotaru.voxelmap.legacy;
 
 import java.nio.ByteBuffer;
-import net.minecraft.client.renderer.OpenGlHelper;
+import org.lwjgl.opengl.GL15;
 import org.apache.commons.lang3.tuple.Pair;
 
 public class VertexBuffer implements AutoCloseable {
@@ -11,11 +11,11 @@ public class VertexBuffer implements AutoCloseable {
 
 	public VertexBuffer(VertexFormat format) {
 		this.format = format;
-		this.id = OpenGlHelper.glGenBuffers();
+		this.id = GL15.glGenBuffers();
 	}
 
 	public void bind() {
-		OpenGlHelper.glBindBuffer(OpenGlHelper.GL_ARRAY_BUFFER, this.id);
+		GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, this.id);
 	}
 
 	public void upload(BufferBuilder builder) {
@@ -24,7 +24,7 @@ public class VertexBuffer implements AutoCloseable {
 			ByteBuffer data = pair.getRight();
 			this.vertexCount = data.remaining() / this.format.getVertexSize();
 			this.bind();
-			OpenGlHelper.glBufferData(OpenGlHelper.GL_ARRAY_BUFFER, data, OpenGlHelper.GL_STATIC_DRAW);
+			GL15.glBufferData(GL15.GL_ARRAY_BUFFER, data, GL15.GL_STATIC_DRAW);
 			unbind();
 		}
 	}
@@ -38,13 +38,13 @@ public class VertexBuffer implements AutoCloseable {
 	}
 
 	public static void unbind() {
-		OpenGlHelper.glBindBuffer(OpenGlHelper.GL_ARRAY_BUFFER, 0);
+		GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
 	}
 
 	@Override
 	public void close() {
 		if (this.id >= 0) {
-			OpenGlHelper.glDeleteBuffers(this.id);
+			GL15.glDeleteBuffers(this.id);
 			this.id = -1;
 		}
 	}

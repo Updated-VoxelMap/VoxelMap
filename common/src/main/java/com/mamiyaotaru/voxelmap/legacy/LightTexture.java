@@ -11,11 +11,11 @@ public final class LightTexture {
 	}
 
 	public static void turnOnLightLayer() {
-		Minecraft.getMinecraft().entityRenderer.enableLightmap();
+		Minecraft.getMinecraft().entityRenderer.enableLightmap(0.0);
 	}
 
 	public static void turnOffLightLayer() {
-		Minecraft.getMinecraft().entityRenderer.disableLightmap();
+		Minecraft.getMinecraft().entityRenderer.disableLightmap(0.0);
 	}
 
 	public static int pack(int block, int sky) {

@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.rendering;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.textures.AllocatedTexture;
 import com.mamiyaotaru.voxelmap.legacy.RenderTarget;
@@ -76,7 +77,7 @@ public class VoxelMapRenderTarget extends RenderTarget {
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, framebuffer == ownFramebuffer ? 0 : framebuffer);
         if (texture != null) {
             texture = null;
-            Minecraft.getMinecraft().getTextureManager().deleteTexture(textureId);
+            Legacy.deleteTexture(Minecraft.getMinecraft().getTextureManager(), textureId);
         }
     }
 

@@ -33,7 +33,7 @@ public class DynamicTexture extends AbstractTexture implements AutoCloseable {
 	}
 
 	public void bind() {
-		net.minecraft.client.renderer.GlStateManager.bindTexture(this.getId());
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.bindTexture(this.getId());
 	}
 
 	public void releaseId() {

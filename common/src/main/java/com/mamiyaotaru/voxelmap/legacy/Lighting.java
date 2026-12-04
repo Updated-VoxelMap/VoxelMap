@@ -17,7 +17,7 @@ public final class Lighting {
 	public static void turnBackOn() {
 		RenderSystem.enableLighting();
 		RenderSystem.enableColorMaterial();
-		net.minecraft.client.renderer.GlStateManager.colorMaterial(1032, 5634);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.colorMaterial(1032, 5634);
 	}
 
 	public static void turnOff() {

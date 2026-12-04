@@ -30,14 +30,14 @@ public final class Window {
 	}
 
 	public double getGuiScale() {
-		return new ScaledResolution(Minecraft.getMinecraft()).getScaleFactor();
+		return new ScaledResolution(Minecraft.getMinecraft(), Minecraft.getMinecraft().displayWidth, Minecraft.getMinecraft().displayHeight).getScaleFactor();
 	}
 
 	public int getGuiScaledWidth() {
-		return new ScaledResolution(Minecraft.getMinecraft()).getScaledWidth();
+		return new ScaledResolution(Minecraft.getMinecraft(), Minecraft.getMinecraft().displayWidth, Minecraft.getMinecraft().displayHeight).getScaledWidth();
 	}
 
 	public int getGuiScaledHeight() {
-		return new ScaledResolution(Minecraft.getMinecraft()).getScaledHeight();
+		return new ScaledResolution(Minecraft.getMinecraft(), Minecraft.getMinecraft().displayWidth, Minecraft.getMinecraft().displayHeight).getScaledHeight();
 	}
 }

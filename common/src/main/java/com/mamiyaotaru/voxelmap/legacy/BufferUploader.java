@@ -1,7 +1,6 @@
 package com.mamiyaotaru.voxelmap.legacy;
 
 import java.nio.ByteBuffer;
-import net.minecraft.client.renderer.OpenGlHelper;
 import org.apache.commons.lang3.tuple.Pair;
 
 public final class BufferUploader {
@@ -18,9 +17,7 @@ public final class BufferUploader {
 		if (count <= 0) {
 			return;
 		}
-		if (OpenGlHelper.vboSupported) {
-			VertexBuffer.unbind();
-		}
+		VertexBuffer.unbind();
 		format.setupBufferState(buffer);
 		org.lwjgl.opengl.GL11.glDrawArrays(mode, 0, count);
 		format.clearBufferState();

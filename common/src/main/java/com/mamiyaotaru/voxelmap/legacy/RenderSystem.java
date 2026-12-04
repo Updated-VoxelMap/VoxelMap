@@ -15,7 +15,7 @@ public final class RenderSystem {
 	}
 
 	public static boolean isOnRenderThread() {
-		return Minecraft.getMinecraft().isCallingFromMinecraftThread();
+		return Legacy.isClientThread();
 	}
 
 	public static boolean isOnRenderThreadOrInit() {
@@ -33,47 +33,47 @@ public final class RenderSystem {
 	}
 
 	public static void recordRenderCall(Runnable call) {
-		Minecraft.getMinecraft().addScheduledTask(call);
+		Legacy.addScheduledTask(call);
 	}
 
 	public static void disableAlphaTest() {
-		net.minecraft.client.renderer.GlStateManager.disableAlpha();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.disableAlpha();
 	}
 
 	public static void enableAlphaTest() {
-		net.minecraft.client.renderer.GlStateManager.enableAlpha();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.enableAlpha();
 	}
 
 	public static void alphaFunc(int func, float ref) {
-		net.minecraft.client.renderer.GlStateManager.alphaFunc(func, ref);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.alphaFunc(func, ref);
 	}
 
 	public static void defaultAlphaFunc() {
-		net.minecraft.client.renderer.GlStateManager.alphaFunc(GL11.GL_GREATER, 0.1F);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.alphaFunc(GL11.GL_GREATER, 0.1F);
 	}
 
 	public static void enableLighting() {
-		net.minecraft.client.renderer.GlStateManager.enableLighting();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.enableLighting();
 	}
 
 	public static void disableLighting() {
-		net.minecraft.client.renderer.GlStateManager.disableLighting();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.disableLighting();
 	}
 
 	public static void enableColorMaterial() {
-		net.minecraft.client.renderer.GlStateManager.enableColorMaterial();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.enableColorMaterial();
 	}
 
 	public static void disableColorMaterial() {
-		net.minecraft.client.renderer.GlStateManager.disableColorMaterial();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.disableColorMaterial();
 	}
 
 	public static void enableDepthTest() {
-		net.minecraft.client.renderer.GlStateManager.enableDepth();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.enableDepth();
 	}
 
 	public static void disableDepthTest() {
-		net.minecraft.client.renderer.GlStateManager.disableDepth();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.disableDepth();
 	}
 
 	public static void enableScissor(int x, int y, int width, int height) {
@@ -86,27 +86,27 @@ public final class RenderSystem {
 	}
 
 	public static void depthFunc(int func) {
-		net.minecraft.client.renderer.GlStateManager.depthFunc(func);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.depthFunc(func);
 	}
 
 	public static void depthMask(boolean flag) {
-		net.minecraft.client.renderer.GlStateManager.depthMask(flag);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.depthMask(flag);
 	}
 
 	public static void enableBlend() {
-		net.minecraft.client.renderer.GlStateManager.enableBlend();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.enableBlend();
 	}
 
 	public static void disableBlend() {
-		net.minecraft.client.renderer.GlStateManager.disableBlend();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.disableBlend();
 	}
 
 	public static void blendFunc(int source, int dest) {
-		net.minecraft.client.renderer.GlStateManager.blendFunc(source, dest);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.blendFunc(source, dest);
 	}
 
 	public static void blendFuncSeparate(int source, int dest, int sourceAlpha, int destAlpha) {
-		net.minecraft.client.renderer.GlStateManager.tryBlendFuncSeparate(source, dest, sourceAlpha, destAlpha);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.tryBlendFuncSeparate(source, dest, sourceAlpha, destAlpha);
 	}
 
 	public static void defaultBlendFunc() {
@@ -114,43 +114,43 @@ public final class RenderSystem {
 	}
 
 	public static void enableFog() {
-		net.minecraft.client.renderer.GlStateManager.enableFog();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.enableFog();
 	}
 
 	public static void disableFog() {
-		net.minecraft.client.renderer.GlStateManager.disableFog();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.disableFog();
 	}
 
 	public static void enableCull() {
-		net.minecraft.client.renderer.GlStateManager.enableCull();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.enableCull();
 	}
 
 	public static void disableCull() {
-		net.minecraft.client.renderer.GlStateManager.disableCull();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.disableCull();
 	}
 
 	public static void enablePolygonOffset() {
-		net.minecraft.client.renderer.GlStateManager.enablePolygonOffset();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.enablePolygonOffset();
 	}
 
 	public static void disablePolygonOffset() {
-		net.minecraft.client.renderer.GlStateManager.disablePolygonOffset();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.disablePolygonOffset();
 	}
 
 	public static void polygonOffset(float factor, float units) {
-		net.minecraft.client.renderer.GlStateManager.doPolygonOffset(factor, units);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.doPolygonOffset(factor, units);
 	}
 
 	public static void activeTexture(int texture) {
-		net.minecraft.client.renderer.GlStateManager.setActiveTexture(texture);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.setActiveTexture(texture);
 	}
 
 	public static void enableTexture() {
-		net.minecraft.client.renderer.GlStateManager.enableTexture2D();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.enableTexture2D();
 	}
 
 	public static void disableTexture() {
-		net.minecraft.client.renderer.GlStateManager.disableTexture2D();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.disableTexture2D();
 	}
 
 	public static void texParameter(int target, int name, int value) {
@@ -158,102 +158,102 @@ public final class RenderSystem {
 	}
 
 	public static void deleteTexture(int texture) {
-		net.minecraft.client.renderer.GlStateManager.deleteTexture(texture);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.deleteTexture(texture);
 	}
 
 	public static void bindTexture(int texture) {
-		net.minecraft.client.renderer.GlStateManager.bindTexture(texture);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.bindTexture(texture);
 	}
 
 	public static void shadeModel(int mode) {
-		net.minecraft.client.renderer.GlStateManager.shadeModel(mode);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.shadeModel(mode);
 	}
 
 	public static void enableRescaleNormal() {
-		net.minecraft.client.renderer.GlStateManager.enableRescaleNormal();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.enableRescaleNormal();
 	}
 
 	public static void disableRescaleNormal() {
-		net.minecraft.client.renderer.GlStateManager.disableRescaleNormal();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.disableRescaleNormal();
 	}
 
 	public static void viewport(int x, int y, int width, int height) {
-		net.minecraft.client.renderer.GlStateManager.viewport(x, y, width, height);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.viewport(x, y, width, height);
 	}
 
 	public static void colorMask(boolean red, boolean green, boolean blue, boolean alpha) {
-		net.minecraft.client.renderer.GlStateManager.colorMask(red, green, blue, alpha);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.colorMask(red, green, blue, alpha);
 	}
 
 	public static void clearDepth(double depth) {
-		net.minecraft.client.renderer.GlStateManager.clearDepth(depth);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.clearDepth(depth);
 	}
 
 	public static void clearColor(float red, float green, float blue, float alpha) {
-		net.minecraft.client.renderer.GlStateManager.clearColor(red, green, blue, alpha);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.clearColor(red, green, blue, alpha);
 	}
 
 	public static void clear(int mask, boolean checkError) {
-		net.minecraft.client.renderer.GlStateManager.clear(mask);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.clear(mask);
 	}
 
 	public static void matrixMode(int mode) {
-		net.minecraft.client.renderer.GlStateManager.matrixMode(mode);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.matrixMode(mode);
 	}
 
 	public static void loadIdentity() {
-		net.minecraft.client.renderer.GlStateManager.loadIdentity();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.loadIdentity();
 	}
 
 	public static void pushMatrix() {
-		net.minecraft.client.renderer.GlStateManager.pushMatrix();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.pushMatrix();
 	}
 
 	public static void popMatrix() {
-		net.minecraft.client.renderer.GlStateManager.popMatrix();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.popMatrix();
 	}
 
 	public static void ortho(double left, double right, double bottom, double top, double zNear, double zFar) {
-		net.minecraft.client.renderer.GlStateManager.ortho(left, right, bottom, top, zNear, zFar);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.ortho(left, right, bottom, top, zNear, zFar);
 	}
 
 	public static void rotatef(float angle, float x, float y, float z) {
-		net.minecraft.client.renderer.GlStateManager.rotate(angle, x, y, z);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.rotate(angle, x, y, z);
 	}
 
 	public static void scalef(float x, float y, float z) {
-		net.minecraft.client.renderer.GlStateManager.scale(x, y, z);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.scale(x, y, z);
 	}
 
 	public static void scaled(double x, double y, double z) {
-		net.minecraft.client.renderer.GlStateManager.scale(x, y, z);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.scale(x, y, z);
 	}
 
 	public static void translatef(float x, float y, float z) {
-		net.minecraft.client.renderer.GlStateManager.translate(x, y, z);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.translate(x, y, z);
 	}
 
 	public static void translated(double x, double y, double z) {
-		net.minecraft.client.renderer.GlStateManager.translate(x, y, z);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.translate(x, y, z);
 	}
 
 	public static void multMatrix(Matrix4f matrix) {
 		MATRIX_BUFFER.clear();
 		matrix.store(MATRIX_BUFFER);
 		MATRIX_BUFFER.rewind();
-		net.minecraft.client.renderer.GlStateManager.multMatrix(MATRIX_BUFFER);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.multMatrix(MATRIX_BUFFER);
 	}
 
 	public static void color4f(float red, float green, float blue, float alpha) {
-		net.minecraft.client.renderer.GlStateManager.color(red, green, blue, alpha);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.color(red, green, blue, alpha);
 	}
 
 	public static void color3f(float red, float green, float blue) {
-		net.minecraft.client.renderer.GlStateManager.color(red, green, blue);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.color(red, green, blue);
 	}
 
 	public static void clearCurrentColor() {
-		net.minecraft.client.renderer.GlStateManager.resetColor();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.resetColor();
 	}
 
 	public static void drawArrays(int mode, int first, int count) {
@@ -273,10 +273,10 @@ public final class RenderSystem {
 	}
 
 	public static void setupLevelDiffuseLighting(Vector3f light0, Vector3f light1, Matrix4f matrix) {
-		net.minecraft.client.renderer.GlStateManager.pushMatrix();
-		net.minecraft.client.renderer.GlStateManager.loadIdentity();
-		net.minecraft.client.renderer.GlStateManager.enableLight(0);
-		net.minecraft.client.renderer.GlStateManager.enableLight(1);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.pushMatrix();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.loadIdentity();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.enableLight(0);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.enableLight(1);
 		Vector4f direction0 = new Vector4f(light0);
 		direction0.transform(matrix);
 		org.lwjgl.opengl.GL11.glLight(GL11.GL_LIGHT0, GL11.GL_POSITION, lightBuffer(direction0.x(), direction0.y(), direction0.z(), 0.0F));
@@ -289,9 +289,9 @@ public final class RenderSystem {
 		org.lwjgl.opengl.GL11.glLight(GL11.GL_LIGHT1, GL11.GL_DIFFUSE, lightBuffer(0.6F, 0.6F, 0.6F, 1.0F));
 		org.lwjgl.opengl.GL11.glLight(GL11.GL_LIGHT1, GL11.GL_AMBIENT, lightBuffer(0.0F, 0.0F, 0.0F, 1.0F));
 		org.lwjgl.opengl.GL11.glLight(GL11.GL_LIGHT1, GL11.GL_SPECULAR, lightBuffer(0.0F, 0.0F, 0.0F, 1.0F));
-		net.minecraft.client.renderer.GlStateManager.shadeModel(GL11.GL_FLAT);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.shadeModel(GL11.GL_FLAT);
 		org.lwjgl.opengl.GL11.glLightModel(GL11.GL_LIGHT_MODEL_AMBIENT, lightBuffer(0.4F, 0.4F, 0.4F, 1.0F));
-		net.minecraft.client.renderer.GlStateManager.popMatrix();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.popMatrix();
 	}
 
 	public static void setupGuiFlatDiffuseLighting(Vector3f light0, Vector3f light1) {

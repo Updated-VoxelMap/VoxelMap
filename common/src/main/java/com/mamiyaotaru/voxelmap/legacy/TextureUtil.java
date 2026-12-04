@@ -13,12 +13,12 @@ public final class TextureUtil {
 
 	public static int generateTextureId() {
 		RenderSystem.assertThread(RenderSystem::isOnRenderThreadOrInit);
-		return net.minecraft.client.renderer.GlStateManager.generateTexture();
+		return com.mamiyaotaru.voxelmap.legacy.GlStateManager.generateTexture();
 	}
 
 	public static void releaseTextureId(int id) {
 		RenderSystem.assertThread(RenderSystem::isOnRenderThreadOrInit);
-		net.minecraft.client.renderer.GlStateManager.deleteTexture(id);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.deleteTexture(id);
 	}
 
 	public static void prepareImage(int id, int width, int height) {

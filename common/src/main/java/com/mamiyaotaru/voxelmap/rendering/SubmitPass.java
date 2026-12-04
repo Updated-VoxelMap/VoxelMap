@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.rendering;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import com.mamiyaotaru.voxelmap.util.ARGB;
 import com.github.bsideup.jabel.Desugar;
 import com.mamiyaotaru.voxelmap.textures.Sprite;
@@ -139,7 +140,7 @@ public class SubmitPass implements AutoCloseable {
     }
 
     public void submitCenteredText(Matrix4f matrix, IChatComponent text, float x, float y, float z, int color, boolean shadow) {
-        submitText(matrix, text, x - Minecraft.getMinecraft().fontRendererObj.getStringWidth(text.getFormattedText()) / 2.0F, y, z, color, shadow);
+        submitText(matrix, text, x - Minecraft.getMinecraft().fontRenderer.getStringWidth(text.getFormattedText()) / 2.0F, y, z, color, shadow);
     }
 
     public void submitText(Matrix4f matrix, String text, float x, float y, float z, int color, boolean shadow) {
@@ -191,7 +192,7 @@ public class SubmitPass implements AutoCloseable {
             Tesselator.getInstance().end();
             RenderSystem.enableTexture();
         }
-        font.drawString(text, x, y, color, shadow);
+        Legacy.drawString(font, text, x, y, color, shadow);
         if (seeThrough) {
             RenderSystem.enableDepthTest();
             RenderSystem.depthMask(true);
@@ -215,7 +216,7 @@ public class SubmitPass implements AutoCloseable {
 
     public void flush() {
         if (!submitsPerOrder.isEmpty()) {
-            FontRenderer font = Minecraft.getMinecraft().fontRendererObj;
+            FontRenderer font = Minecraft.getMinecraft().fontRenderer;
             int[] previousTarget = RenderUtils.beginTarget(target, null, 1.0);
             try {
                 for (Collection collection : submitsPerOrder.values()) {

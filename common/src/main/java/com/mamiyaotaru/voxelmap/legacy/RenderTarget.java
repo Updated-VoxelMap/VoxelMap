@@ -63,12 +63,12 @@ public class RenderTarget {
 			this.syncWrapped();
 			return;
 		}
-		net.minecraft.client.renderer.GlStateManager.enableDepth();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.enableDepth();
 		if (this.frameBufferId >= 0) {
 			this.destroyBuffers();
 		}
 		this.createBuffers(width, height, clearError);
-		GlStateManager._glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, 0);
+		GlStateManager._glBindFramebuffer(OpenGlHelper.field_153198_e, 0);
 	}
 
 	public void destroyBuffers() {
@@ -86,7 +86,7 @@ public class RenderTarget {
 			this.colorTextureId = -1;
 		}
 		if (this.frameBufferId > -1) {
-			GlStateManager._glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, 0);
+			GlStateManager._glBindFramebuffer(OpenGlHelper.field_153198_e, 0);
 			GlStateManager._glDeleteFramebuffers(this.frameBufferId);
 			this.frameBufferId = -1;
 		}
@@ -112,10 +112,10 @@ public class RenderTarget {
 		this.setFilterMode(GL11.GL_NEAREST);
 		GlStateManager._bindTexture(this.colorTextureId);
 		GlStateManager._texImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, this.width, this.height, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, null);
-		GlStateManager._glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, this.frameBufferId);
-		GlStateManager._glFramebufferTexture2D(OpenGlHelper.GL_FRAMEBUFFER, OpenGlHelper.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, this.colorTextureId, 0);
+		GlStateManager._glBindFramebuffer(OpenGlHelper.field_153198_e, this.frameBufferId);
+		GlStateManager._glFramebufferTexture2D(OpenGlHelper.field_153198_e, OpenGlHelper.field_153200_g, GL11.GL_TEXTURE_2D, this.colorTextureId, 0);
 		if (this.useDepth) {
-			GlStateManager._glFramebufferTexture2D(OpenGlHelper.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, this.depthBufferId, 0);
+			GlStateManager._glFramebufferTexture2D(OpenGlHelper.field_153198_e, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, this.depthBufferId, 0);
 		}
 		this.checkStatus();
 		this.clear(clearError);
@@ -137,8 +137,8 @@ public class RenderTarget {
 	}
 
 	public void checkStatus() {
-		int status = GlStateManager.glCheckFramebufferStatus(OpenGlHelper.GL_FRAMEBUFFER);
-		if (status != OpenGlHelper.GL_FRAMEBUFFER_COMPLETE) {
+		int status = GlStateManager.glCheckFramebufferStatus(OpenGlHelper.field_153198_e);
+		if (status != OpenGlHelper.field_153202_i) {
 			throw new RuntimeException("glCheckFramebufferStatus returned status: " + status);
 		}
 	}
@@ -156,14 +156,14 @@ public class RenderTarget {
 			this.wrapped.bindFramebuffer(setViewport);
 			return;
 		}
-		GlStateManager._glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, this.frameBufferId);
+		GlStateManager._glBindFramebuffer(OpenGlHelper.field_153198_e, this.frameBufferId);
 		if (setViewport) {
 			GlStateManager._viewport(0, 0, this.viewWidth, this.viewHeight);
 		}
 	}
 
 	public void unbindWrite() {
-		GlStateManager._glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, 0);
+		GlStateManager._glBindFramebuffer(OpenGlHelper.field_153198_e, 0);
 	}
 
 	public void setClearColor(float red, float green, float blue, float alpha) {
@@ -181,21 +181,21 @@ public class RenderTarget {
 		GlStateManager._colorMask(true, true, true, false);
 		GlStateManager._disableDepthTest();
 		GlStateManager._depthMask(false);
-		net.minecraft.client.renderer.GlStateManager.matrixMode(GL11.GL_PROJECTION);
-		net.minecraft.client.renderer.GlStateManager.loadIdentity();
-		net.minecraft.client.renderer.GlStateManager.ortho(0.0, width, height, 0.0, 1000.0, 3000.0);
-		net.minecraft.client.renderer.GlStateManager.matrixMode(GL11.GL_MODELVIEW);
-		net.minecraft.client.renderer.GlStateManager.loadIdentity();
-		net.minecraft.client.renderer.GlStateManager.translate(0.0F, 0.0F, -2000.0F);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.matrixMode(GL11.GL_PROJECTION);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.loadIdentity();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.ortho(0.0, width, height, 0.0, 1000.0, 3000.0);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.matrixMode(GL11.GL_MODELVIEW);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.loadIdentity();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.translate(0.0F, 0.0F, -2000.0F);
 		GlStateManager._viewport(0, 0, width, height);
 		GlStateManager._enableTexture();
-		net.minecraft.client.renderer.GlStateManager.disableLighting();
-		net.minecraft.client.renderer.GlStateManager.disableAlpha();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.disableLighting();
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.disableAlpha();
 		if (disableBlend) {
 			GlStateManager._disableBlend();
-			net.minecraft.client.renderer.GlStateManager.enableColorMaterial();
+			com.mamiyaotaru.voxelmap.legacy.GlStateManager.enableColorMaterial();
 		}
-		net.minecraft.client.renderer.GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+		com.mamiyaotaru.voxelmap.legacy.GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
 		this.bindRead();
 		float u = (float) this.viewWidth / this.width;
 		float v = (float) this.viewHeight / this.height;

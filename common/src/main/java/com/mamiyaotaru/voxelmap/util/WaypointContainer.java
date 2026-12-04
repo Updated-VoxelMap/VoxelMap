@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.util;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import com.mamiyaotaru.voxelmap.MapSettingsManager;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.WaypointManager;
@@ -9,12 +10,12 @@ import java.util.ArrayList;
 import java.util.Collections;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.ResourceLocation;
-import net.minecraft.client.renderer.WorldRenderer;
-import net.minecraft.client.renderer.GlStateManager;
+import com.mamiyaotaru.voxelmap.legacy.WorldRenderer;
+import com.mamiyaotaru.voxelmap.legacy.GlStateManager;
 import net.minecraft.client.renderer.OpenGlHelper;
-import net.minecraft.client.renderer.Tessellator;
+import com.mamiyaotaru.voxelmap.legacy.Tessellator;
 import net.minecraft.client.renderer.entity.RenderManager;
-import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import com.mamiyaotaru.voxelmap.legacy.DefaultVertexFormats;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
@@ -56,7 +57,7 @@ public class WaypointContainer {
         if (waypointManager == null) return;
         if (renderables.isEmpty()) return;
 
-        Entity camera = minecraft.getRenderViewEntity();
+        Entity camera = minecraft.renderViewEntity;
         if (camera == null) return;
 
         float lastBrightnessX = OpenGlHelper.lastBrightnessX;
@@ -88,7 +89,7 @@ public class WaypointContainer {
     }
 
     public void renderWaypointBeams(Entity camera, float partialTick) {
-        RenderManager renderManager = minecraft.getRenderManager();
+        RenderManager renderManager = RenderManager.instance;
         double bottomOfWorld = -renderManager.viewerPosY;
 
         for (RenderableWaypoint renderable : renderables) {
@@ -108,10 +109,10 @@ public class WaypointContainer {
     public void renderWaypointSigns(Entity camera, float partialTick) {
         if (minecraft.gameSettings.hideGUI) return;
 
-        RenderManager renderManager = minecraft.getRenderManager();
+        RenderManager renderManager = RenderManager.instance;
         sortWaypoints(camera, partialTick);
         TextureAtlas textureAtlas = waypointManager.getTextureAtlas();
-        boolean shiftDown = minecraft.gameSettings.keyBindSneak.isKeyDown();
+        boolean shiftDown = minecraft.gameSettings.keyBindSneak.getIsKeyPressed();
 
         RenderableWaypoint last = renderables.get(renderables.size() - 1);
         for (RenderableWaypoint renderable : renderables) {
@@ -144,8 +145,8 @@ public class WaypointContainer {
     }
 
     private void sortWaypoints(Entity camera, float partialTick) {
-        RenderManager renderManager = minecraft.getRenderManager();
-        Vec3 look = camera.getLook(partialTick);
+        RenderManager renderManager = RenderManager.instance;
+        Vec3 look = Legacy.look(camera, partialTick);
         for (RenderableWaypoint renderable : renderables) {
             Waypoint waypoint = renderable.getWaypoint();
             boolean isHighlighted = renderable.isHighlighted();
@@ -264,7 +265,7 @@ public class WaypointContainer {
         }
         boolean hideLabels = mainLabel.isEmpty();
 
-        double maxDistance = minecraft.gameSettings.renderDistanceChunks * 16 * MathHelper.SQRT_2 - 8.0;
+        double maxDistance = minecraft.gameSettings.renderDistanceChunks * 16 * 1.4142135F - 8.0;
         double adjustedDistance = distance;
         if (distance > maxDistance) {
             baseX = baseX / distance * maxDistance;
@@ -273,7 +274,7 @@ public class WaypointContainer {
             adjustedDistance = maxDistance;
         }
 
-        RenderManager renderManager = minecraft.getRenderManager();
+        RenderManager renderManager = RenderManager.instance;
         float scale = ((float) adjustedDistance * 0.1F + 1.0F) * 0.0266F * options.waypointSignScale;
         GlStateManager.pushMatrix();
         GlStateManager.translate((float) baseX + 0.5F, (float) baseY + 0.5F, (float) baseZ + 0.5F);
@@ -383,16 +384,16 @@ public class WaypointContainer {
         }
 
         if (!mainLabel.isEmpty()) {
-            float halfWidth = minecraft.fontRendererObj.getStringWidth(mainLabel) / 2.0F;
-            minecraft.fontRendererObj.drawString(mainLabel, -halfWidth, mainLabelY, color, false);
+            float halfWidth = minecraft.fontRenderer.getStringWidth(mainLabel) / 2.0F;
+            Legacy.drawString(minecraft.fontRenderer, mainLabel, -halfWidth, mainLabelY, color, false);
         }
 
         if (!subLabel.isEmpty()) {
-            float halfWidth = minecraft.fontRendererObj.getStringWidth(subLabel) / 2.0F;
+            float halfWidth = minecraft.fontRenderer.getStringWidth(subLabel) / 2.0F;
             float scale = 0.75F;
             GlStateManager.pushMatrix();
             GlStateManager.scale(scale, scale, 1.0F);
-            minecraft.fontRendererObj.drawString(subLabel, -halfWidth, subLabelY, color, false);
+            Legacy.drawString(minecraft.fontRenderer, subLabel, -halfWidth, subLabelY, color, false);
             GlStateManager.popMatrix();
         }
     }
@@ -402,7 +403,7 @@ public class WaypointContainer {
         WorldRenderer buffer = tessellator.getWorldRenderer();
 
         if (!mainLabel.isEmpty()) {
-            float halfWidth = minecraft.fontRendererObj.getStringWidth(mainLabel) / 2.0F;
+            float halfWidth = minecraft.fontRenderer.getStringWidth(mainLabel) / 2.0F;
 
             float x00 = -halfWidth - 2.0F;
             float x01 = halfWidth + 2.0F;
@@ -421,7 +422,7 @@ public class WaypointContainer {
         }
 
         if (!subLabel.isEmpty()) {
-            float halfWidth = minecraft.fontRendererObj.getStringWidth(subLabel) / 2.0F;
+            float halfWidth = minecraft.fontRenderer.getStringWidth(subLabel) / 2.0F;
             float scale = 0.75F;
 
             float x00 = (-halfWidth - 2) * scale;

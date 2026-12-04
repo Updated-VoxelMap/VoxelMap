@@ -1,7 +1,7 @@
 package com.mamiyaotaru.voxelmap.legacy;
 
-import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.util.Vec3i;
+import com.mamiyaotaru.voxelmap.legacy.BakedQuad;
+import com.mamiyaotaru.voxelmap.legacy.Vec3i;
 
 public interface VertexConsumer {
 	VertexConsumer vertex(double d, double e, double f);

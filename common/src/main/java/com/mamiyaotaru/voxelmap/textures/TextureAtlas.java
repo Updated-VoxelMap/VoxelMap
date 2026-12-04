@@ -57,7 +57,7 @@ public class TextureAtlas extends AbstractTexture implements VoxelMapTexture {
     }
 
     public void bind() {
-        net.minecraft.client.renderer.GlStateManager.bindTexture(this.getId());
+        com.mamiyaotaru.voxelmap.legacy.GlStateManager.bindTexture(this.getId());
     }
 
     @Override

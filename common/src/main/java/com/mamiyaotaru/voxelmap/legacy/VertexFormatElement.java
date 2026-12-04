@@ -93,7 +93,7 @@ public class VertexFormatElement {
 			case POSITION -> GL11.glDisableClientState(GL11.GL_VERTEX_ARRAY);
 			case COLOR -> {
 				GL11.glDisableClientState(GL11.GL_COLOR_ARRAY);
-				net.minecraft.client.renderer.GlStateManager.resetColor();
+				com.mamiyaotaru.voxelmap.legacy.GlStateManager.resetColor();
 			}
 			case NORMAL -> GL11.glDisableClientState(GL11.GL_NORMAL_ARRAY);
 			case UV -> {

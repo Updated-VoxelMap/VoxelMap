@@ -7,6 +7,9 @@ plugins {
 val minecraftVersion: String by rootProject.extra
 val fabricVersion: String by rootProject.extra
 val fabricApiVersion: String by rootProject.extra
+val voxelConfigVersion: String by rootProject.extra
+val geckolibVersion: String by rootProject.extra
+val alexsMobsVersion: String by rootProject.extra
 
 repositories {
 
@@ -18,9 +21,18 @@ dependencies {
     compileOnly("net.fabricmc:fabric-loader:${fabricVersion}")
     implementation("net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}")
 
+    implementation("de.voxelmap:voxelconfig-mc26.2:${voxelConfigVersion}")
+
+    // Soft dependency: used only to build radar icons for GeckoLib-rendered mobs.
+    // Never present at runtime unless the user has GeckoLib installed, so every
+    // access goes through GeckolibCompat.
+    compileOnly("com.geckolib:geckolib-common-${minecraftVersion}:${geckolibVersion}")
+    compileOnly("maven.modrinth:alexs-mobs-continued:${alexsMobsVersion}")
+
     compileOnly("net.fabricmc:sponge-mixin:0.16.4+mixin.0.8.7")
     testImplementation("com.google.code.gson:gson:2.11.0")
-    testImplementation("org.junit.jupiter:junit-jupiter:5.10.3")
+    testImplementation(platform("org.junit:junit-bom:5.10.3"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 //    compileOnly("io.github.llamalad7:mixinextras-common:0.5.0")
 //    annotationProcessor("io.github.llamalad7:mixinextras-common:0.5.0")
@@ -42,6 +54,7 @@ loom {
 
 tasks {
     jar {
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
         from(rootDir.resolve("LICENSE.md"))
     }
 }

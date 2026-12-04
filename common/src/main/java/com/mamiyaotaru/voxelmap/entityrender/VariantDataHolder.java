@@ -2,20 +2,20 @@ package com.mamiyaotaru.voxelmap.entityrender;
 
 
 import java.util.Objects;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 public class VariantDataHolder {
     private final String name;
-    private final Identifier tex0;
+    private final ResourceLocation tex0;
     private final int col0;
-    private final Identifier tex1;
+    private final ResourceLocation tex1;
     private final int col1;
-    private final Identifier tex2;
+    private final ResourceLocation tex2;
     private final int col2;
-    private final Identifier tex3;
+    private final ResourceLocation tex3;
     private final int col3;
 
-    public VariantDataHolder(String name, Identifier tex0, int col0, Identifier tex1, int col1, Identifier tex2, int col2, Identifier tex3, int col3) {
+    public VariantDataHolder(String name, ResourceLocation tex0, int col0, ResourceLocation tex1, int col1, ResourceLocation tex2, int col2, ResourceLocation tex3, int col3) {
         this.name = name;
         this.tex0 = tex0;
         this.col0 = col0;
@@ -31,7 +31,7 @@ public class VariantDataHolder {
         return name;
     }
 
-    public Identifier tex0() {
+    public ResourceLocation tex0() {
         return tex0;
     }
 
@@ -39,7 +39,7 @@ public class VariantDataHolder {
         return col0;
     }
 
-    public Identifier tex1() {
+    public ResourceLocation tex1() {
         return tex1;
     }
 
@@ -47,7 +47,7 @@ public class VariantDataHolder {
         return col1;
     }
 
-    public Identifier tex2() {
+    public ResourceLocation tex2() {
         return tex2;
     }
 
@@ -55,7 +55,7 @@ public class VariantDataHolder {
         return col2;
     }
 
-    public Identifier tex3() {
+    public ResourceLocation tex3() {
         return tex3;
     }
 

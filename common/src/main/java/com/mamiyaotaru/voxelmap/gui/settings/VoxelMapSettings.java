@@ -211,11 +211,11 @@ public final class VoxelMapSettings {
                                 () -> map.serverNetherScale == null, () -> Component.translatable("options.voxelmap.managed.server"), 0)),
                 group("options.voxelmap.group.zoomCache",
                         SettingsOption.slider("worldmap.farthestZoom", "options.voxelmap.worldmap.farthestZoom", tooltip("worldmap.farthestZoom"),
-                                () -> (double) world.getFloatValue(EnumOptionsMinimap.MIN_ZOOM), value -> world.setFloatValue(EnumOptionsMinimap.MIN_ZOOM, (float) ((value + 3.0) / 8.0)),
-                                -3, 5, 1, VoxelMapSettings::zoomLabel, () -> true, Component::empty, 0),
+                                () -> (double) world.getFloatValue(EnumOptionsMinimap.MIN_ZOOM), value -> world.setFloatValue(EnumOptionsMinimap.MIN_ZOOM, PersistentMapSettingsManager.powerToSlider((int) Math.round(value))),
+                                PersistentMapSettingsManager.MIN_ZOOM_POWER, PersistentMapSettingsManager.MAX_ZOOM_POWER, 1, VoxelMapSettings::zoomLabel, () -> true, Component::empty, 0),
                         SettingsOption.slider("worldmap.nearestZoom", "options.voxelmap.worldmap.nearestZoom", tooltip("worldmap.nearestZoom"),
-                                () -> (double) world.getFloatValue(EnumOptionsMinimap.MAX_ZOOM), value -> world.setFloatValue(EnumOptionsMinimap.MAX_ZOOM, (float) ((value + 3.0) / 8.0)),
-                                -3, 5, 1, VoxelMapSettings::zoomLabel, () -> true, Component::empty, 0),
+                                () -> (double) world.getFloatValue(EnumOptionsMinimap.MAX_ZOOM), value -> world.setFloatValue(EnumOptionsMinimap.MAX_ZOOM, PersistentMapSettingsManager.powerToSlider((int) Math.round(value))),
+                                PersistentMapSettingsManager.MIN_ZOOM_POWER, PersistentMapSettingsManager.MAX_ZOOM_POWER, 1, VoxelMapSettings::zoomLabel, () -> true, Component::empty, 0),
                         SettingsOption.slider("worldmap.cache", "options.worldmap.cacheSize", tooltip("worldmap.cache"),
                                 () -> (double) world.getFloatValue(EnumOptionsMinimap.CACHE_SIZE), value -> world.setFloatValue(EnumOptionsMinimap.CACHE_SIZE, (float) (value / 5000.0)),
                                 30, 5000, 10, value -> Component.translatable("options.voxelmap.value.regions", value.intValue()), () -> true, Component::empty, 0))));
@@ -370,7 +370,7 @@ public final class VoxelMapSettings {
     }
 
     private static Component zoomLabel(Double power) {
-        return Component.literal(String.format(Locale.ROOT, "%.3gx", Math.pow(2.0, power)));
+        return Component.literal(power < 0 ? String.format(Locale.ROOT, "1/%dx", 1 << -Math.round(power)) : String.format(Locale.ROOT, "%.3gx", Math.pow(2.0, power)));
     }
 
     private static <T> void changed(MapSettingsManager manager, Consumer<T> setter, T value) {

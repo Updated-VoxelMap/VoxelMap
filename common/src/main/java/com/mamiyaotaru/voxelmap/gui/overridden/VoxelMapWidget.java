@@ -1,14 +1,13 @@
 package com.mamiyaotaru.voxelmap.gui.overridden;
 
-import com.mojang.blaze3d.vertex.PoseStack;
+import com.mamiyaotaru.voxelmap.legacy.PoseStack;
 import java.util.function.Consumer;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.network.chat.Component;
+import net.minecraft.util.text.ITextComponent;
 
 public abstract class VoxelMapWidget extends AbstractWidget {
     private Tooltip tooltip;
 
-    public VoxelMapWidget(int x, int y, int width, int height, Component message) {
+    public VoxelMapWidget(int x, int y, int width, int height, ITextComponent message) {
         super(x, y, width, height, message);
     }
 

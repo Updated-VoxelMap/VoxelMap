@@ -1,8 +1,8 @@
 package com.mamiyaotaru.voxelmap.gui;
 
-import org.lwjgl.glfw.GLFW;
+import org.lwjgl.input.Keyboard;
 import de.voxelmap.voxelconfig.SettingsCategory;
-import net.minecraft.util.Mth;
+import net.minecraft.util.math.MathHelper;
 import de.voxelmap.voxelconfig.SettingsOption;
 import com.mamiyaotaru.voxelmap.MapSettingsManager;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
@@ -12,13 +12,14 @@ import com.mamiyaotaru.voxelmap.gui.settings.SettingsListWidget;
 import com.mamiyaotaru.voxelmap.gui.settings.VoxelMapSettings;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.ChatFormatting;
+import net.minecraft.util.text.Style;
+import net.minecraft.util.text.TextFormatting;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
 import com.mamiyaotaru.voxelmap.gui.overridden.Button;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.TranslatableComponent;
-import net.minecraft.network.chat.TextComponent;
-import net.minecraft.network.chat.Component;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.util.text.TextComponentTranslation;
+import net.minecraft.util.text.TextComponentString;
+import net.minecraft.util.text.ITextComponent;
 
 public class GuiMinimapOptions extends GuiScreenMinimap {
     private static final int HEADER_HEIGHT = 32;
@@ -37,11 +38,11 @@ public class GuiMinimapOptions extends GuiScreenMinimap {
     private EntityTypeDialog entityTypeDialog;
     private String entityTypeFilter = "";
 
-    public GuiMinimapOptions(Screen parent) {
+    public GuiMinimapOptions(GuiScreen parent) {
         this(parent, "minimap");
     }
 
-    public GuiMinimapOptions(Screen parent, String initialCategory) {
+    public GuiMinimapOptions(GuiScreen parent, String initialCategory) {
         super();
         this.lastScreen = parent;
         for (int i = 0; i < categories.size(); i++) {
@@ -64,7 +65,7 @@ public class GuiMinimapOptions extends GuiScreenMinimap {
         contentHeight = Math.max(80, height - HEADER_HEIGHT - FOOTER_HEIGHT);
         contentX = (width - contentWidth) / 2;
         contentY = HEADER_HEIGHT;
-        categoryWidth = Mth.clamp(contentWidth / 5, 92, 132);
+        categoryWidth = MathHelper.clamp(contentWidth / 5, 92, 132);
 
         for (int i = 0; i < categories.size(); i++) {
             int index = i;
@@ -78,7 +79,7 @@ public class GuiMinimapOptions extends GuiScreenMinimap {
             categoryButtons.add(addRenderableWidget(button));
         }
 
-        addRenderableWidget(Button.builder(new TranslatableComponent("gui.done"), ignored -> onClose())
+        addRenderableWidget(Button.builder(new TextComponentTranslation("gui.done"), ignored -> onClose())
                 .bounds(width / 2 - 100, height - 27, 200, 20).build());
 
         rebuildContent();
@@ -121,7 +122,7 @@ public class GuiMinimapOptions extends GuiScreenMinimap {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (entityTypeDialog != null) {
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            if (keyCode == Keyboard.KEY_ESCAPE) {
                 closeEntityTypeDialog();
                 return true;
             }
@@ -191,7 +192,7 @@ public class GuiMinimapOptions extends GuiScreenMinimap {
         if (optionList != null)
             optionList.commitPendingText();
         String currentServer = VoxelConstants.getVoxelMapInstance().getWaypointManager().getServerName();
-        minecraft.setScreen(new GuiServerAliases(this, currentServer));
+        minecraft.displayGuiScreen(new GuiServerAliases(this, currentServer));
     }
 
     private void openEntityTypeDialog() {
@@ -221,7 +222,7 @@ public class GuiMinimapOptions extends GuiScreenMinimap {
             boolean selected = i == selectedCategory;
             button.active = !selected;
             button.setMessage(selected
-                    ? new TextComponent("◆ ").withStyle(ChatFormatting.AQUA).append(categories.get(i).title())
+                    ? new TextComponentString("◆ ").setStyle(new Style().setColor(TextFormatting.AQUA)).appendSibling(categories.get(i).title())
                     : categories.get(i).title());
         }
     }
@@ -248,7 +249,7 @@ public class GuiMinimapOptions extends GuiScreenMinimap {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         super.render(graphics, mouseX, mouseY, delta);
         if (entityTypeDialog == null)
-            graphics.drawCenteredString(getFont(), new TranslatableComponent("options.minimap.title"), width / 2, 12, 0xFFFFFFFF);
+            graphics.drawCenteredString(getFont(), new TextComponentTranslation("options.minimap.title"), width / 2, 12, 0xFFFFFFFF);
     }
 
     @Override
@@ -259,7 +260,7 @@ public class GuiMinimapOptions extends GuiScreenMinimap {
     }
 
     private static class CategoryButton extends Button {
-        private CategoryButton(int x, int y, int width, int height, Component message, Button.OnPress onPress) {
+        private CategoryButton(int x, int y, int width, int height, ITextComponent message, Button.OnPress onPress) {
             super(x, y, width, height, message, onPress, DEFAULT_NARRATION);
         }
     }

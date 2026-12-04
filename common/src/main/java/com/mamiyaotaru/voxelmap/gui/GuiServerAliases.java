@@ -2,7 +2,7 @@ package com.mamiyaotaru.voxelmap.gui;
 
 import com.google.common.collect.ImmutableList;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
-import net.minecraft.util.Mth;
+import net.minecraft.util.math.MathHelper;
 import com.mamiyaotaru.voxelmap.WaypointManager;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiScreenMinimap;
 import com.mamiyaotaru.voxelmap.persistent.VoxelMapDataConfig;
@@ -13,10 +13,10 @@ import java.util.Locale;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
 import com.mamiyaotaru.voxelmap.gui.overridden.Button;
 import com.mamiyaotaru.voxelmap.gui.overridden.EditBox;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.TranslatableComponent;
-import net.minecraft.network.chat.TextComponent;
-import net.minecraft.network.chat.Component;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.util.text.TextComponentTranslation;
+import net.minecraft.util.text.TextComponentString;
+import net.minecraft.util.text.ITextComponent;
 
 public class GuiServerAliases extends GuiScreenMinimap {
     private static final int ROW_HEIGHT = 24;
@@ -30,11 +30,11 @@ public class GuiServerAliases extends GuiScreenMinimap {
         final Button delete;
 
         AliasRow(String value) {
-            this.field = new EditBox(GuiServerAliases.this.getFont(), 0, 0, FIELD_WIDTH, 20, new TextComponent(""));
+            this.field = new EditBox(GuiServerAliases.this.getFont(), 0, 0, FIELD_WIDTH, 20, new TextComponentString(""));
             this.field.setMaxLength(256);
             this.field.setValue(value);
             this.field.setResponder(text -> onRowEdited(this));
-            this.delete = new Button.Builder(new TextComponent("✕"), button -> deleteRow(this)).bounds(0, 0, DELETE_WIDTH, 20).build();
+            this.delete = new Button.Builder(new TextComponentString("✕"), button -> deleteRow(this)).bounds(0, 0, DELETE_WIDTH, 20).build();
         }
     }
 
@@ -46,7 +46,7 @@ public class GuiServerAliases extends GuiScreenMinimap {
     private int fieldX;
     private List<String> originalAliases = ImmutableList.of();
 
-    public GuiServerAliases(Screen parent, String contextServerName) {
+    public GuiServerAliases(GuiScreen parent, String contextServerName) {
         this.lastScreen = parent;
         this.contextServerName = contextServerName == null ? "" : contextServerName;
     }
@@ -81,7 +81,7 @@ public class GuiServerAliases extends GuiScreenMinimap {
         this.fieldX = centerX - 155;
         this.visibleRows = Math.max(1, (this.getHeight() - LIST_BOTTOM_MARGIN - LIST_TOP) / ROW_HEIGHT);
 
-        this.canonicalField = new EditBox(this.getFont(), this.fieldX, 52, 310, 20, new TextComponent(""));
+        this.canonicalField = new EditBox(this.getFont(), this.fieldX, 52, 310, 20, new TextComponentString(""));
         this.canonicalField.setMaxLength(256);
         this.canonicalField.setValue(canonical);
         this.addRenderableWidget(this.canonicalField);
@@ -94,9 +94,9 @@ public class GuiServerAliases extends GuiScreenMinimap {
             addRow("");
         }
 
-        this.addRenderableWidget(new Button.Builder(new TranslatableComponent("gui.done"), button -> this.save())
+        this.addRenderableWidget(new Button.Builder(new TextComponentTranslation("gui.done"), button -> this.save())
                 .bounds(centerX - 155, this.getHeight() - 27, 150, 20).build());
-        this.addRenderableWidget(new Button.Builder(new TranslatableComponent("gui.cancel"), button -> this.onClose())
+        this.addRenderableWidget(new Button.Builder(new TextComponentTranslation("gui.cancel"), button -> this.onClose())
                 .bounds(centerX + 5, this.getHeight() - 27, 150, 20).build());
 
         if (focusedAlias >= 0) {
@@ -147,7 +147,7 @@ public class GuiServerAliases extends GuiScreenMinimap {
 
     private void layoutRows() {
         int maxScroll = Math.max(0, this.rows.size() - this.visibleRows);
-        this.scrollRow = Mth.clamp(this.scrollRow, 0, maxScroll);
+        this.scrollRow = MathHelper.clamp(this.scrollRow, 0, maxScroll);
 
         for (int i = 0; i < this.rows.size(); i++) {
             AliasRow row = this.rows.get(i);
@@ -229,8 +229,8 @@ public class GuiServerAliases extends GuiScreenMinimap {
 
         String alias = candidates.get(index);
         VoxelMapMigration job = VoxelMapMigration.forServerMerge(alias, canonical);
-        Component title = new TranslatableComponent("voxelmap.migration.merge.title");
-        Component description = new TranslatableComponent("voxelmap.migration.merge.description", alias, canonical);
+        ITextComponent title = new TextComponentTranslation("voxelmap.migration.merge.title");
+        ITextComponent description = new TextComponentTranslation("voxelmap.migration.merge.description", alias, canonical);
         VoxelMapMigrationFlow.start(this, title, description, job, true, new VoxelMapMigrationFlow.Handler() {
             @Override
             public void onKeepLegacy() {
@@ -250,20 +250,20 @@ public class GuiServerAliases extends GuiScreenMinimap {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         int centerX = this.getWidth() / 2;
-        graphics.drawCenteredString(this.getFont(), new TranslatableComponent("voxelmap.alias.title"), centerX, 16, 0xFFFFFFFF);
+        graphics.drawCenteredString(this.getFont(), new TextComponentTranslation("voxelmap.alias.title"), centerX, 16, 0xFFFFFFFF);
 
         String currentLabel = this.contextServerName.isEmpty()
-                ? new TranslatableComponent("voxelmap.alias.noServer").getString()
-                : new TranslatableComponent("voxelmap.alias.current", this.contextServerName.toLowerCase(Locale.ROOT)).getString();
+                ? new TextComponentTranslation("voxelmap.alias.noServer").getUnformattedText()
+                : new TextComponentTranslation("voxelmap.alias.current", this.contextServerName.toLowerCase(Locale.ROOT)).getUnformattedText();
         graphics.drawString(this.getFont(), currentLabel, this.fieldX, 30, 0xFF808080);
 
-        graphics.drawString(this.getFont(), new TranslatableComponent("voxelmap.alias.canonical"), this.fieldX, 42, 0xFFA0A0A0);
-        graphics.drawString(this.getFont(), new TranslatableComponent("voxelmap.alias.aliases"), this.fieldX, 86, 0xFFA0A0A0);
+        graphics.drawString(this.getFont(), new TextComponentTranslation("voxelmap.alias.canonical"), this.fieldX, 42, 0xFFA0A0A0);
+        graphics.drawString(this.getFont(), new TextComponentTranslation("voxelmap.alias.aliases"), this.fieldX, 86, 0xFFA0A0A0);
 
         WaypointManager waypointManager = VoxelConstants.getVoxelMapInstance().getWaypointManager();
         String serverIdentity = waypointManager == null ? "" : waypointManager.getServerWorldIdentity();
         if (!serverIdentity.isEmpty()) {
-            graphics.drawString(this.getFont(), new TranslatableComponent("voxelmap.alias.serverProvided", serverIdentity), this.fieldX, this.getHeight() - LIST_BOTTOM_MARGIN + 2, 0xFFFFAA00);
+            graphics.drawString(this.getFont(), new TextComponentTranslation("voxelmap.alias.serverProvided", serverIdentity), this.fieldX, this.getHeight() - LIST_BOTTOM_MARGIN + 2, 0xFFFFAA00);
         }
 
         if (this.rows.size() > this.visibleRows) {

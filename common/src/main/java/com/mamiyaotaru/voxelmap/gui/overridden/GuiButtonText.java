@@ -1,17 +1,17 @@
 package com.mamiyaotaru.voxelmap.gui.overridden;
 
-import org.lwjgl.glfw.GLFW;
-import net.minecraft.client.gui.Font;
-import net.minecraft.network.chat.TextComponent;
-import net.minecraft.network.chat.Component;
+import org.lwjgl.input.Keyboard;
+import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.util.text.TextComponentString;
+import net.minecraft.util.text.ITextComponent;
 
 public class GuiButtonText extends Button {
     private boolean editing;
     private final EditBox textField;
 
-    public GuiButtonText(Font fontRenderer, int x, int y, int width, int height, Component message, OnPress onPress) {
+    public GuiButtonText(FontRenderer fontRenderer, int x, int y, int width, int height, ITextComponent message, OnPress onPress) {
         super (x, y, width, height, message, onPress, DEFAULT_NARRATION);
-        this.textField = new EditBox(fontRenderer, x + 1, y + 1, width - 2, height - 2, new TextComponent(""));
+        this.textField = new EditBox(fontRenderer, x + 1, y + 1, width - 2, height - 2, new TextComponentString(""));
     }
 
 
@@ -50,7 +50,7 @@ public class GuiButtonText extends Button {
         if (!(editing)) {
             return super.keyPressed(keyCode, scanCode, modifiers);
         }
-        if (keyCode != GLFW.GLFW_KEY_ENTER && keyCode != GLFW.GLFW_KEY_KP_ENTER && keyCode != GLFW.GLFW_KEY_TAB) {
+        if (keyCode != Keyboard.KEY_RETURN && keyCode != Keyboard.KEY_NUMPADENTER && keyCode != Keyboard.KEY_TAB) {
             return textField.keyPressed(keyCode, scanCode, modifiers);
         }
 

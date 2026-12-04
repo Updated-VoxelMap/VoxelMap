@@ -2,16 +2,18 @@ package com.mamiyaotaru.voxelmap.tutorial;
 
 import com.mamiyaotaru.voxelmap.MapSettingsManager;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
-import net.minecraft.ChatFormatting;
+import net.minecraft.util.text.Style;
+import net.minecraft.util.text.TextFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.toasts.TutorialToast;
+import net.minecraft.client.gui.toasts.TutorialToast;
 import net.minecraft.client.tutorial.Tutorial;
-import net.minecraft.client.tutorial.TutorialStepInstance;
+import net.minecraft.client.tutorial.ITutorialStep;
 import net.minecraft.client.tutorial.TutorialSteps;
-import net.minecraft.network.chat.TranslatableComponent;
-import net.minecraft.network.chat.Component;
+import net.minecraft.util.text.TextComponentString;
+import net.minecraft.util.text.TextComponentTranslation;
+import net.minecraft.util.text.ITextComponent;
 
-public final class OpenMapTutorialStep implements TutorialStepInstance {
+public final class OpenMapTutorialStep implements ITutorialStep {
     private static final int DISPLAY_DELAY_TICKS = 5 * 20;
     // private static final int DISPLAY_TIME_MILLISECONDS = 60 * 1000;
 
@@ -25,9 +27,9 @@ public final class OpenMapTutorialStep implements TutorialStepInstance {
     }
 
     @Override
-    public void tick() {
+    public void update() {
         Minecraft minecraft = tutorial.getMinecraft();
-        if (minecraft.player == null || minecraft.level == null) {
+        if (minecraft.player == null || minecraft.world == null) {
             return;
         }
 
@@ -43,13 +45,13 @@ public final class OpenMapTutorialStep implements TutorialStepInstance {
 
     private void showToast(Minecraft minecraft) {
         MapSettingsManager options = VoxelConstants.getVoxelMapInstance().getMapOptions();
-        Component keyName = options.keyBindMenu.getTranslatedKeyMessage().copy().withStyle(ChatFormatting.YELLOW);
+        ITextComponent keyName = new TextComponentString(options.keyBindMenu.getDisplayName()).setStyle(new Style().setColor(TextFormatting.YELLOW));
         toast = new TutorialToast(
                 TutorialToast.Icons.RECIPE_BOOK,
-                new TranslatableComponent("tutorial.voxelmap.open_menu.title"),
-                new TranslatableComponent("tutorial.voxelmap.open_menu.description", keyName),
+                new TextComponentTranslation("tutorial.voxelmap.open_menu.title"),
+                new TextComponentTranslation("tutorial.voxelmap.open_menu.description", keyName),
                 false);
-        minecraft.getToasts().addToast(toast);
+        minecraft.getToastGui().add(toast);
     }
 
     private void complete() {
@@ -58,7 +60,7 @@ public final class OpenMapTutorialStep implements TutorialStepInstance {
     }
 
     @Override
-    public void clear() {
+    public void onStop() {
         ModTutorialSignals.reset();
         if (toast != null) {
             toast.hide();

@@ -2,46 +2,252 @@ package com.mamiyaotaru.voxelmap.gui.overridden;
 
 import com.mamiyaotaru.voxelmap.MapSettingsManager;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
-import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
+import com.mamiyaotaru.voxelmap.legacy.PoseStack;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.components.Widget;
-import net.minecraft.client.gui.components.events.GuiEventListener;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.PostChain;
-import net.minecraft.network.chat.TextComponent;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.shader.Framebuffer;
+import net.minecraft.client.shader.ShaderGroup;
+import net.minecraft.util.ChatAllowedCharacters;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.text.TextComponentString;
+import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 
-public class GuiScreenMinimap extends Screen {
+public class GuiScreenMinimap extends GuiScreen implements ContainerEventHandler {
+    public static final int MOD_SHIFT = 1;
+    public static final int MOD_CONTROL = 2;
+    public static final int MOD_ALT = 4;
     private static final ResourceLocation BLUR = new ResourceLocation("voxelmap", "shaders/post/menu_blur.json");
-    private static PostChain blur;
+    private static ShaderGroup blur;
     private static boolean blurFailed;
     private static int blurWidth;
     private static int blurHeight;
     private final List<Widget> renderables = new ArrayList<>();
+    protected final ITextComponent title;
+    protected final List<GuiEventListener> children = new ArrayList<>();
+    protected final List<AbstractWidget> buttons = new ArrayList<>();
+    protected Minecraft minecraft;
+    protected FontRenderer font;
+    private GuiEventListener focused;
+    private boolean isDragging;
+    private int activeButton = -1;
+    private double lastMouseX;
+    private double lastMouseY;
 
-    protected GuiScreenMinimap() { this (new TextComponent("")); }
+    protected GuiScreenMinimap() { this (new TextComponentString("")); }
 
-    protected GuiScreenMinimap(Component title) {
-        super (title);
+    protected GuiScreenMinimap(ITextComponent title) {
+        this.title = title;
     }
 
-    @Override
+    public ITextComponent getTitle() {
+        return this.title;
+    }
+
     public void removed() { MapSettingsManager.instance.saveAll(); }
 
     public void added() {
     }
 
-    @Override
     public void init(Minecraft minecraft, int width, int height) {
         renderables.clear();
-        super.init(minecraft, width, height);
+        this.minecraft = minecraft;
+        this.font = minecraft.fontRenderer;
+        this.width = width;
+        this.height = height;
+        this.buttons.clear();
+        this.children.clear();
+        this.setFocused(null);
+        this.init();
+    }
+
+    protected void init() {
+    }
+
+    public void resize(Minecraft minecraft, int width, int height) {
+        this.init(minecraft, width, height);
+    }
+
+    public void tick() {
+    }
+
+    public boolean isPauseScreen() {
+        return true;
+    }
+
+    public boolean shouldCloseOnEsc() {
+        return true;
+    }
+
+    @Override
+    public void setWorldAndResolution(Minecraft mc, int width, int height) {
+        this.mc = mc;
+        this.itemRender = mc.getRenderItem();
+        this.fontRenderer = mc.fontRenderer;
+        added();
+        Keyboard.enableRepeatEvents(true);
+        init(mc, width, height);
+    }
+
+    @Override
+    public void onResize(Minecraft mc, int width, int height) {
+        resize(mc, width, height);
+    }
+
+    @Override
+    public final void initGui() {
+    }
+
+    @Override
+    public void updateScreen() {
+        tick();
+    }
+
+    @Override
+    public void onGuiClosed() {
+        Keyboard.enableRepeatEvents(false);
+        removed();
+    }
+
+    @Override
+    public boolean doesGuiPauseGame() {
+        return isPauseScreen();
+    }
+
+    @Override
+    public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        render(new PoseStack(), mouseX, mouseY, partialTicks);
+    }
+
+    public static int modifiers() {
+        int modifiers = 0;
+        if (isShiftKeyDown()) {
+            modifiers |= MOD_SHIFT;
+        }
+        if (isCtrlKeyDown()) {
+            modifiers |= MOD_CONTROL;
+        }
+        if (isAltKeyDown()) {
+            modifiers |= MOD_ALT;
+        }
+        return modifiers;
+    }
+
+    public static boolean hasShiftDown() {
+        return isShiftKeyDown();
+    }
+
+    public static boolean hasControlDown() {
+        return isCtrlKeyDown();
+    }
+
+    public static boolean hasAltDown() {
+        return isAltKeyDown();
+    }
+
+    @Override
+    public void handleKeyboardInput() {
+        int key = Keyboard.getEventKey();
+        char typed = Keyboard.getEventCharacter();
+        int modifiers = modifiers();
+        if (Keyboard.getEventKeyState()) {
+            if (key != Keyboard.KEY_NONE) {
+                keyPressed(key, 0, modifiers);
+            }
+            if (this.mc.currentScreen == this && ChatAllowedCharacters.isAllowedCharacter(typed)) {
+                charTyped(typed, modifiers);
+            }
+        } else if (key != Keyboard.KEY_NONE) {
+            keyReleased(key, 0, modifiers);
+        } else if (typed >= ' ' && ChatAllowedCharacters.isAllowedCharacter(typed)) {
+            charTyped(typed, modifiers);
+        }
+        this.mc.dispatchKeypresses();
+    }
+
+    @Override
+    protected void keyTyped(char typedChar, int keyCode) {
+    }
+
+    @Override
+    public void handleMouseInput() {
+        double mouseX = Mouse.getEventX() * (double) this.width / this.mc.displayWidth;
+        double mouseY = this.height - Mouse.getEventY() * (double) this.height / this.mc.displayHeight - 1.0;
+        int button = Mouse.getEventButton();
+        if (button != -1) {
+            if (Mouse.getEventButtonState()) {
+                this.activeButton = button;
+                mouseClicked(mouseX, mouseY, button);
+            } else {
+                if (this.activeButton == button) {
+                    this.activeButton = -1;
+                }
+                mouseReleased(mouseX, mouseY, button);
+            }
+        } else if (mouseX != this.lastMouseX || mouseY != this.lastMouseY) {
+            mouseMoved(mouseX, mouseY);
+            if (this.activeButton != -1) {
+                mouseDragged(mouseX, mouseY, this.activeButton, mouseX - this.lastMouseX, mouseY - this.lastMouseY);
+            }
+        }
+        int wheel = Mouse.getEventDWheel();
+        if (wheel != 0) {
+            mouseScrolled(mouseX, mouseY, Math.signum(wheel));
+        }
+        this.lastMouseX = mouseX;
+        this.lastMouseY = mouseY;
+    }
+
+    @Override
+    public List<? extends GuiEventListener> children() {
+        return this.children;
+    }
+
+    @Override
+    public final boolean isDragging() {
+        return this.isDragging;
+    }
+
+    @Override
+    public final void setDragging(boolean dragging) {
+        this.isDragging = dragging;
+    }
+
+    @Override
+    public GuiEventListener getFocused() {
+        return this.focused;
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == Keyboard.KEY_ESCAPE && this.shouldCloseOnEsc()) {
+            this.onClose();
+            return true;
+        } else if (keyCode == Keyboard.KEY_TAB) {
+            boolean forward = !hasShiftDown();
+            if (!this.changeFocus(forward)) {
+                this.changeFocus(forward);
+            }
+            return false;
+        }
+        return ContainerEventHandler.super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    protected <T extends AbstractWidget> T addButton(T widget) {
+        this.buttons.add(widget);
+        return this.addWidget(widget);
+    }
+
+    protected <T extends GuiEventListener> T addWidget(T listener) {
+        this.children.add(listener);
+        return listener;
     }
 
     protected <T extends GuiEventListener & Widget> T addRenderableWidget(T widget) {
@@ -67,7 +273,6 @@ public class GuiScreenMinimap extends Screen {
         children.remove(listener);
     }
 
-    @Override
     public final void render(PoseStack pose, int mouseX, int mouseY, float delta) {
         GuiGraphics graphics = new GuiGraphics(pose);
         CursorTypes.beginFrame();
@@ -82,10 +287,11 @@ public class GuiScreenMinimap extends Screen {
         for (Widget renderable : renderables) {
             renderable.render(graphics.pose(), mouseX, mouseY, delta);
         }
-        super.render(graphics.pose(), mouseX, mouseY, delta);
+        for (AbstractWidget button : this.buttons) {
+            button.render(graphics.pose(), mouseX, mouseY, delta);
+        }
     }
 
-    @Override
     public void renderBackground(PoseStack pose) {
     }
 
@@ -93,7 +299,7 @@ public class GuiScreenMinimap extends Screen {
     }
 
     public void renderScreenBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        if (this.minecraft.level == null) {
+        if (this.minecraft.world == null) {
             graphics.fillGradient(0, 0, this.width, this.height, 0xFF1C2129, 0xFF0B0D11);
         }
         renderBlurredBackground(delta);
@@ -101,28 +307,43 @@ public class GuiScreenMinimap extends Screen {
     }
 
     protected void renderBlurredBackground(float partialTick) {
-        RenderTarget target = this.minecraft.getMainRenderTarget();
+        blur(this.minecraft, partialTick);
+    }
+
+    static void blur(Minecraft minecraft, float partialTick) {
+        Framebuffer target = minecraft.getFramebuffer();
         if (blurFailed) {
+            return;
+        }
+        if (!OpenGlHelper.isFramebufferEnabled() || !OpenGlHelper.shadersSupported) {
+            blurFailed = true;
             return;
         }
         try {
             if (blur == null) {
-                blur = new PostChain(this.minecraft.getTextureManager(), this.minecraft.getResourceManager(), target, BLUR);
+                blur = new ShaderGroup(minecraft.getTextureManager(), minecraft.getResourceManager(), target, BLUR);
             }
-            if (blurWidth != target.width || blurHeight != target.height) {
-                blur.resize(target.width, target.height);
-                blurWidth = target.width;
-                blurHeight = target.height;
+            if (blurWidth != target.framebufferWidth || blurHeight != target.framebufferHeight) {
+                blur.createBindFramebuffers(target.framebufferWidth, target.framebufferHeight);
+                blurWidth = target.framebufferWidth;
+                blurHeight = target.framebufferHeight;
             }
         } catch (Exception e) {
             blurFailed = true;
-            target.bindWrite(false);
+            target.bindFramebuffer(true);
             VoxelConstants.getLogger().warn("Menu blur unavailable", e);
             return;
         }
-        blur.process(partialTick);
-        target.bindWrite(false);
-        RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+        GlStateManager.matrixMode(GL11.GL_TEXTURE);
+        GlStateManager.pushMatrix();
+        GlStateManager.loadIdentity();
+        blur.render(partialTick);
+        GlStateManager.popMatrix();
+        GlStateManager.matrixMode(GL11.GL_MODELVIEW);
+        target.bindFramebuffer(true);
+        GlStateManager.enableTexture2D();
+        GlStateManager.enableAlpha();
+        GlStateManager.clear(GL11.GL_DEPTH_BUFFER_BIT);
     }
 
     public void renderMenuBackground(GuiGraphics graphics) {
@@ -133,8 +354,8 @@ public class GuiScreenMinimap extends Screen {
         graphics.fillGradient(0, 0, this.width, this.height, 0xC0101010, 0xD0101010);
     }
 
-    public void renderTooltip(GuiGraphics graphics, Component text, int x, int y) {
-        if (!(text != null && text.getString() != null && !text.getString().isEmpty())) {
+    public void renderTooltip(GuiGraphics graphics, ITextComponent text, int x, int y) {
+        if (!(text != null && text.getUnformattedText() != null && !text.getUnformattedText().isEmpty())) {
             return;
         }
 
@@ -144,28 +365,24 @@ public class GuiScreenMinimap extends Screen {
     @Override
     public void setFocused(GuiEventListener listener) {
         GuiEventListener previous = getFocused();
-        if (previous != listener && previous instanceof net.minecraft.client.gui.components.EditBox) {
+        if (previous != listener && previous instanceof EditBox) {
             Focus.set(previous, false);
         }
-        if (listener instanceof net.minecraft.client.gui.components.EditBox) {
+        if (listener instanceof EditBox) {
             Focus.set(listener, true);
         }
-        super.setFocused(listener);
+        this.focused = listener;
     }
 
-    public Font getFont() { return this.font; }
-
-    @Override
-    public List<? extends GuiEventListener> children() { return super.children(); }
+    public FontRenderer getFont() { return this.font; }
 
     public int getWidth() { return width; }
 
     public int getHeight() { return height; }
 
-    protected Screen lastScreen;
+    protected GuiScreen lastScreen;
 
-    @Override
     public void onClose() {
-        this.minecraft.setScreen(this.lastScreen);
+        this.minecraft.displayGuiScreen(this.lastScreen);
     }
 }

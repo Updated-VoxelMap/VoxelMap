@@ -17,7 +17,7 @@ public final class MenuStyle {
     }
 
     public static void headerAndFooter(GuiGraphics graphics, int width, int height, int top, int bottom) {
-        if (Minecraft.getInstance().level == null) {
+        if (Minecraft.getMinecraft().world == null) {
             bar(graphics, 0, 0, width, top);
             bar(graphics, 0, bottom, width, height - bottom);
         }

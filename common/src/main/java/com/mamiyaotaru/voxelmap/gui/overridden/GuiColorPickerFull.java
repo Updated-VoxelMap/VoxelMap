@@ -1,16 +1,15 @@
 package com.mamiyaotaru.voxelmap.gui.overridden;
 
-import org.lwjgl.glfw.GLFW;
 import com.mamiyaotaru.voxelmap.rendering.Axis;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.rendering.VoxelMapGuiGraphics;
 import java.awt.Color;
-import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.FontRenderer;
 import com.mamiyaotaru.voxelmap.rendering.RenderPipelines;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ResourceLocation;
 import com.mamiyaotaru.voxelmap.util.ARGB;
-import net.minecraft.util.Mth;
+import net.minecraft.util.math.MathHelper;
 
 public class GuiColorPickerFull extends AbstractColorPicker {
     private static final int SLIDER_WIDTH = 14;
@@ -43,7 +42,7 @@ public class GuiColorPickerFull extends AbstractColorPicker {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (button != 0) {
             return false;
         }
 
@@ -60,7 +59,7 @@ public class GuiColorPickerFull extends AbstractColorPicker {
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && isPicking()) {
+        if (button == 0 && isPicking()) {
             pickColorAt(mouseX, mouseY);
             return true;
         }
@@ -70,7 +69,7 @@ public class GuiColorPickerFull extends AbstractColorPicker {
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && isPicking()) {
+        if (button == 0 && isPicking()) {
             pickingHue = false;
             pickingSat = false;
             pickingValue = false;
@@ -121,10 +120,10 @@ public class GuiColorPickerFull extends AbstractColorPicker {
         graphics.pose().popPose();
 
         // render texts
-        Font font = VoxelConstants.getMinecraft().font;
+        FontRenderer font = VoxelConstants.getMinecraft().fontRenderer;
         graphics.drawString(font, "H", wheelX - wheelRadius, wheelY + wheelRadius - 9, 0xFFFFFFFF);
-        graphics.drawString(font, "S", sSliderX - (SLIDER_WIDTH / 2) - font.width("S") - 4, sSliderY + wheelRadius - 9, 0xFFFFFFFF);
-        graphics.drawString(font, "V", vSliderX - (SLIDER_WIDTH / 2) - font.width("V") - 4, vSliderY + wheelRadius - 9, 0xFFFFFFFF);
+        graphics.drawString(font, "S", sSliderX - (SLIDER_WIDTH / 2) - font.getStringWidth("S") - 4, sSliderY + wheelRadius - 9, 0xFFFFFFFF);
+        graphics.drawString(font, "V", vSliderX - (SLIDER_WIDTH / 2) - font.getStringWidth("V") - 4, vSliderY + wheelRadius - 9, 0xFFFFFFFF);
 
     }
 
@@ -135,14 +134,14 @@ public class GuiColorPickerFull extends AbstractColorPicker {
             // calculate v
             double dy = getValueSliderY() - mouseY;
 
-            v = (float) Mth.clamp((dy + wheelRadius) / (wheelRadius * 2.0), 0.0, 1.0);
+            v = (float) MathHelper.clamp((dy + wheelRadius) / (wheelRadius * 2.0), 0.0, 1.0);
         }
 
         if (pickingSat) {
             // calculate s
             double dy = getSatSliderY() - mouseY;
 
-            s = (float) Mth.clamp((dy + wheelRadius) / (wheelRadius * 2.0), 0.0, 1.0);
+            s = (float) MathHelper.clamp((dy + wheelRadius) / (wheelRadius * 2.0), 0.0, 1.0);
         }
 
         if (pickingHue) {
@@ -151,7 +150,7 @@ public class GuiColorPickerFull extends AbstractColorPicker {
             double dy = getHueWheelY() - mouseY;
             double degrees = Math.toDegrees(Math.atan2(dy, dx)) + 180.0F;
 
-            h = (float) Mth.clamp((degrees / 360.0F), 0.0, 1.0);
+            h = (float) MathHelper.clamp((degrees / 360.0F), 0.0, 1.0);
         }
 
         updateColor(Color.getHSBColor(h, s, v).getRGB());

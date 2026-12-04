@@ -3,22 +3,22 @@ package com.mamiyaotaru.voxelmap.gui;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiScreenMinimap;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
 import com.mamiyaotaru.voxelmap.gui.overridden.Button;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.language.I18n;
-import net.minecraft.network.chat.TranslatableComponent;
-import net.minecraft.network.chat.Component;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.resources.I18n;
+import net.minecraft.util.text.TextComponentTranslation;
+import net.minecraft.util.text.ITextComponent;
 
 public class GuiMinimapControls extends GuiScreenMinimap {
     protected String screenTitle = "Controls";
     private GuiListKeys keymapList;
 
-    public GuiMinimapControls(Screen parent) {
+    public GuiMinimapControls(GuiScreen parent) {
         this.lastScreen = parent;
     }
 
     public void init() {
-        this.addRenderableWidget(new Button.Builder(new TranslatableComponent("gui.done"), button -> this.onClose()).bounds(this.getWidth() / 2 - 100, this.getHeight() - 26, 200, 20).build());
-        this.screenTitle = I18n.get("key.category.voxelmap.controls.title");
+        this.addRenderableWidget(new Button.Builder(new TextComponentTranslation("gui.done"), button -> this.onClose()).bounds(this.getWidth() / 2 - 100, this.getHeight() - 26, 200, 20).build());
+        this.screenTitle = I18n.format("key.category.voxelmap.controls.title");
 
         this.keymapList = new GuiListKeys(this);
         this.addRenderableWidget(this.keymapList);
@@ -36,8 +36,8 @@ public class GuiMinimapControls extends GuiScreenMinimap {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         super.render(graphics, mouseX, mouseY, delta);
-        graphics.drawCenteredString(this.getFont(), I18n.get("controls.minimap.unbind1"), this.getWidth() / 2, this.getHeight() - 62, 0xFFFFFFFF);
-        graphics.drawCenteredString(this.getFont(), "§e" + I18n.get("controls.minimap.unbind2"), this.getWidth() / 2, this.getHeight() - 46, 0xFFFFFFFF);
+        graphics.drawCenteredString(this.getFont(), I18n.format("controls.minimap.unbind1"), this.getWidth() / 2, this.getHeight() - 62, 0xFFFFFFFF);
+        graphics.drawCenteredString(this.getFont(), "§e" + I18n.format("controls.minimap.unbind2"), this.getWidth() / 2, this.getHeight() - 46, 0xFFFFFFFF);
         graphics.drawCenteredString(this.getFont(), this.screenTitle, this.getWidth() / 2, 20, 0xFFFFFFFF);
     }
 }

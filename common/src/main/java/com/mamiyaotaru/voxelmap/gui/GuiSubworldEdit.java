@@ -3,16 +3,17 @@ package com.mamiyaotaru.voxelmap.gui;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.WaypointManager;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiScreenMinimap;
-import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
+import com.mamiyaotaru.voxelmap.gui.overridden.BooleanConsumer;
 import java.util.ArrayList;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
 import com.mamiyaotaru.voxelmap.gui.overridden.Button;
 import com.mamiyaotaru.voxelmap.gui.overridden.EditBox;
-import net.minecraft.client.gui.screens.ConfirmScreen;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.TranslatableComponent;
-import net.minecraft.network.chat.TextComponent;
-import net.minecraft.network.chat.Component;
+import com.mamiyaotaru.voxelmap.gui.overridden.ConfirmScreen;
+import net.minecraft.client.gui.GuiScreen;
+import org.lwjgl.input.Keyboard;
+import net.minecraft.util.text.TextComponentTranslation;
+import net.minecraft.util.text.TextComponentString;
+import net.minecraft.util.text.ITextComponent;
 
 public class GuiSubworldEdit extends GuiScreenMinimap implements BooleanConsumer {
     private final WaypointManager waypointManager;
@@ -24,7 +25,7 @@ public class GuiSubworldEdit extends GuiScreenMinimap implements BooleanConsumer
     private Button deleteButton;
     private boolean deleteClicked;
 
-    public GuiSubworldEdit(Screen parent, String subworldName) {
+    public GuiSubworldEdit(GuiScreen parent, String subworldName) {
         this.lastScreen = parent;
 
         this.waypointManager = VoxelConstants.getVoxelMapInstance().getWaypointManager();
@@ -41,15 +42,15 @@ public class GuiSubworldEdit extends GuiScreenMinimap implements BooleanConsumer
         String nameValue = this.subworldNameField == null ? this.originalSubworldName : this.subworldNameField.getValue();
 
         this.clearWidgets();
-        this.subworldNameField = new EditBox(this.getFont(), this.getWidth() / 2 - 100, this.getHeight() / 6 + 13, 200, 20, new TextComponent(""));
+        this.subworldNameField = new EditBox(this.getFont(), this.getWidth() / 2 - 100, this.getHeight() / 6 + 13, 200, 20, new TextComponentString(""));
         this.setFocused(this.subworldNameField);
         this.subworldNameField.setFocused(true);
         this.subworldNameField.setValue(nameValue);
         this.addRenderableWidget(this.subworldNameField);
-        this.addRenderableWidget(this.doneButton = new Button.Builder(new TranslatableComponent("gui.done"), button -> this.changeNameClicked()).bounds(this.getWidth() / 2 - 155, this.getHeight() - 26, 150, 20).build());
-        this.addRenderableWidget(new Button.Builder(new TranslatableComponent("gui.cancel"), button -> this.onClose()).bounds(this.getWidth() / 2 + 5, this.getHeight() - 26, 150, 20).build());
+        this.addRenderableWidget(this.doneButton = new Button.Builder(new TextComponentTranslation("gui.done"), button -> this.changeNameClicked()).bounds(this.getWidth() / 2 - 155, this.getHeight() - 26, 150, 20).build());
+        this.addRenderableWidget(new Button.Builder(new TextComponentTranslation("gui.cancel"), button -> this.onClose()).bounds(this.getWidth() / 2 + 5, this.getHeight() - 26, 150, 20).build());
         int buttonListY = this.getHeight() / 6 + 82 + 6;
-        this.addRenderableWidget(this.deleteButton = new Button.Builder(new TranslatableComponent("selectServer.delete"), button -> this.deleteClicked()).bounds(this.getWidth() / 2 - 50, buttonListY + 24, 100, 20).build());
+        this.addRenderableWidget(this.deleteButton = new Button.Builder(new TextComponentTranslation("selectServer.delete"), button -> this.deleteClicked()).bounds(this.getWidth() / 2 - 50, buttonListY + 24, 100, 20).build());
         this.doneButton.active = this.isNameAcceptable();
         this.deleteButton.active = this.originalSubworldName.equals(this.subworldNameField.getValue());
     }
@@ -68,12 +69,12 @@ public class GuiSubworldEdit extends GuiScreenMinimap implements BooleanConsumer
 
     private void deleteClicked() {
         this.deleteClicked = true;
-        Component title = new TranslatableComponent("worldmap.subworld.deleteConfirm");
-        Component explanation = new TranslatableComponent("selectServer.deleteWarning", this.originalSubworldName);
-        Component affirm = new TranslatableComponent("selectServer.deleteButton");
-        Component deny = new TranslatableComponent("gui.cancel");
+        ITextComponent title = new TextComponentTranslation("worldmap.subworld.deleteConfirm");
+        ITextComponent explanation = new TextComponentTranslation("selectServer.deleteWarning", this.originalSubworldName);
+        ITextComponent affirm = new TextComponentTranslation("selectServer.deleteButton");
+        ITextComponent deny = new TextComponentTranslation("gui.cancel");
         ConfirmScreen confirmScreen = new ConfirmScreen(this, title, explanation, affirm, deny);
-        VoxelConstants.getMinecraft().setScreen(confirmScreen);
+        VoxelConstants.getMinecraft().displayGuiScreen(confirmScreen);
     }
 
     @Override
@@ -95,7 +96,7 @@ public class GuiSubworldEdit extends GuiScreenMinimap implements BooleanConsumer
         boolean acceptable = this.isNameAcceptable();
         this.doneButton.active = this.isNameAcceptable();
         this.deleteButton.active = this.originalSubworldName.equals(this.subworldNameField.getValue());
-        if ((keyCode == 257 || keyCode == 335) && acceptable) {
+        if ((keyCode == Keyboard.KEY_RETURN || keyCode == Keyboard.KEY_NUMPADENTER) && acceptable) {
             this.changeNameClicked();
         }
 
@@ -124,8 +125,8 @@ public class GuiSubworldEdit extends GuiScreenMinimap implements BooleanConsumer
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        graphics.drawCenteredString(this.getFont(), new TranslatableComponent("worldmap.subworld.edit"), this.getWidth() / 2, 20, 0xFFFFFFFF);
-        graphics.drawString(this.getFont(), new TranslatableComponent("worldmap.subworld.name"), this.getWidth() / 2 - 100, this.getHeight() / 6, 0xFFA0A0A0);
+        graphics.drawCenteredString(this.getFont(), new TextComponentTranslation("worldmap.subworld.edit"), this.getWidth() / 2, 20, 0xFFFFFFFF);
+        graphics.drawString(this.getFont(), new TextComponentTranslation("worldmap.subworld.name"), this.getWidth() / 2 - 100, this.getHeight() / 6, 0xFFA0A0A0);
         this.subworldNameField.render(graphics, mouseX, mouseY, delta);
         super.render(graphics, mouseX, mouseY, delta);
     }

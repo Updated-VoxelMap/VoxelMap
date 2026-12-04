@@ -3,10 +3,10 @@ package com.mamiyaotaru.voxelmap.gui.overridden;
 import com.mamiyaotaru.voxelmap.rendering.VoxelMapGuiGraphics;
 import com.mamiyaotaru.voxelmap.textures.Sprite;
 import com.mamiyaotaru.voxelmap.rendering.RenderPipelines;
-import net.minecraft.client.sounds.SoundManager;
-import net.minecraft.network.chat.TextComponent;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.audio.SoundHandler;
+import net.minecraft.util.text.TextComponentString;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.ResourceLocation;
 
 public class GuiIconButton extends Button {
     private ResourceLocation icon;
@@ -19,7 +19,7 @@ public class GuiIconButton extends Button {
     private int color;
 
     public GuiIconButton(int x, int y, int width, int height, Button.OnPress onPress) {
-        super(x, y, width, height, new TextComponent(""), onPress, DEFAULT_NARRATION);
+        super(x, y, width, height, new TextComponentString(""), onPress, DEFAULT_NARRATION);
     }
 
     public void clearIcon() {
@@ -70,6 +70,6 @@ public class GuiIconButton extends Button {
     }
 
     @Override
-    public void playDownSound(SoundManager soundManager) {
+    public void playDownSound(SoundHandler soundManager) {
     }
 }

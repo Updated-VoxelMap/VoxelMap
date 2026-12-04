@@ -1,10 +1,8 @@
 package com.mamiyaotaru.voxelmap.gui.overridden;
 
-import com.mojang.blaze3d.vertex.PoseStack;
+import com.mamiyaotaru.voxelmap.legacy.PoseStack;
 import java.util.function.Consumer;
-import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.AbstractSelectionList;
 
 public abstract class VoxelMapSelectionList<E extends VoxelMapSelectionList.Entry<E>> extends AbstractSelectionList<E> {
     public VoxelMapSelectionList(Minecraft minecraft, int width, int height, int y, int itemHeight) {

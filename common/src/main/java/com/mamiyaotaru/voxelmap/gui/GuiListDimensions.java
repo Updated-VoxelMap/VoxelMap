@@ -6,10 +6,11 @@ import com.mamiyaotaru.voxelmap.util.DimensionContainer;
 import com.mamiyaotaru.voxelmap.util.DimensionManager;
 import java.util.ArrayList;
 import net.minecraft.client.gui.chat.NarratorChatListener;
+import net.minecraft.util.text.ChatType;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
 import com.mamiyaotaru.voxelmap.gui.overridden.VoxelMapSelectionList;
-import net.minecraft.network.chat.TranslatableComponent;
-import net.minecraft.network.chat.Component;
+import net.minecraft.util.text.TextComponentTranslation;
+import net.minecraft.util.text.ITextComponent;
 
 class GuiListDimensions extends VoxelMapSelectionList<GuiListDimensions.DimensionItem> {
     private final GuiAddWaypoint parentGui;
@@ -17,8 +18,8 @@ class GuiListDimensions extends VoxelMapSelectionList<GuiListDimensions.Dimensio
     protected long lastClicked;
     public boolean doubleClicked;
 
-    private static final Component APPLIES = new TranslatableComponent("minimap.waypoints.dimension.applies");
-    private static final Component NOT_APPLIES = new TranslatableComponent("minimap.waypoints.dimension.notApplies");
+    private static final ITextComponent APPLIES = new TextComponentTranslation("minimap.waypoints.dimension.applies");
+    private static final ITextComponent NOT_APPLIES = new TextComponentTranslation("minimap.waypoints.dimension.notApplies");
 
     GuiListDimensions(GuiAddWaypoint parentGui) {
         super(VoxelConstants.getMinecraft(), 101, 64, parentGui.getHeight() / 6 + 90, 18);
@@ -51,7 +52,7 @@ class GuiListDimensions extends VoxelMapSelectionList<GuiListDimensions.Dimensio
     public void setSelected(DimensionItem entry) {
         super.setSelected(entry);
         if (getSelected() != null) {
-            NarratorChatListener.INSTANCE.sayNow(new TranslatableComponent("narrator.select", getSelected().dim.name).getString());
+            NarratorChatListener.INSTANCE.say(ChatType.SYSTEM, new TextComponentTranslation("narrator.select", getSelected().dim.name));
         }
 
         parentGui.setSelectedDimension(entry.dim);

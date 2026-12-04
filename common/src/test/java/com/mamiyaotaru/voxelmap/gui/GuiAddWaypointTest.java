@@ -3,26 +3,27 @@ package com.mamiyaotaru.voxelmap.gui;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class GuiAddWaypointTest {
     @Test
     void parsesWhitespaceSeparatedCoordinateTriples() {
-        assertEquals(List.of("1", "2", "3"), GuiAddWaypoint.parseCoordinateTriple("1 2 3"));
-        assertEquals(List.of("-1", "20", "300"), GuiAddWaypoint.parseCoordinateTriple("  -1   20  300  "));
-        assertEquals(List.of("+01", "-002", "3"), GuiAddWaypoint.parseCoordinateTriple("+01\t-002\n3"));
+        assertEquals(Arrays.asList("1", "2", "3"), GuiAddWaypoint.parseCoordinateTriple("1 2 3"));
+        assertEquals(Arrays.asList("-1", "20", "300"), GuiAddWaypoint.parseCoordinateTriple("  -1   20  300  "));
+        assertEquals(Arrays.asList("+01", "-002", "3"), GuiAddWaypoint.parseCoordinateTriple("+01\t-002\n3"));
     }
 
     @Test
     void parsesCommaSeparatedCoordinateTriples() {
-        assertEquals(List.of("1", "2", "3"), GuiAddWaypoint.parseCoordinateTriple("1,2,3"));
-        assertEquals(List.of("-1", "20", "300"), GuiAddWaypoint.parseCoordinateTriple("  -1, 20 , 300  "));
+        assertEquals(Arrays.asList("1", "2", "3"), GuiAddWaypoint.parseCoordinateTriple("1,2,3"));
+        assertEquals(Arrays.asList("-1", "20", "300"), GuiAddWaypoint.parseCoordinateTriple("  -1, 20 , 300  "));
     }
 
     @Test
     void rejectsInvalidCoordinateTriples() {
-        List<String> invalidInputs = List.of(
+        List<String> invalidInputs = Arrays.asList(
                 "",
                 "1",
                 "1 2",

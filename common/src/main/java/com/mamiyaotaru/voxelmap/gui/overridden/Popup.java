@@ -2,10 +2,10 @@ package com.mamiyaotaru.voxelmap.gui.overridden;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import java.util.ArrayList;
-import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.FontRenderer;
 
 public class Popup {
-    private final Font fontRendererObj;
+    private final FontRenderer fontRendererObj;
     private int x;
     private int y;
     private final PopupEntry[] entries;
@@ -18,7 +18,7 @@ public class Popup {
     private final int padding = 6;
 
     public Popup(int x, int y, int directX, int directY, int minWidth, ArrayList<PopupEntry> entries, PopupGuiScreen parentGui) {
-        this.fontRendererObj = VoxelConstants.getMinecraft().font;
+        this.fontRendererObj = VoxelConstants.getMinecraft().fontRenderer;
         this.parentGui = parentGui;
         this.clickedDirectX = directX;
         this.clickedDirectY = directY;
@@ -30,7 +30,7 @@ public class Popup {
         this.h = this.entries.length * 20;
 
         for (PopupEntry entry : this.entries) {
-            int entryWidth = this.fontRendererObj.width(entry.name);
+            int entryWidth = this.fontRendererObj.getStringWidth(entry.name);
             if (entryWidth > this.w) {
                 this.w = entryWidth;
             }

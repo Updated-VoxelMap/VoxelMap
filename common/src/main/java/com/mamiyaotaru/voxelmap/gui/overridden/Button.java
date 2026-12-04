@@ -1,23 +1,46 @@
 package com.mamiyaotaru.voxelmap.gui.overridden;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
+import com.mamiyaotaru.voxelmap.legacy.PoseStack;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.util.Mth;
+import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.text.ITextComponent;
+import org.lwjgl.input.Keyboard;
 
-public class Button extends net.minecraft.client.gui.components.Button {
+public class Button extends AbstractWidget {
     public static final CreateNarration DEFAULT_NARRATION = Supplier::get;
     private Tooltip tooltip;
+    protected final OnPress onPress;
 
-    public Button(int x, int y, int width, int height, Component message, OnPress onPress, CreateNarration createNarration) {
-        super(x, y, width, height, message, button -> onPress.onPress((Button) button));
+    public Button(int x, int y, int width, int height, ITextComponent message, OnPress onPress, CreateNarration createNarration) {
+        super(x, y, width, height, message);
+        this.onPress = onPress;
     }
 
-    public static Builder builder(Component message, OnPress onPress) {
+    public void onPress() {
+        this.onPress.onPress(this);
+    }
+
+    @Override
+    public void onClick(double mouseX, double mouseY) {
+        this.onPress();
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (!this.active || !this.visible) {
+            return false;
+        } else if (keyCode != Keyboard.KEY_RETURN && keyCode != Keyboard.KEY_SPACE && keyCode != Keyboard.KEY_NUMPADENTER) {
+            return false;
+        }
+        this.playDownSound(Minecraft.getMinecraft().getSoundHandler());
+        this.onPress();
+        return true;
+    }
+
+    public static Builder builder(ITextComponent message, OnPress onPress) {
         return new Builder(message, onPress);
     }
 
@@ -101,21 +124,19 @@ public class Button extends net.minecraft.client.gui.components.Button {
     }
 
     protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        Minecraft minecraft = Minecraft.getInstance();
-        minecraft.getTextureManager().bind(WIDGETS_LOCATION);
-        RenderSystem.color4f(1.0F, 1.0F, 1.0F, this.alpha);
+        Minecraft minecraft = Minecraft.getMinecraft();
+        GlStateManager.color(1.0F, 1.0F, 1.0F, this.alpha);
         int image = this.getYImage(this.isHoveredOrFocused());
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.enableDepthTest();
-        this.blit(graphics.pose(), this.x, this.y, 0, 46 + image * 20, this.width / 2, this.height);
-        this.blit(graphics.pose(), this.x + this.width / 2, this.y, 200 - this.width / 2, 46 + image * 20, this.width / 2, this.height);
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+        graphics.blit(WIDGETS_LOCATION, this.x, this.y, 0, 46 + image * 20, this.width / 2, this.height, 256, 256);
+        graphics.blit(WIDGETS_LOCATION, this.x + this.width / 2, this.y, 200 - this.width / 2, 46 + image * 20, this.width / 2, this.height, 256, 256);
         this.renderBg(graphics.pose(), minecraft, mouseX, mouseY);
         int color = this.active ? 0xFFFFFF : 0xA0A0A0;
-        this.renderString(graphics, minecraft.font, color | Mth.ceil(this.alpha * 255.0F) << 24);
+        this.renderString(graphics, minecraft.fontRenderer, color | MathHelper.ceil(this.alpha * 255.0F) << 24);
     }
 
-    public void renderString(GuiGraphics graphics, Font font, int color) {
+    public void renderString(GuiGraphics graphics, FontRenderer font, int color) {
         graphics.drawCenteredString(font, this.getMessage(), this.x + this.width / 2, this.y + (this.height - 8) / 2, color);
     }
 
@@ -124,11 +145,11 @@ public class Button extends net.minecraft.client.gui.components.Button {
     }
 
     public interface CreateNarration {
-        MutableComponent createNarrationMessage(Supplier<MutableComponent> defaultNarration);
+        ITextComponent createNarrationMessage(Supplier<ITextComponent> defaultNarration);
     }
 
     public static class Builder {
-        private final Component message;
+        private final ITextComponent message;
         private final OnPress onPress;
         private Tooltip tooltip;
         private int x;
@@ -137,7 +158,7 @@ public class Button extends net.minecraft.client.gui.components.Button {
         private int height = 20;
         private CreateNarration createNarration = DEFAULT_NARRATION;
 
-        public Builder(Component message, OnPress onPress) {
+        public Builder(ITextComponent message, OnPress onPress) {
             this.message = message;
             this.onPress = onPress;
         }

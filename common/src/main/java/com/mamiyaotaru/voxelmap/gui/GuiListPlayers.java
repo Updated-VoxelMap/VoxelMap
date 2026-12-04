@@ -13,55 +13,55 @@ import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
 import com.mamiyaotaru.voxelmap.gui.overridden.VoxelMapSelectionList;
 import com.mamiyaotaru.voxelmap.gui.overridden.Button;
 import com.mamiyaotaru.voxelmap.gui.overridden.Tooltip;
-import net.minecraft.client.gui.screens.ConfirmScreen;
-import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.PlayerInfo;
+import com.mamiyaotaru.voxelmap.gui.overridden.ConfirmScreen;
+import net.minecraft.client.network.NetHandlerPlayClient;
+import net.minecraft.client.network.NetworkPlayerInfo;
 import com.mamiyaotaru.voxelmap.rendering.RenderPipelines;
-import net.minecraft.network.chat.TranslatableComponent;
-import net.minecraft.network.chat.TextComponent;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.player.PlayerModelPart;
+import net.minecraft.util.text.TextComponentTranslation;
+import net.minecraft.util.text.TextComponentString;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EnumPlayerModelParts;
 
 public class GuiListPlayers extends VoxelMapSelectionList<GuiListPlayers.Row> {
-    private final ArrayList<PlayerInfo> players;
-    private ArrayList<PlayerInfo> playersFiltered;
+    private final ArrayList<NetworkPlayerInfo> players;
+    private ArrayList<NetworkPlayerInfo> playersFiltered;
     private final GuiSelectPlayer parentGui;
     private final Row everyoneRow;
 
-    static final Component EVERYONE = new TranslatableComponent("minimap.waypointShare.all");
-    static final Component CONFIRM_TITLE = new TranslatableComponent("minimap.waypointShare.shareWithEveryone");
-    static final Component CONFIRM_EXPLANATION = new TranslatableComponent("minimap.waypointShare.shareWithEveryone2");
-    static final Component CONFIRM_AFFIRM = new TranslatableComponent("gui.yes");
-    static final Component CONFIRM_DENY = new TranslatableComponent("gui.cancel");
+    static final ITextComponent EVERYONE = new TextComponentTranslation("minimap.waypointShare.all");
+    static final ITextComponent CONFIRM_TITLE = new TextComponentTranslation("minimap.waypointShare.shareWithEveryone");
+    static final ITextComponent CONFIRM_EXPLANATION = new TextComponentTranslation("minimap.waypointShare.shareWithEveryone2");
+    static final ITextComponent CONFIRM_AFFIRM = new TextComponentTranslation("gui.yes");
+    static final ITextComponent CONFIRM_DENY = new TextComponentTranslation("gui.cancel");
 
     public GuiListPlayers(GuiSelectPlayer parentGui) {
         super(VoxelConstants.getMinecraft(), parentGui.getWidth(), parentGui.getHeight() - 65 + 4 - 89, 89, 25);
         this.parentGui = parentGui;
 
-        ClientPacketListener connection = VoxelConstants.getPlayer().connection;
-        players = new ArrayList<>(connection.getOnlinePlayers());
+        NetHandlerPlayClient connection = VoxelConstants.getPlayer().connection;
+        players = new ArrayList<>(connection.getPlayerInfoMap());
         sort();
 
         Button everyoneButton = new Button.Builder(EVERYONE, button -> {}).bounds(parentGui.getWidth() / 2 - 75, 0, 150, 20).build();
-        everyoneButton.setTooltip(Tooltip.create(new TranslatableComponent("minimap.waypointShare.shareWithName", EVERYONE)));
+        everyoneButton.setTooltip(Tooltip.create(new TextComponentTranslation("minimap.waypointShare.shareWithName", EVERYONE)));
         everyoneRow = new Row(everyoneButton, -1, null, -1);
 
         updateFilter("");
     }
 
-    private Component getPlayerName(PlayerInfo ScoreboardEntryIn) {
-        return new TextComponent(ScoreboardEntryIn.getProfile().getName());
+    private ITextComponent getPlayerName(NetworkPlayerInfo ScoreboardEntryIn) {
+        return new TextComponentString(ScoreboardEntryIn.getGameProfile().getName());
     }
 
-    private Button createButtonFor(int x, int y, PlayerInfo ScoreboardEntry) {
+    private Button createButtonFor(int x, int y, NetworkPlayerInfo ScoreboardEntry) {
         if (ScoreboardEntry == null) {
             return null;
         } else {
-            Component name = getPlayerName(ScoreboardEntry);
+            ITextComponent name = getPlayerName(ScoreboardEntry);
             Button btn = new Button.Builder(name, button -> {}).bounds(x, y, 150, 20).build();
-            btn.setTooltip(Tooltip.create(new TranslatableComponent("minimap.waypointShare.shareWithName", name)));
+            btn.setTooltip(Tooltip.create(new TextComponentTranslation("minimap.waypointShare.shareWithName", name)));
             return btn;
         }
     }
@@ -78,8 +78,8 @@ public class GuiListPlayers extends VoxelMapSelectionList<GuiListPlayers.Row> {
 
     protected void sort() {
         players.sort((player1, player2) -> {
-            String name1 = getPlayerName(player1).getString();
-            String name2 = getPlayerName(player2).getString();
+            String name1 = getPlayerName(player1).getUnformattedText();
+            String name2 = getPlayerName(player2).getUnformattedText();
             return String.CASE_INSENSITIVE_ORDER.compare(name1, name2);
         });
     }
@@ -89,8 +89,8 @@ public class GuiListPlayers extends VoxelMapSelectionList<GuiListPlayers.Row> {
         Iterator<?> iterator = playersFiltered.iterator();
 
         while (iterator.hasNext()) {
-            PlayerInfo ScoreboardEntry = (PlayerInfo) iterator.next();
-            String name = getPlayerName(ScoreboardEntry).getString();
+            NetworkPlayerInfo ScoreboardEntry = (NetworkPlayerInfo) iterator.next();
+            String name = getPlayerName(ScoreboardEntry).getUnformattedText();
             if (!name.toLowerCase().contains(filterString)) {
                 iterator.remove();
             }
@@ -101,8 +101,8 @@ public class GuiListPlayers extends VoxelMapSelectionList<GuiListPlayers.Row> {
         addEntry(everyoneRow);
 
         for (int i = 0; i < playersFiltered.size(); i += 2) {
-            PlayerInfo ScoreboardEntry1 = playersFiltered.get(i);
-            PlayerInfo ScoreboardEntry2 = i < playersFiltered.size() - 1 ? playersFiltered.get(i + 1) : null;
+            NetworkPlayerInfo ScoreboardEntry1 = playersFiltered.get(i);
+            NetworkPlayerInfo ScoreboardEntry2 = i < playersFiltered.size() - 1 ? playersFiltered.get(i + 1) : null;
 
             Button button1 = createButtonFor(parentGui.getWidth() / 2 - 155, 0, ScoreboardEntry1);
             Button button2 = createButtonFor(parentGui.getWidth() / 2 - 155 + 160, 0, ScoreboardEntry2);
@@ -115,10 +115,10 @@ public class GuiListPlayers extends VoxelMapSelectionList<GuiListPlayers.Row> {
         if (id == -1) {
             parentGui.allClicked = true;
             ConfirmScreen confirmScreen = new ConfirmScreen(parentGui, CONFIRM_TITLE, CONFIRM_EXPLANATION, CONFIRM_AFFIRM, CONFIRM_DENY);
-            minecraft.setScreen(confirmScreen);
+            minecraft.displayGuiScreen(confirmScreen);
         } else {
-            PlayerInfo ScoreboardEntry = playersFiltered.get(id);
-            String name = getPlayerName(ScoreboardEntry).getString();
+            NetworkPlayerInfo ScoreboardEntry = playersFiltered.get(id);
+            String name = getPlayerName(ScoreboardEntry).getUnformattedText();
             parentGui.sendMessageToPlayer(name);
         }
 
@@ -146,12 +146,12 @@ public class GuiListPlayers extends VoxelMapSelectionList<GuiListPlayers.Row> {
         }
 
         private void drawIconForButton(GuiGraphics graphics, Button button, int id) {
-            GameProfile gameProfile = playersFiltered.get(id).getProfile();
-            Player player = VoxelConstants.getPlayer().level.getPlayerByUUID(gameProfile.getId());
-            ResourceLocation skinIdentifier = playersFiltered.get(id).getSkinLocation();
+            GameProfile gameProfile = playersFiltered.get(id).getGameProfile();
+            EntityPlayer player = VoxelConstants.getPlayer().world.getPlayerEntityByUUID(gameProfile.getId());
+            ResourceLocation skinIdentifier = playersFiltered.get(id).getLocationSkin();
             if (skinIdentifier != null) {
                 VoxelMapGuiGraphics.blit(graphics, RenderPipelines.GUI_TEXTURED, skinIdentifier, button.getX() + 6, button.getY() + 6, 8.0F, 8.0F, 8, 8, 8, 8, 64, 64);
-                if (player != null && player.isModelPartShown(PlayerModelPart.HAT)) {
+                if (player != null && player.isWearing(EnumPlayerModelParts.HAT)) {
                     VoxelMapGuiGraphics.blit(graphics, RenderPipelines.GUI_TEXTURED, skinIdentifier, button.getX() + 6, button.getY() + 6, 40.0F, 8.0F, 8, 8, 8, 8, 64, 64);
                 }
             }

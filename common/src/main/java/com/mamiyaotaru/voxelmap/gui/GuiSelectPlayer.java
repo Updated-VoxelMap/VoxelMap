@@ -3,17 +3,17 @@ package com.mamiyaotaru.voxelmap.gui;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiScreenMinimap;
 import com.mamiyaotaru.voxelmap.util.CommandUtils;
-import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
+import com.mamiyaotaru.voxelmap.gui.overridden.BooleanConsumer;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
 import com.mamiyaotaru.voxelmap.gui.overridden.Button;
 import com.mamiyaotaru.voxelmap.gui.overridden.EditBox;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.TranslatableComponent;
-import net.minecraft.network.chat.TextComponent;
-import net.minecraft.network.chat.Component;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.util.text.TextComponentTranslation;
+import net.minecraft.util.text.TextComponentString;
+import net.minecraft.util.text.ITextComponent;
 
 public class GuiSelectPlayer extends GuiScreenMinimap implements BooleanConsumer {
-    protected Component screenTitle = new TextComponent("players");
+    protected ITextComponent screenTitle = new TextComponentString("players");
     private final boolean sharingWaypoint;
     private GuiListPlayers playerList;
     protected boolean allClicked;
@@ -21,14 +21,14 @@ public class GuiSelectPlayer extends GuiScreenMinimap implements BooleanConsumer
     protected EditBox filter;
     private final String locInfo;
 
-    private static final Component SHARE_MESSAGE = new TranslatableComponent("minimap.waypointShare.shareMessage").append(":");
-    private static final Component FILTER_MESSAGE = new TranslatableComponent("minimap.waypoints.filter").append(":");
+    private static final ITextComponent SHARE_MESSAGE = new TextComponentTranslation("minimap.waypointShare.shareMessage").appendText(":");
+    private static final ITextComponent FILTER_MESSAGE = new TextComponentTranslation("minimap.waypoints.filter").appendText(":");
 
-    private static final Component SHARE_WITH = new TranslatableComponent("minimap.waypointShare.shareWith");
-    private static final Component SHARE_WAYPOINT = new TranslatableComponent("minimap.waypointShare.title");
-    private static final Component SHARE_COORDINATES = new TranslatableComponent("minimap.waypointShare.titleCoordinate");
+    private static final ITextComponent SHARE_WITH = new TextComponentTranslation("minimap.waypointShare.shareWith");
+    private static final ITextComponent SHARE_WAYPOINT = new TextComponentTranslation("minimap.waypointShare.title");
+    private static final ITextComponent SHARE_COORDINATES = new TextComponentTranslation("minimap.waypointShare.titleCoordinate");
 
-    public GuiSelectPlayer(Screen parentScreen, String locInfo, boolean sharingWaypoint) {
+    public GuiSelectPlayer(GuiScreen parentScreen, String locInfo, boolean sharingWaypoint) {
         lastScreen = parentScreen;
 
         this.locInfo = locInfo;
@@ -49,13 +49,13 @@ public class GuiSelectPlayer extends GuiScreenMinimap implements BooleanConsumer
 
         playerList = new GuiListPlayers(this);
 
-        int messageStringWidth = getFont().width(SHARE_MESSAGE);
-        message = new EditBox(getFont(), getWidth() / 2 - 153 + messageStringWidth + 5, 34, 305 - messageStringWidth - 5, 20, new TextComponent(""));
+        int messageStringWidth = getFont().getStringWidth(SHARE_MESSAGE.getFormattedText());
+        message = new EditBox(getFont(), getWidth() / 2 - 153 + messageStringWidth + 5, 34, 305 - messageStringWidth - 5, 20, new TextComponentString(""));
         message.setMaxLength(78);
         message.setValue(messageValue);
 
-        int filterStringWidth = getFont().width(FILTER_MESSAGE);
-        filter = new EditBox(getFont(), getWidth() / 2 - 153 + filterStringWidth + 5, getHeight() - 54, 305 - filterStringWidth - 5, 20, new TextComponent(""));
+        int filterStringWidth = getFont().getStringWidth(FILTER_MESSAGE.getFormattedText());
+        filter = new EditBox(getFont(), getWidth() / 2 - 153 + filterStringWidth + 5, getHeight() - 54, 305 - filterStringWidth - 5, 20, new TextComponentString(""));
         filter.setMaxLength(35);
         filter.setResponder(this::filterUpdated);
         filter.setValue(filterValue);
@@ -66,7 +66,7 @@ public class GuiSelectPlayer extends GuiScreenMinimap implements BooleanConsumer
         EditBox fieldToFocus = messageFocused ? message : filter;
         setFocused(fieldToFocus);
         fieldToFocus.setFocused(true);
-        addRenderableWidget(new Button.Builder(new TranslatableComponent("gui.cancel"), button -> onClose()).bounds(getWidth() / 2 - 100, getHeight() - 28, 200, 20).build());
+        addRenderableWidget(new Button.Builder(new TextComponentTranslation("gui.cancel"), button -> onClose()).bounds(getWidth() / 2 - 100, getHeight() - 28, 200, 20).build());
     }
 
     private void filterUpdated(String string) {
@@ -81,15 +81,15 @@ public class GuiSelectPlayer extends GuiScreenMinimap implements BooleanConsumer
                 String sharedInfo = CommandUtils.appendShareInfoForEveryone(locInfo);
                 String combined = message.getValue() + " " + sharedInfo;
                 if (combined.length() > 256) {
-                    VoxelConstants.getPlayer().chat(message.getValue());
-                    VoxelConstants.getPlayer().chat(sharedInfo);
+                    VoxelConstants.getPlayer().sendChatMessage(message.getValue());
+                    VoxelConstants.getPlayer().sendChatMessage(sharedInfo);
                 } else {
-                    VoxelConstants.getPlayer().chat(combined);
+                    VoxelConstants.getPlayer().sendChatMessage(combined);
                 }
 
                 onClose();
             } else {
-                VoxelConstants.getMinecraft().setScreen(this);
+                VoxelConstants.getMinecraft().displayGuiScreen(this);
             }
         }
 
@@ -99,10 +99,10 @@ public class GuiSelectPlayer extends GuiScreenMinimap implements BooleanConsumer
         String sharedInfo = CommandUtils.appendShareInfo(locInfo, name);
         String combined = "msg " + name + " " + message.getValue() + " " + sharedInfo;
         if (combined.length() > 255) {
-            VoxelConstants.getPlayer().chat("/msg " + name + " " + message.getValue());
-            VoxelConstants.getPlayer().chat("/msg " + name + " " + sharedInfo);
+            VoxelConstants.getPlayer().sendChatMessage("/msg " + name + " " + message.getValue());
+            VoxelConstants.getPlayer().sendChatMessage("/msg " + name + " " + sharedInfo);
         } else {
-            VoxelConstants.getPlayer().chat("/" + combined);
+            VoxelConstants.getPlayer().sendChatMessage("/" + combined);
         }
 
         onClose();

@@ -1,6 +1,6 @@
 package com.mamiyaotaru.voxelmap.gui;
 
-import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
+import com.mamiyaotaru.voxelmap.gui.overridden.BooleanConsumer;
 
 public interface IGuiWaypoints extends BooleanConsumer {
     boolean isEditing();

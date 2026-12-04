@@ -1,97 +1,56 @@
-# VoxelMap 1.16.5 porting notes
+# VoxelMap 1.12.2 porting notes
 
-Branch `backport/1.16.5`, based on `origin/archive/1.17` (aeef6f7b, 1.17.1-1.10.16). Ported from `backport/1.18.2` (59165bda, adaptations in ea51b453..55dd0fae plus 82e68076 and 92773c1f), which carries master fd537b2f (26.3, VoxelMap 1.17.0). The notes of 1.18.2 and 1.19.2 describe the master -> 1.20.1 -> 1.19.2 -> 1.18.2 layers and their stand-ins; all of it applies here, this file only adds the 1.18.2 -> 1.16.5 layer.
-
-## Base
-
-There is no 1.16.x history in origin: no `archive/1.16*` branch, no 1.16 tag, and master starts with the 1.17.1 "Initial commit" (655d9f62). VoxelMap-Updated never published a 1.16.x file on Modrinth; its oldest release is `1.17.1-1.10.16`. The closest history is `origin/archive/1.17` (655d9f62 plus "Remove Licens"), which builds `1.17.1-1.10.16`, so the branch starts there. The first commit replaces its single-loader yarn build with the multi-loader layout.
+Branch `backport/1.12.2`, based on `backport/1.16.5` (c5fe6fb1), which carries master fd537b2f (26.3, VoxelMap 1.17.0) through the 1.20.1 -> 1.19.2 -> 1.18.2 -> 1.16.5 layers. Their notes still apply; this file adds the 1.16.5 -> 1.12.2 layer. The older, separate 1.12.2 port (1.7.10/1.8.9 lineage) is kept locally as `backport/1.12.2-old` (c0b330b4); its flattening tables, Forge build, Bukkit plugin, SRG reflection names and Via findings were reused.
 
 ## Approach
 
-As on 1.18.2: the content commits are 1.18.2's commits unchanged (master's files), build and metadata files carry the 1.16.5 values in the first commit, and every 1.16.5 difference is folded into the four topic "Adapt ..." commits, each holding all layers of its topic. "Draw 26.3-style screen backgrounds" and "Fix stacked world map hover tooltip" are cherry-picked from 1.18.2 (the screen keeps the renderables list of the 1.16.5 stand-in).
+As on 1.16.5: master's files stay where 1.12.2 can compile them, and every 1.12.2 difference sits in a few topic "Adapt ..." commits. Mojang classes that do not exist on 1.12.2 get stand-ins with the same simple name and the same 1.16.5 method signatures, so most files only swap imports:
 
-Java 8: Forge 36 and the 1.16.5 launcher run on Java 8, so everything compiles with javac 17, `--release 8` and the GTNH Jabel plugin (`com.github.GTNewHorizons:jabel-javac-plugin:1.0.2-GTNH`, like the legacy branches). Records carry `@Desugar`; `sealed` and Java 9+ APIs are replaced (`List.of`/`Set.of`/`Map.of` -> Guava `Immutable*`, `Map.ofEntries` -> `ImmutableMap.builder`, `readAllBytes` -> `ByteStreams.toByteArray`, `HexFormat` -> `BaseEncoding.base16().lowerCase()`, `isBlank` -> `trim().isEmpty()`, `Optional.isEmpty` -> `!isPresent()`, `Thread.onSpinWait` -> `Thread.yield`, ranged `Arrays.equals` -> `ByteBuffer.wrap(...).equals`, `java.net.http` -> `HttpURLConnection`, `ByteArrayOutputStream.writeBytes` -> `write(b, 0, len)`). Unit tests compile with `--release 17` and without Jabel. server-common compiles against Guava 21 and Gson 2.8.0, which every 1.16.5 platform ships (no `JsonParser.parseReader`, `JsonObject.keySet/isEmpty`).
-
-Build: Forge 1.16.5 with the official channel keeps MCP class names (`MatrixStack`, `util.math.BlockPos`), so ForgeGradle cannot compile the Mojang-named common sources. The whole build uses Architectury Loom 1.7.416 instead of Fabric Loom and ForgeGradle (`forge/gradle.properties` sets `loom.platform=forge`); Forge compiles the common sources with full Mojang names, generates the SRG refmap (`voxelmap-forge-forge-refmap.json`, injected into both mixin configs) and converts the access widener into the access transformer, so there is no hand-written `accesstransformer.cfg`.
-
-New stand-ins and replacements:
-
-| 1.16.5 code | replaces |
+| Stand-in | Replaces |
 | --- | --- |
-| `RenderPipeline` fixed-function setup | 1.17+ core shaders: texturing from the vertex format, alpha test (0 for GUI, 0.1 entity, 0.5 3D map), smooth shading, `Lighting.turnBackOn` for entity and 3D pipelines; GL modes instead of `VertexFormat.Mode` |
-| `Map3DRenderer`, `Map3DMesher.vertex` | the `voxelmap_map_3d` core shader: the shader's two-light diffuse term (world-space normals, 0.6 power, 0.4 ambient) is baked into the vertex colors when the tile is meshed; tile VBOs are drawn as `GL_QUADS` with `turnOnLightLayer` and the 3D lightmap bound on unit 2, the overlay unit, alpha cutout 0.5 and fog off |
-| `EntityMeshRenderer.drawLayer` | `setShaderColor` per layer: the color array is disabled and the layer color set as current color |
-| `RenderUtils.setupProjectionMatrix` | the 1.17 model view stack and projection setter: GL projection/model view stacks |
-| `RenderUtils.getTexture` | 1.17 `TextureManager.getTexture`, which registers a missing `SimpleTexture` |
-| `JomlMath.toMojang` / `load` | `Matrix4f.load`: widened `m00..m33`, Mojang copies via `setIdentity` + `multiply` |
-| `MeshData`, `ByteBufferBuilder` | read the pending `vertexCounts` draw state; 1.16 buffers are Java direct buffers, nothing to free |
-| `GuiPoseStack.setIdentity` / `mulPoseMatrix` | `PoseStack.setIdentity` / `mulPoseMatrix` (1.17) |
-| `SubmitPass.DisplayMode`, `drawInBatch8xOutline` | `Font.DisplayMode` and the 1.17 outline text |
-| `GuiScreenMinimap` renderables, `addRenderableWidget`, `removeWidget`, `clearWidgets` | the 1.17 screen widget lists; 1.16 screens only draw `buttons` |
-| `ModelPartAccess` + `MixinModelPart` | named model children and `PartPose`: children list and the position of the first `setPos` |
-| `forge/PathResourcePack` | Forge 40 `PathResourcePack` |
+| `legacy/*` (`PoseStack`, `Matrix4f`, `Matrix3f`, `Quaternion`, `Vector3f`, `Vector4f`, `RenderSystem`, `GlStateManager` (1.16 `_xxx` subset), `VertexConsumer`, `BufferBuilder`, `Tesselator`, `BufferUploader`, `VertexBuffer`, `VertexFormat`, `DefaultVertexFormat`, `RenderTarget`, `NativeImage`, `TextureUtil`, `DynamicTexture`, `Lighting`, `LightTexture`, `OverlayTexture`, `RenderType`, `MultiBufferSource`, `Window`) | `com.mojang.blaze3d.*`, `com.mojang.math.*` and the 1.16 render helpers. `PoseStack` is a software stack like 1.16; vertices get the pose in software, vanilla 1.12 draws (font, items, models) get it multiplied into the GL model view. `NativeImage` is int[] backed with the 1.16 ABGR layout. All state changes go through `GlStateManager` so its cache stays in sync. |
+| `gui/overridden/GuiScreenMinimap`, `Button`, `EditBox`, `AbstractSliderButton`, `AbstractWidget`, `AbstractSelectionList`, `GuiEventListener`, `ContainerEventHandler`, `Widget`, `ConfirmScreen`, `BooleanConsumer`, `GuiGraphics` | the 1.16 screen and widget API. `GuiScreenMinimap` extends `GuiScreen` and bridges `initGui/drawScreen/updateScreen/keyTyped/mouseClicked/mouseReleased/mouseClickMove/handleMouseInput/onGuiClosed` to `init/render/tick/keyPressed/charTyped/mouseClicked/mouseReleased/mouseDragged/mouseScrolled/removed`. Key codes are LWJGL 2. |
+| `entityrender/ModelPartAccess`, `entityrender/EntityTypes` | `MixinModelPart`/`AccessorAgeableListModel` and `EntityType`: icons walk 1.12 `ModelRenderer` trees; an entity type is its class, stored ids are 26.3 ids |
+| `persistent/Flattening`, `util/BlockStateParser`, `util/BiomeParser` | flattened block states and biome registry names (see Data compatibility) |
+| `forge/ForgeEvents` and friends | every mixin (none are left; 1.12.2 Forge has no Mixin) |
 
-## API mapping (1.18.2 -> 1.16.5)
+Text is `ITextComponent`, fonts are `FontRenderer`, world types are `World`/`WorldClient`/`Chunk`/`IBlockState`/`EnumFacing`/`EnumSkyBlock`, `FriendlyByteBuf` is `PacketBuffer`, and the world is 0..256 high.
 
-| 1.18.2 | 1.16.5 |
-| --- | --- |
-| `level.getMinBuildHeight()` | 0 |
-| `RenderSystem.setShader/setShaderTexture/setShaderColor` | fixed function, `TextureManager.bind`, `RenderSystem.color4f` |
-| `RenderSystem.assertOnRenderThread()` | `assertThread(RenderSystem::isOnRenderThread)` |
-| `GlStateManager.getBoundFramebuffer()` | `glGetInteger(GL_FRAMEBUFFER_BINDING)` |
-| `RenderTarget(useDepth)` | `RenderTarget(w, h, useDepth, onOsx)`; `VoxelMapRenderTarget` skips the buffers the super constructor would create |
-| `VertexBuffer()` + `drawWithShader` | `VertexBuffer(format)`, `setupBufferState(0)`, `draw(matrix, mode)` |
-| `VertexConsumer.color(int)` | `color(r, g, b, a)` |
-| `LightTexture.FULL_BRIGHT` | `LightTexture.pack(15, 15)` |
-| `HierarchicalModel`, `getChild`, `LayerDefinitions`, `SkullModelBase`, `CubeDeformation` | see the radar commit: `HeadedModel`, list parts, widened head fields, `new SlimeModel<>(0)`, `new HumanoidModel<>(1.0F)`, `SkullModel`/`HumanoidHeadModel`/`DragonHeadModel` |
-| `OwnableEntity` | `TamableAnimal` |
-| `Rabbit.TYPE_EVIL` | 99 |
-| `ItemStack.is`, `SkullBlockEntity.TAG_SKULL_OWNER`, `updateGameprofile(profile, callback)` | `getItem() ==`, `"SkullOwner"`, synchronous `updateGameprofile` on the background executor |
-| `Holder`, `getHolder`, `getBiome(pos).value()` | `getOptional`, `getBiome(pos)` |
-| `Style.withColor(int)` | `withColor(TextColor.fromRgb(int))` |
-| `NarrationElementOutput`, `updateNarration` | none |
-| `InputConstants.KEY_*`, `MOUSE_BUTTON_*` | `GLFW.GLFW_KEY_*`, `GLFW_MOUSE_BUTTON_*` |
-| `Mth.DEG_TO_RAD` | `(float) Math.PI / 180.0F` |
-| `isHoveredOrFocused()` | `isHovered()` (vanilla) / stand-in `isHoveredOrFocused` |
-| `LevelChunk.isClientLightReady()` | the published (not only queued) block light data of the chunk's highest section exists (widened `LayerLightEngine.storage` and `LayerLightSectionStorage.getDataLayer`). Light packets arrive before the chunk and block and sky light of one packet are applied in the same `runUpdates`; sky sections at full light have no data layer, so sky light cannot be checked the same way |
-| `Camera.getLeftVector()` | widened `left` |
-| `GameRenderer.getDepthFar()` | `getRenderDistance() * 4` |
-| `ClientLevelData.getHorizonHeight(level)` | `getHorizonHeight()` |
-| `Block.shouldRenderFace(state, getter, pos, dir, neighborPos)` | four arguments |
-| `Screenshot.grab(dir, name, target, callback)` | with window width and height |
-| `TextureUtil.writeAsPNG` | `NativeImage.downloadTexture` + `writeToFile` |
-| `ChunkStorage.upgradeChunkTag(..., Optional)`, `ServerChunkCache.tick(supplier, bool)`, `DimensionType.getStorageFolder(key, Path)` | 3 arguments, 1 argument, `File` |
-| GeckoLib 3.0.57 `renderers.geo.IGeoRenderer`, `RenderUtils.prepMatrixForBone` | 3.0.106: Forge `renderers.geo`, Fabric `renderer.geo` (found by name, called reflectively), `translate/moveToPivot/rotate/scale/moveBackFromPivot` |
-| Citadel `basic.BasicEntityModel` | `AdvancedEntityModel` (Citadel 1.8.1), reflective |
-| Fabric API 0.77 (`fabric-api` id), `registerBuiltinResourcePack(id, container, name, type)`, `listener.getPlayer()` | 0.42 (`fabric` id), without display name, `listener.player` |
-| Forge 40 `net.minecraftforge.network`, `ServerStartingEvent`, `ConfigGuiHandler`, `RegisterClientReloadListenersEvent`, `AddPackFindersEvent` | Forge 36 `net.minecraftforge.fml.network`, `FMLServerStartingEvent`, `ExtensionPoint.CONFIGGUIFACTORY`, `ReloadableResourceManager.registerReloadListener` and `PackRepository.addPackFinder` at mod construction |
+## Data compatibility (verified)
 
-World height, files and formats: 1.16.5 regions, LOD tiles, waypoints and settings use the same names, palettes (flattened 1.16 block and biome names) and layouts as 26.3. The singleplayer region backfill of `CachedRegion.loadAnvilData` checks for the pre-1.18 `Level`/`Sections` chunk NBT, so it never loads anything on 1.18+ and 26.3. 1.16 chunks still have that layout and it would load saved chunks into the integrated server and tick its chunk cache from a worker thread, so it is removed to behave like 26.3.
+- Region zips, LOD tiles (`lod/v3/<style hash>/<level>/<x>,<z>.png`, same `Objects.hash` style), `.v3d` column files, waypoints (`voxelmap/<server>.points`, `<save>/data/voxelmap/way.points`), `config/voxelmap.properties` and `config/voxelmap/data.json` use the 26.3 names, folders and keys. Dimension folders are `overworld`, `the_nether`, `the_end`; modded dimensions use the lower-cased `DimensionType` name, or `<name>_<id>` when several ids share one type.
+- Palettes hold 26.3 block state strings translated from 1.12 id:meta with `assets/voxelmap/flattening/blocks.txt` (generated from Mojang's DataFixer, see the old port's `tools/flattening`) and modern biome ids from `biomes.txt`. 1.12 states that map to the same modern state are collapsed before they get an id, so names stay unique. Mod blocks are written as `Block{modid:name}[meta=N]`. Stationary water and lava win over flowing ones when a modern name is read back.
+- Reading a 26.3 palette where two modern names map to one 1.12 state keeps the first id and rewrites the other ids in the data layers (`CompressibleMapData.remapIds`), so no pixel is lost.
+- Check 1.12.2 -> 26.3 (real 26.3 classes: `BlockStateParser`, `CompressibleMapData`, `ColumnRegion`, `TextUtils`, `Biomes`, settings keys of the three 26.3 settings managers) on the files of the GPU test run: 42 regions, 1369/1369 palette lines parse to an identical `toString`, all 174 biome lines are 26.3 biomes, 19118/19118 sampled cells decode with a state, 42 `.v3d` files with 2970 palette states and 19556 chunks load, 4 waypoints parse, 91/91 settings keys are known to 26.3.
+- Check 26.3 -> 1.12.2 (1.12.2 classes, offline after `Bootstrap.register()`) on 40 regions written in the 26.3 format by the 1.16.5 port: 2049/2049 palette lines and 228/228 biome lines resolve, 604 duplicate ids remapped, 23707/23707 sampled cells decode. The 26.3-format waypoint file of the test is read and rewritten by the client.
 
-Not available on 1.16.5 and skipped: the 3D map fog (fixed-function fog is turned off, the shader had fog disabled too), named model children for modded entity models (the fallback draws the whole model), pack display names on Fabric (Fabric API 0.42), plus everything 1.18.2 already skipped. Mobs added after 1.16 (axolotl, goat, glow squid and later) do not exist; their icon configs stay unused.
+## Platform differences
+
+- Key bindings: `KeyBinding` + `ClientRegistry`, stored in `options.txt`; the 26.3 key lines in `voxelmap.properties` are kept unchanged.
+- HUD: `RenderGameOverlayEvent.Post` (BOSSHEALTH, ALL as fallback); in-world waypoints on `RenderWorldLastEvent`; camera spin on `EntityViewRenderEvent.CameraSetup`; block and light changes through an `IWorldEventListener` on each client world; scoreboard move by drawing the vanilla sidebar shifted through reflection.
+- Pre-load migration hook: `Minecraft.saveLoader` is wrapped; `canLoadWorld` runs on the main thread before the integrated server starts (world list only) and resumes through `FMLClientHandler.tryLoadExistingWorld`.
+- Shutdown: no client stopping event; `Minecraft.running` is watched at render tick end.
+- Reflection always tries the SRG and the MCP name (`forge/ForgeReflection`).
+- Networking: channels `voxelmap:settings`, `voxelmap:overlay`, `voxelmap:icons`, `worldinfo:world_id` (all within the 20 character limit of 1.12, unchanged by ViaBackwards); byte formats as 26.3. The dedicated Forge server and the Bukkit 1.12.2 plugin serve settings, overlays, icons and live players through `server-common` (Gson 2.8.0 shaded and relocated in the plugin, Bukkit ships 2.2.4).
+- The legacy resource pack `voxelmap_legacy` is offered in the resource pack screen (pack format 3), not forced on. Waypoint icons are listed by scanning the mod jar (1.12 cannot list resources).
+- Lang files: master's `lang/*.json` are converted to lower-case `lang/*.lang` at build time (`convertLang` in `forge/build.gradle.kts`).
+- Screen backgrounds: the existing `voxelmap:shaders/post/menu_blur.json` runs unchanged as a 1.12 `ShaderGroup`, plus the 0x40000000 darken; a dark gradient without a world; no dirt.
+- 3D world map: works; tiles are drawn from 1.12 VBOs/client arrays with baked lighting like 1.16.5, block models come from the 1.12 model shapes (plain state, not world-resolved: fences and walls mesh in their default shape).
+
+## Not available on 1.12.2
+
+Custom mouse cursors (LWJGL 2 has none), widget narration, Iris/VulkanMod hooks, the hurt tint of mob icons (no overlay texture), Retina scaling (LWJGL 2 reports no separate framebuffer size), RGB chat colours (nearest formatting colour), mobs added after 1.12 (their icon configs stay unused; horse, villager and tropical fish variant factories are gone because 1.12 textures already contain markings and professions), Alex's Mobs and Citadel (no 1.12 versions; the compat classes stay inert); GeckoLib 3 for 1.12 is supported reflectively. Distant waypoint signs are pulled in to the 1.12 far plane.
 
 ## Build
 
-Minecraft 1.16.5, Java 8 bytecode, Architectury Loom 1.7.416 (Fabric and Forge), Gradle 8.10.2, Forge 36.2.42, Fabric loader 0.16.14, Fabric API 0.42.0+1.16, Mod Menu 1.16.23, Shadow 8.3.9, JOML 1.10.5 (shaded, relocated), GeckoLib 3.0.106 (Forge `geckolib-forge-1.16.5` for Forge, Fabric `geckolib-fabric-1.16.5` for common; its `GeoProjectilesRenderer` is stripped before remapping because Mojang names give it two `getTextureLocation` methods), Paper API `com.destroystokyo.paper:paper-api:1.16.5-R0.1-SNAPSHOT`, Jabel 1.0.2-GTNH. Forge has a Java 8 toolchain, compiles with javac 17.
+Minecraft 1.12.2, Forge 14.23.5.2847 (the newest build Essential Loom can read; the jar runs on 2860), MCP stable_39-1.12, `gg.essential.loom` 0.10.0.5 on Gradle 8.8, javac 17 + Jabel with `--release 8`, Java 8 runtime, Shadow 8.3.9, JOML 1.10.5 and VoxelConfig shaded and relocated. `common/` has no Gradle project: `forge/` compiles `common`, `server-common` and `forge` sources and runs `common/src/test` on JDK 17; `bukkit/` builds the Spigot 1.12.2 plugin. `JAVA_HOME` must point at the JDK 21 in `~/.gradle/jdks` (newer system Java breaks Gradle 8.8). `./gradlew --no-daemon build` writes `build/libs/voxelmap-forge-1.12.2-1.17.0.jar` and `voxelmap-bukkit-1.12.2-1.17.0.jar` and runs 64 + 30 unit tests. Release name `1.12.2-1.17.0`, metadata `[1.12.2]` only.
 
-Release name `1.16.5-1.17.0`: no 1.16.x VoxelMap-Updated release exists; it sorts after old 1.16.x names like `1.16.5-1.10.x`. Metadata allows only 1.16.5: Fabric `"minecraft": "1.16.5"` and `"fabric": ">=0.42.0"`, Forge `[1.16.5]` with Forge and loader `[36,)`. `pack.mcmeta` files use `pack_format` 6. CI checks out VoxelConfig at `backport/1.16.5` and installs JDK 8 too.
-
-## VoxelConfig
-
-Worktree `/home/tobi/Documents/git/VoxelConfig-1.16.5`, branch `backport/1.16.5` on top of VoxelConfig `backport/1.18.2`, published as `de.voxelmap:voxelconfig-mc1.16.5:1.0.2` (`./gradlew publishToMavenLocal`). Changes: Java 8 bytecode with Jabel, `addButton`/`addWidget` and a manually rendered options list, no narration, GLFW key constants, log4j instead of slf4j.
-
-## Toolchain
-
-- JDK 21 for Gradle (`JAVA_HOME=~/.gradle/jdks/eclipse_adoptium-21-amd64-linux.2`), JDK 17 compiler, JDK 8 (`~/.gradle/jdks/temurin-8-amd64-linux.2`) for running.
-- `./gradlew --no-daemon build` builds all loaders into `build/libs` and runs the unit tests (64 + 30).
-- Minecraft 1.16.5 sources: `genSourcesWithVineflower` in the VoxelConfig worktree.
-
-## Review
-
-Codex reviewed the 1.18.2 -> 1.16.5 diff once. Fixed: the region backfill (see above), the light readiness check accepted queued, not yet applied light packets, the fixed-function 3D map lighting moved with pan and zoom (light directions were transformed with w = 1 and normals scaled by the view), and `PathResourcePack` threw `UnsupportedOperationException` instead of `FileNotFoundException` for missing files in the mod jar. Not changed: GL state left by `RenderPipeline.clear` (alpha test enabled with the default function, flat shading, lighting off; vanilla 1.16 render types set these themselves), the off-thread `SkullBlockEntity.updateGameprofile` (it only touches `GameProfileCache` for player heads without a complete profile, which 1.16 servers fill in), Y = 0 waypoints using the unknown-height fallback (master does the same at the minimum build height) and animated child rotations in radar icons (1.16 has no baked default pose; only positions are reset).
+VoxelConfig: `/home/tobi/Documents/git/VoxelConfig-1.12.2`, branch `backport/1.12.2` on top of VoxelConfig `backport/1.16.5`, published as `de.voxelmap:voxelconfig-mc1.12.2:1.0.2` (`./gradlew publishToMavenLocal`, the dev jar with MCP names; VoxelMap shades and remaps it).
 
 ## Test setup
 
-Fabric dev server (seed 1234567, port 25761, RCON 25762) and the Fabric dev client both on Java 8, client in headless gamescope on the GPU. 1.16.5 disables multiplayer when the privileges request returns 401 for the fake access token, so the client gets `--proxyHost 127.0.0.1 --proxyPort 9`: authlib cannot connect, falls back to offline social interactions and `--server` works. Waypoints file `voxelmap/127.0.0.1~colon~25761.points`, Nether hop before the LOD shots.
+Forge dev server (`forge/build/launch_server.txt` from `:forge:writeLaunch`, online-mode off, port 25771, RCON 25772, seed 1234567) and the dev client in `gamescope --backend headless -W 1280 -H 720` on the GPU, Java 8, `ALSOFT_DRIVERS=null`, driven with RCON and XTest. In dev the resources must live in the classes directory (`output.setResourcesDir`), otherwise FML's mod resource pack finds no assets. 1.12 RCON runs commands on its own thread: `kill @e` crashed the server with a `ConcurrentModificationException` in `EntityTracker`, so the test avoids it. The dimension hop uses `/forge setdimension`. At 1280x720 1.12 picks GUI scale 3, so toolbar positions differ from the 1.16.5 scripts (3D toggle at 42,168 px).
 
-The Architectury Loom Forge dev client of 1.16.5 crashes in vanilla model baking (`NoSuchMethodError Transformation.func_227987_b_`), so Forge is tested with the release jar in a real Forge 36.2.42 client installed by the Forge installer (`--installClient`), launched through `cpw.mods.modlauncher.Launcher` on Java 8 with the vanilla libraries from the version JSON.
+## Review
+
+Codex reviewed the 1.16.5 -> 1.12.2 diff once. Fixed: duplicate ids when reading 26.3 palettes (remap instead of `forcePut`), stationary lava/water read back as flowing, fog mask and cave slice textures leaking a GL texture on every update (1.12 `TextureManager.loadTexture` does not delete the old one), an unreleased Netty copy per received payload. Not changed: world map workers read loaded chunks from `ChunkProviderClient` (an 8192-entry fastutil map that does not rehash below render distance 39; a missed lookup only skips the chunk until the next pass), workers calling baked-model code during a resource reload (as in 26.3), mod blocks written with a synthetic `meta` property (26.3 ignores unknown blocks; collisions only affect mod blocks that also exist on 26.3), dimension names changing when a mod registers a second dimension of the same type (inherited from the old port), clients without framebuffer objects (26.3 requires them too).

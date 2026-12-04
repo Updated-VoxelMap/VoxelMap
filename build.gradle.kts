@@ -1,21 +1,19 @@
 plugins {
     id("java")
-    id("dev.architectury.loom") version ("1.7.416") apply (false)
+    id("gg.essential.loom") version ("0.10.0.+") apply (false)
+    id("dev.architectury.architectury-pack200") version ("0.1.3") apply (false)
     id("com.gradleup.shadow") version ("8.3.9") apply (false)
 }
 
-val minecraftVersion by extra { "1.16.5" }
-val forgeVersion by extra { "36.2.42" }
-val fabricVersion by extra { "0.16.14" }
-val fabricApiVersion by extra { "0.42.0+1.16" }
-val modMenuVersion by extra { "1.16.23" }
-val paperApiVersion by extra { "1.16.5-R0.1-SNAPSHOT" }
+val minecraftVersion by extra { "1.12.2" }
+val forgeVersion by extra { "14.23.5.2847" }
+val mcpMappings by extra { "39-1.12" }
+val spigotApiVersion by extra { "1.12.2-R0.1-SNAPSHOT" }
 val voxelConfigVersion by extra { "1.0.2" }
 val jomlVersion by extra { "1.10.5" }
-val geckolibVersion by extra { "3.0.106" }
 val voxelMapVersion by extra { "1.17.0" }
 
-val fullVersion by extra { "1.16.5-${voxelMapVersion}" }
+val fullVersion by extra { "1.12.2-${voxelMapVersion}" }
 
 allprojects {
     apply(plugin = "java")
@@ -37,18 +35,12 @@ subprojects {
         mavenLocal()
         mavenCentral()
         maven {
-            name = "papermc"
-            url = uri("https://repo.papermc.io/repository/maven-public/")
+            url = uri("https://hub.spigotmc.org/nexus/content/repositories/snapshots/")
+            content {
+                includeGroup("org.spigotmc")
+                includeGroup("org.bukkit")
+            }
         }
-        maven {
-            name = "Geckolib Maven"
-            url = uri("https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/")
-        }
-        maven {
-            name = "Brokkonaut"
-            url = uri("https://www.iani.de/nexus/content/groups/public/")
-        }
-        maven { url = uri("https://api.modrinth.com/maven") }
         maven("https://nexus.gtnewhorizons.com/repository/public/") {
             content { includeGroup("com.github.GTNewHorizons") }
         }

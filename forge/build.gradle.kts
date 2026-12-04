@@ -1,16 +1,17 @@
+import groovy.json.JsonSlurper
+
 plugins {
     id("java")
-    id("idea")
-    id("dev.architectury.loom")
+    id("gg.essential.loom")
+    id("dev.architectury.architectury-pack200")
     id("com.gradleup.shadow")
 }
 
 val minecraftVersion: String by rootProject.extra
 val forgeVersion: String by rootProject.extra
+val mcpMappings: String by rootProject.extra
 val voxelConfigVersion: String by rootProject.extra
 val jomlVersion: String by rootProject.extra
-val geckolibVersion: String by rootProject.extra
-
 val fullVersion: String by rootProject.extra
 
 base {
@@ -21,100 +22,153 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(8)
 
 val shade: Configuration by configurations.creating
 
-configurations.named("compileOnly") {
+configurations.named("implementation") {
     extendsFrom(shade)
 }
 
-configurations.named("localRuntime") {
-    extendsFrom(shade)
+sourceSets {
+    main {
+        java.srcDir("../common/src/main/java")
+        java.srcDir("../server-common/src/main/java")
+        resources.srcDir("../common/src/main/resources")
+        resources.srcDir("../server-common/src/main/resources")
+        output.setResourcesDir(java.classesDirectory)
+    }
+    test {
+        java.srcDir("../common/src/test/java")
+        resources.srcDir("../common/src/test/resources")
+    }
 }
 
 dependencies {
     minecraft("com.mojang:minecraft:${minecraftVersion}")
-    mappings(loom.officialMojangMappings())
+    mappings("de.oceanlabs.mcp:mcp_stable:${mcpMappings}")
     forge("net.minecraftforge:forge:${minecraftVersion}-${forgeVersion}")
 
-    shade("de.voxelmap:voxelconfig-mc1.16.5:${voxelConfigVersion}")
+    shade("de.voxelmap:voxelconfig-mc1.12.2:${voxelConfigVersion}")
     shade("org.joml:joml:${jomlVersion}")
-    modCompileOnly("software.bernie.geckolib:geckolib-forge-1.16.5:${geckolibVersion}")
+
+    testImplementation(platform("org.junit:junit-bom:5.10.3"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 loom {
-    accessWidenerPath.set(project(":common").file("src/main/resources/voxelmap.accesswidener"))
-
-    forge {
-        convertAccessWideners.set(true)
-        extraAccessWideners.add("voxelmap.accesswidener")
-        mixinConfigs("mixin.voxelmap.json", "mixin.voxelmap.forge.json")
-    }
-
-    runs {
+    runConfigs {
         named("client") {
-            client()
-            configName = "Forge Client"
             runDir("run")
         }
         named("server") {
-            server()
-            configName = "Forge Server"
             runDir("run-server")
+        }
+    }
+    forge {
+        pack200Provider.set(dev.architectury.pack200.java.Pack200Adapter())
+    }
+}
+
+val langDir = layout.buildDirectory.dir("generated/lang")
+
+val convertLang by tasks.registering {
+    val source = rootProject.file("common/src/main/resources/assets/voxelmap/lang")
+    inputs.dir(source)
+    outputs.dir(langDir)
+    doLast {
+        val out = langDir.get().dir("assets/voxelmap/lang").asFile
+        out.deleteRecursively()
+        out.mkdirs()
+        source.listFiles { f -> f.name.endsWith(".json") }!!.forEach { file ->
+            @Suppress("UNCHECKED_CAST")
+            val entries = JsonSlurper().parse(file, "UTF-8") as Map<String, Any?>
+            val name = file.name.removeSuffix(".json")
+            val text = entries.entries.joinToString("\n", postfix = "\n") { (key, value) ->
+                key + "=" + value.toString().replace("\n", "\\n")
+            }
+            out.resolve("$name.lang").writeText(text, Charsets.UTF_8)
         }
     }
 }
 
 tasks {
-    named<JavaCompile>("compileJava") {
-        val commonMain = project(":common").sourceSets.main.get()
-        val serverCommonMain = project(":server-common").sourceSets.main.get()
-        source(commonMain.java.srcDirs)
-        source(serverCommonMain.java.srcDirs)
-    }
-
     processResources {
-        val commonMain = project(":common").sourceSets.main.get()
-        val serverCommonMain = project(":server-common").sourceSets.main.get()
-        from(commonMain.resources.srcDirs) {
-            duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-        }
-        from(serverCommonMain.resources.srcDirs) {
-            duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-        }
-
+        dependsOn(convertLang)
+        from(langDir)
+        exclude("assets/voxelmap/lang/*.json")
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
         inputs.property("version", fullVersion)
-        filesMatching("META-INF/mods.toml") {
-            expand(mapOf("version" to fullVersion))
-        }
-        val refmap = "${base.archivesName.get()}-forge-refmap.json"
-        filesMatching(listOf("mixin.voxelmap.json", "mixin.voxelmap.forge.json")) {
-            filter { line -> line.replace("\"package\":", "\"refmap\": \"$refmap\",\n  \"package\":") }
+        filesMatching("mcmod.info") {
+            expand(mapOf("version" to fullVersion, "minecraftVersion" to minecraftVersion))
         }
     }
 
     jar {
         archiveClassifier.set("slim")
+        destinationDirectory.set(layout.buildDirectory.dir("intermediates"))
     }
 
     shadowJar {
         archiveClassifier.set("dev-shadow")
+        destinationDirectory.set(layout.buildDirectory.dir("intermediates"))
         configurations = listOf(shade)
         relocate("de.voxelmap.voxelconfig", "com.mamiyaotaru.voxelmap.shadow.voxelconfig")
         relocate("org.joml", "com.mamiyaotaru.voxelmap.shadow.joml")
         duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-        from(rootDir.resolve("LICENSE.md"))
         exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "META-INF/maven/**", "module-info.class")
     }
 
-    remapJar {
-        inputFile.set(shadowJar.flatMap { it.archiveFile })
+    named<net.fabricmc.loom.task.RemapJarTask>("remapJar") {
+        input.set(shadowJar.flatMap { it.archiveFile })
+        dependsOn(shadowJar)
         archiveClassifier.set("")
-        destinationDirectory = rootDir.resolve("build").resolve("libs")
+        destinationDirectory.set(rootDir.resolve("build").resolve("libs"))
     }
 
-    compileTestJava {
-        enabled = false
+    assemble {
+        dependsOn("remapJar")
+    }
+
+    processTestResources {
+        from(rootProject.file("common/src/main/resources")) {
+            include("assets/voxelmap/lang/*.json")
+        }
     }
 
     test {
-        enabled = false
+        useJUnitPlatform()
+        javaLauncher.set(project.javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) })
+    }
+}
+
+tasks.register<JavaExec>("runVm") {
+    val rc = tasks.named<JavaExec>("runClient").get()
+    dependsOn(rc.dependsOn)
+    classpath = rc.classpath
+    @Suppress("DEPRECATION")
+    mainClass.set((rc as net.fabricmc.loom.task.AbstractRunTask).getMain())
+    jvmArgs = rc.jvmArgs
+    args = rc.args
+    workingDir = file("run")
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(8)) })
+    val cfg = net.fabricmc.loom.task.AbstractRunTask::class.java.getDeclaredField("config").apply { isAccessible = true }.get(rc) as net.fabricmc.loom.configuration.ide.RunConfig
+    environment(cfg.envVariables)
+}
+
+tasks.register("writeLaunch") {
+    dependsOn("classes", "downloadAssets")
+    doLast {
+        val java = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(8)) }.get().executablePath.asFile.absolutePath
+        for (side in listOf("client", "server")) {
+            val rc = tasks.named<JavaExec>("run" + side.replaceFirstChar { it.uppercase() }).get() as net.fabricmc.loom.task.AbstractRunTask
+            val cmd = listOf(java) + rc.jvmArgs!! + listOf("-cp", rc.classpath.asPath, rc.getMain()) + rc.args!!
+            layout.buildDirectory.file("launch_$side.txt").get().asFile.writeText(cmd.joinToString("\n"))
+        }
+    }
+}
+
+tasks.register("writeClasspath") {
+    doLast {
+        layout.buildDirectory.file("compile_classpath.txt").get().asFile.writeText(sourceSets.main.get().compileClasspath.asPath)
+        layout.buildDirectory.file("test_classpath.txt").get().asFile.writeText(sourceSets.test.get().compileClasspath.asPath)
+        layout.buildDirectory.file("processor_path.txt").get().asFile.writeText(sourceSets.main.get().annotationProcessorPath.asPath)
     }
 }

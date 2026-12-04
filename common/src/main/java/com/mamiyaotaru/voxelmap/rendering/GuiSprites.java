@@ -25,7 +25,7 @@ public final class GuiSprites {
     }
 
     public static ResourceLocation spriteTexture(ResourceLocation sprite) {
-        return new ResourceLocation(sprite.getNamespace(), "textures/gui/sprites/" + sprite.getPath() + ".png");
+        return new ResourceLocation(sprite.getResourceDomain(), "textures/gui/sprites/" + sprite.getResourcePath() + ".png");
     }
 
     @Desugar

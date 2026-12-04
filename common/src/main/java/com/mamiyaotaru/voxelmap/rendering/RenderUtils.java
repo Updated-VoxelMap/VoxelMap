@@ -159,7 +159,7 @@ public class RenderUtils {
                 RenderSystem.clearDepth(clearDepth);
                 mask |= GL11.GL_DEPTH_BUFFER_BIT;
             }
-            RenderSystem.clear(mask, Minecraft.IS_RUNNING_ON_MAC);
+            RenderSystem.clear(mask, Minecraft.isRunningOnMac);
         }
         return previous;
     }

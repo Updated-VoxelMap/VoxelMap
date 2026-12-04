@@ -101,16 +101,8 @@ public final class RenderSystem {
 		net.minecraft.client.renderer.GlStateManager.disableBlend();
 	}
 
-	public static void blendFunc(GlStateManager.SourceFactor source, GlStateManager.DestFactor dest) {
-		net.minecraft.client.renderer.GlStateManager.blendFunc(source.value, dest.value);
-	}
-
 	public static void blendFunc(int source, int dest) {
 		net.minecraft.client.renderer.GlStateManager.blendFunc(source, dest);
-	}
-
-	public static void blendFuncSeparate(GlStateManager.SourceFactor source, GlStateManager.DestFactor dest, GlStateManager.SourceFactor sourceAlpha, GlStateManager.DestFactor destAlpha) {
-		net.minecraft.client.renderer.GlStateManager.tryBlendFuncSeparate(source.value, dest.value, sourceAlpha.value, destAlpha.value);
 	}
 
 	public static void blendFuncSeparate(int source, int dest, int sourceAlpha, int destAlpha) {
@@ -118,7 +110,7 @@ public final class RenderSystem {
 	}
 
 	public static void defaultBlendFunc() {
-		blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+		blendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
 	}
 
 	public static void enableFog() {
@@ -162,7 +154,7 @@ public final class RenderSystem {
 	}
 
 	public static void texParameter(int target, int name, int value) {
-		net.minecraft.client.renderer.GlStateManager.glTexParameteri(target, name, value);
+		org.lwjgl.opengl.GL11.glTexParameteri(target, name, value);
 	}
 
 	public static void deleteTexture(int texture) {
@@ -265,15 +257,15 @@ public final class RenderSystem {
 	}
 
 	public static void drawArrays(int mode, int first, int count) {
-		net.minecraft.client.renderer.GlStateManager.glDrawArrays(mode, first, count);
+		org.lwjgl.opengl.GL11.glDrawArrays(mode, first, count);
 	}
 
 	public static void lineWidth(float width) {
-		net.minecraft.client.renderer.GlStateManager.glLineWidth(width);
+		org.lwjgl.opengl.GL11.glLineWidth(width);
 	}
 
 	public static void pixelStore(int name, int value) {
-		net.minecraft.client.renderer.GlStateManager.glPixelStorei(name, value);
+		org.lwjgl.opengl.GL11.glPixelStorei(name, value);
 	}
 
 	public static int maxSupportedTextureSize() {
@@ -287,18 +279,18 @@ public final class RenderSystem {
 		net.minecraft.client.renderer.GlStateManager.enableLight(1);
 		Vector4f direction0 = new Vector4f(light0);
 		direction0.transform(matrix);
-		net.minecraft.client.renderer.GlStateManager.glLight(GL11.GL_LIGHT0, GL11.GL_POSITION, lightBuffer(direction0.x(), direction0.y(), direction0.z(), 0.0F));
-		net.minecraft.client.renderer.GlStateManager.glLight(GL11.GL_LIGHT0, GL11.GL_DIFFUSE, lightBuffer(0.6F, 0.6F, 0.6F, 1.0F));
-		net.minecraft.client.renderer.GlStateManager.glLight(GL11.GL_LIGHT0, GL11.GL_AMBIENT, lightBuffer(0.0F, 0.0F, 0.0F, 1.0F));
-		net.minecraft.client.renderer.GlStateManager.glLight(GL11.GL_LIGHT0, GL11.GL_SPECULAR, lightBuffer(0.0F, 0.0F, 0.0F, 1.0F));
+		org.lwjgl.opengl.GL11.glLight(GL11.GL_LIGHT0, GL11.GL_POSITION, lightBuffer(direction0.x(), direction0.y(), direction0.z(), 0.0F));
+		org.lwjgl.opengl.GL11.glLight(GL11.GL_LIGHT0, GL11.GL_DIFFUSE, lightBuffer(0.6F, 0.6F, 0.6F, 1.0F));
+		org.lwjgl.opengl.GL11.glLight(GL11.GL_LIGHT0, GL11.GL_AMBIENT, lightBuffer(0.0F, 0.0F, 0.0F, 1.0F));
+		org.lwjgl.opengl.GL11.glLight(GL11.GL_LIGHT0, GL11.GL_SPECULAR, lightBuffer(0.0F, 0.0F, 0.0F, 1.0F));
 		Vector4f direction1 = new Vector4f(light1);
 		direction1.transform(matrix);
-		net.minecraft.client.renderer.GlStateManager.glLight(GL11.GL_LIGHT1, GL11.GL_POSITION, lightBuffer(direction1.x(), direction1.y(), direction1.z(), 0.0F));
-		net.minecraft.client.renderer.GlStateManager.glLight(GL11.GL_LIGHT1, GL11.GL_DIFFUSE, lightBuffer(0.6F, 0.6F, 0.6F, 1.0F));
-		net.minecraft.client.renderer.GlStateManager.glLight(GL11.GL_LIGHT1, GL11.GL_AMBIENT, lightBuffer(0.0F, 0.0F, 0.0F, 1.0F));
-		net.minecraft.client.renderer.GlStateManager.glLight(GL11.GL_LIGHT1, GL11.GL_SPECULAR, lightBuffer(0.0F, 0.0F, 0.0F, 1.0F));
+		org.lwjgl.opengl.GL11.glLight(GL11.GL_LIGHT1, GL11.GL_POSITION, lightBuffer(direction1.x(), direction1.y(), direction1.z(), 0.0F));
+		org.lwjgl.opengl.GL11.glLight(GL11.GL_LIGHT1, GL11.GL_DIFFUSE, lightBuffer(0.6F, 0.6F, 0.6F, 1.0F));
+		org.lwjgl.opengl.GL11.glLight(GL11.GL_LIGHT1, GL11.GL_AMBIENT, lightBuffer(0.0F, 0.0F, 0.0F, 1.0F));
+		org.lwjgl.opengl.GL11.glLight(GL11.GL_LIGHT1, GL11.GL_SPECULAR, lightBuffer(0.0F, 0.0F, 0.0F, 1.0F));
 		net.minecraft.client.renderer.GlStateManager.shadeModel(GL11.GL_FLAT);
-		net.minecraft.client.renderer.GlStateManager.glLightModel(GL11.GL_LIGHT_MODEL_AMBIENT, lightBuffer(0.4F, 0.4F, 0.4F, 1.0F));
+		org.lwjgl.opengl.GL11.glLightModel(GL11.GL_LIGHT_MODEL_AMBIENT, lightBuffer(0.4F, 0.4F, 0.4F, 1.0F));
 		net.minecraft.client.renderer.GlStateManager.popMatrix();
 	}
 

@@ -21,8 +21,8 @@ import com.mamiyaotaru.voxelmap.legacy.MultiBufferSource;
 import com.mamiyaotaru.voxelmap.legacy.RenderType;
 import com.mamiyaotaru.voxelmap.legacy.Tesselator;
 import net.minecraft.client.renderer.OpenGlHelper;
-import net.minecraft.util.text.ITextComponent;
-import net.minecraft.util.text.TextComponentString;
+import net.minecraft.util.IChatComponent;
+import net.minecraft.util.ChatComponentText;
 import org.lwjgl.opengl.GL11;
 import org.joml.Matrix4f;
 import org.joml.Vector4fc;
@@ -135,26 +135,26 @@ public class SubmitPass implements AutoCloseable {
     }
 
     public void submitCenteredText(Matrix4f matrix, String text, float x, float y, float z, int color, boolean shadow) {
-        submitCenteredText(matrix, new TextComponentString(text == null ? "" : text), x, y, z, color, shadow);
+        submitCenteredText(matrix, new ChatComponentText(text == null ? "" : text), x, y, z, color, shadow);
     }
 
-    public void submitCenteredText(Matrix4f matrix, ITextComponent text, float x, float y, float z, int color, boolean shadow) {
-        submitText(matrix, text, x - Minecraft.getMinecraft().fontRenderer.getStringWidth(text.getFormattedText()) / 2.0F, y, z, color, shadow);
+    public void submitCenteredText(Matrix4f matrix, IChatComponent text, float x, float y, float z, int color, boolean shadow) {
+        submitText(matrix, text, x - Minecraft.getMinecraft().fontRendererObj.getStringWidth(text.getFormattedText()) / 2.0F, y, z, color, shadow);
     }
 
     public void submitText(Matrix4f matrix, String text, float x, float y, float z, int color, boolean shadow) {
-        submitText(matrix, new TextComponentString(text == null ? "" : text), x, y, z, color, shadow);
+        submitText(matrix, new ChatComponentText(text == null ? "" : text), x, y, z, color, shadow);
     }
 
-    public void submitText(Matrix4f matrix, ITextComponent text, float x, float y, float z, int color, boolean shadow) {
+    public void submitText(Matrix4f matrix, IChatComponent text, float x, float y, float z, int color, boolean shadow) {
         submitText(matrix, x, y, z, text, shadow, DisplayMode.NORMAL, LightTexture.pack(15, 15), color, 0x00000000, 0x00000000);
     }
 
     public void submitText(Matrix4f matrix, float x, float y, float z, String text, boolean shadow, DisplayMode displayMode, int light, int color, int backgroundColor, int outlineColor) {
-        submitText(matrix, x, y, z, new TextComponentString(text == null ? "" : text), shadow, displayMode, light, color, backgroundColor, outlineColor);
+        submitText(matrix, x, y, z, new ChatComponentText(text == null ? "" : text), shadow, displayMode, light, color, backgroundColor, outlineColor);
     }
 
-    public void submitText(Matrix4f matrix, float x, float y, float z, ITextComponent text, boolean shadow, DisplayMode displayMode, int light, int color, int backgroundColor, int outlineColor) {
+    public void submitText(Matrix4f matrix, float x, float y, float z, IChatComponent text, boolean shadow, DisplayMode displayMode, int light, int color, int backgroundColor, int outlineColor) {
         com.mamiyaotaru.voxelmap.legacy.Matrix4f pose = asPoseStack(matrix, x, y, z).last().pose().copy();
         getSubmit().texts.add(new TextSubmit(pose, 0.0F, 0.0F, text.getFormattedText(), shadow, displayMode, light, color, backgroundColor, outlineColor));
     }
@@ -215,7 +215,7 @@ public class SubmitPass implements AutoCloseable {
 
     public void flush() {
         if (!submitsPerOrder.isEmpty()) {
-            FontRenderer font = Minecraft.getMinecraft().fontRenderer;
+            FontRenderer font = Minecraft.getMinecraft().fontRendererObj;
             int[] previousTarget = RenderUtils.beginTarget(target, null, 1.0);
             try {
                 for (Collection collection : submitsPerOrder.values()) {

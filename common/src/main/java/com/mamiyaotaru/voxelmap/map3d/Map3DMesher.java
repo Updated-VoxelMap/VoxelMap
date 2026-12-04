@@ -1,5 +1,7 @@
 package com.mamiyaotaru.voxelmap.map3d;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
+import com.mamiyaotaru.voxelmap.legacy.BakedQuads;
 import com.github.bsideup.jabel.Desugar;
 import com.mamiyaotaru.voxelmap.rendering.ByteBufferBuilder;
 import com.mamiyaotaru.voxelmap.rendering.MeshData;
@@ -42,18 +44,16 @@ import net.minecraft.client.renderer.BlockModelShapes;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import com.mamiyaotaru.voxelmap.legacy.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.renderer.block.model.IBakedModel;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.resources.model.IBakedModel;
+import net.minecraft.util.BlockPos;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.block.material.Material;
 import com.mamiyaotaru.voxelmap.util.ARGB;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.world.biome.Biome;
+import net.minecraft.util.MathHelper;
+import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.block.Block;
-import net.minecraft.init.Biomes;
 import net.minecraft.init.Blocks;
 import net.minecraft.block.BlockLiquid;
-import net.minecraft.util.EnumBlockRenderType;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.world.WorldType;
 import net.minecraftforge.fluids.IFluidBlock;
@@ -67,7 +67,7 @@ public final class Map3DMesher {
     private static final int OPEN_SKY = LightTexture.pack(0, 15);
     private static final ThreadLocal<ArrayDeque<Dense>> SPARE = ThreadLocal.withInitial(ArrayDeque::new);
     private static final IBlockState AIR = BlockRepository.air.getDefaultState();
-    private static final IBlockState SOLID = Blocks.STONE.getDefaultState();
+    private static final IBlockState SOLID = Blocks.stone.getDefaultState();
     private static final int CANOPY = 4;
 
     private static final Set<Block> failedBlocks = ConcurrentHashMap.newKeySet();
@@ -100,7 +100,7 @@ public final class Map3DMesher {
     private int tintColor;
     private final Map<IBlockState, Integer> colorCache = new IdentityHashMap<>();
     private final Map<IBlockState, Integer> baseColorCache = new IdentityHashMap<>();
-    private final Map<IBlockState, Map<Biome, Integer>> biomeColorCache = new IdentityHashMap<>();
+    private final Map<IBlockState, Map<BiomeGenBase, Integer>> biomeColorCache = new IdentityHashMap<>();
     private final BlockModelShapes models;
     private final FaceGetter faceGetter = new FaceGetter();
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -215,7 +215,7 @@ public final class Map3DMesher {
                 int worldZ = chunkZ * 16 + localZ;
                 for (int y = Math.min(dense.maxY, this.cutY), minY = this.surfaceOnly ? Math.max(dense.minY, this.litFloor(dense, worldX, worldZ)) : Math.max(dense.minY, this.wallFloorY); y >= minY; y--) {
                     IBlockState state = dense.state(localX, y, localZ);
-                    if (state.getMaterial() == Material.AIR) {
+                    if (state.getBlock().getMaterial() == Material.air) {
                         continue;
                     }
                     if (fluids) {
@@ -224,7 +224,7 @@ public final class Map3DMesher {
                         }
                         continue;
                     }
-                    if (isFluid(state) || state.getRenderType() != EnumBlockRenderType.MODEL) {
+                    if (isFluid(state) || state.getBlock().getRenderType() != 3) {
                         continue;
                     }
                     try {
@@ -244,8 +244,8 @@ public final class Map3DMesher {
     private int litFloor(Dense dense, int x, int z) {
         int floor = dense.firstLit[(z & 15) * 16 + (x & 15)] - 1;
         for (EnumFacing direction : EnumFacing.Plane.HORIZONTAL) {
-            int nx = x + direction.getXOffset();
-            int nz = z + direction.getZOffset();
+            int nx = x + direction.getFrontOffsetX();
+            int nz = z + direction.getFrontOffsetZ();
             Dense neighbor = this.blockDense(nx >> 4, nz >> 4);
             if (neighbor == null || neighbor.minY > dense.minY) {
                 return Integer.MIN_VALUE;
@@ -299,7 +299,7 @@ public final class Map3DMesher {
                 int packed = surface != null ? surface.data.light(x & 255, z & 255) : map.getSurfaceLightAt(x, z);
                 colors[i * n + j] = color | 0xFF000000;
                 IBlockState top = surface != null ? surface.data.state(x & 255, z & 255) : map.getSurfaceStateAt(x, z);
-                unders[i * n + j] = top != null && top.getMaterial() == Material.LEAVES ? rock : color | 0xFF000000;
+                unders[i * n + j] = top != null && top.getBlock().getMaterial() == Material.leaves ? rock : color | 0xFF000000;
                 lights[i * n + j] = LightTexture.pack(packed & 15, packed >> 4 & 15);
             }
         }
@@ -332,7 +332,7 @@ public final class Map3DMesher {
                 this.heightWall(builder, EnumFacing.NORTH, x0, z0, cell, length, top, heights[(i + 1) * stride + j], u, v, color, under, light);
                 this.heightWall(builder, EnumFacing.SOUTH, x0, z0, cell, length, top, heights[(i + 1) * stride + k + 1], u, v, color, under, light);
                 for (EnumFacing direction : WEST_EAST) {
-                    int row = (i + 1 + direction.getXOffset()) * stride + 1;
+                    int row = (i + 1 + direction.getFrontOffsetX()) * stride + 1;
                     for (int m = j; m < k; ) {
                         int neighbor = heights[row + m];
                         int e = m + 1;
@@ -376,13 +376,13 @@ public final class Map3DMesher {
     private int surfaceColor(int x, int height, int z, int cell) {
         Surface surface = this.surface(x, z);
         IBlockState state = surface != null ? surface.data.state(x & 255, z & 255) : this.map.getSurfaceStateAt(x, z);
-        if (state == null || state.getMaterial() == Material.AIR) {
+        if (state == null || state.getBlock().getMaterial() == Material.air) {
             return this.map.getCachedColor(this.level, x, z, true);
         }
         if (isFluid(state)) {
             return this.flatColor(state);
         }
-        Biome biome = cell > 1 && BlockTintSource.get(state, 0) != null ? surface != null ? surface.data.biome(x & 255, z & 255) : this.map.getSurfaceBiomeAt(x, z) : null;
+        BiomeGenBase biome = cell > 1 && BlockTintSource.get(state, 0) != null ? surface != null ? surface.data.biome(x & 255, z & 255) : this.map.getSurfaceBiomeAt(x, z) : null;
         if (biome == null) {
             return this.tintedFlatColor(state, x, height - 1, z);
         }
@@ -393,11 +393,11 @@ public final class Map3DMesher {
         if (!this.reserve()) {
             return;
         }
-        float ax = x0 + (direction.getXOffset() > 0 ? sizeX : 0);
-        float az = z0 + (direction.getZOffset() > 0 ? sizeZ : 0);
-        float bx = direction.getXOffset() != 0 ? ax : ax + sizeX;
-        float bz = direction.getZOffset() != 0 ? az : az + sizeZ;
-        if (direction.getXOffset() * (bz - az) - direction.getZOffset() * (bx - ax) > 0) {
+        float ax = x0 + (direction.getFrontOffsetX() > 0 ? sizeX : 0);
+        float az = z0 + (direction.getFrontOffsetZ() > 0 ? sizeZ : 0);
+        float bx = direction.getFrontOffsetX() != 0 ? ax : ax + sizeX;
+        float bz = direction.getFrontOffsetZ() != 0 ? az : az + sizeZ;
+        if (direction.getFrontOffsetX() * (bz - az) - direction.getFrontOffsetZ() * (bx - ax) > 0) {
             float tx = ax;
             float tz = az;
             ax = bx;
@@ -405,15 +405,15 @@ public final class Map3DMesher {
             bx = tx;
             bz = tz;
         }
-        this.vertex(builder, ax, top, az, u, v, color, light, direction.getXOffset(), 0, direction.getZOffset());
-        this.vertex(builder, ax, bottom, az, u, v, color, light, direction.getXOffset(), 0, direction.getZOffset());
-        this.vertex(builder, bx, bottom, bz, u, v, color, light, direction.getXOffset(), 0, direction.getZOffset());
-        this.vertex(builder, bx, top, bz, u, v, color, light, direction.getXOffset(), 0, direction.getZOffset());
+        this.vertex(builder, ax, top, az, u, v, color, light, direction.getFrontOffsetX(), 0, direction.getFrontOffsetZ());
+        this.vertex(builder, ax, bottom, az, u, v, color, light, direction.getFrontOffsetX(), 0, direction.getFrontOffsetZ());
+        this.vertex(builder, bx, bottom, bz, u, v, color, light, direction.getFrontOffsetX(), 0, direction.getFrontOffsetZ());
+        this.vertex(builder, bx, top, bz, u, v, color, light, direction.getFrontOffsetX(), 0, direction.getFrontOffsetZ());
     }
 
     private TextureAtlasSprite whiteSprite() {
         if (this.whiteSprite == null) {
-            this.whiteSprite = this.models.getTexture(Blocks.SNOW.getDefaultState());
+            this.whiteSprite = this.models.getTexture(Blocks.snow.getDefaultState());
         }
         return this.whiteSprite;
     }
@@ -425,13 +425,13 @@ public final class Map3DMesher {
             if (direction == EnumFacing.DOWN) {
                 continue;
             }
-            int neighborY = y + direction.getYOffset();
+            int neighborY = y + direction.getFrontOffsetY();
             boolean cut = neighborY > this.cutY;
-            int light = direction == EnumFacing.UP ? up : cut ? OPEN_SKY : this.lightAt(x + direction.getXOffset(), neighborY, z + direction.getZOffset());
+            int light = direction == EnumFacing.UP ? up : cut ? OPEN_SKY : this.lightAt(x + direction.getFrontOffsetX(), neighborY, z + direction.getFrontOffsetZ());
             if (this.surfaceOnly && LightTexture.sky(light) == 0) {
                 continue;
             }
-            IBlockState neighbor = cut ? AIR : this.stateAt(x + direction.getXOffset(), neighborY, z + direction.getZOffset());
+            IBlockState neighbor = cut ? AIR : this.stateAt(x + direction.getFrontOffsetX(), neighborY, z + direction.getFrontOffsetZ());
             if (this.faceGetter.shouldRenderFace(state, neighbor, direction)) {
                 visible |= 1 << direction.ordinal();
                 this.faceLights[direction.ordinal()] = light;
@@ -441,7 +441,7 @@ public final class Map3DMesher {
         if (visible == 0 && !unculled) {
             return;
         }
-        this.pos.setPos(x, y, z);
+        this.pos.set(x, y, z);
         long seed = MathHelper.getPositionRandom(this.pos);
         IBakedModel model = this.models.getModelForState(state);
         int color = this.textured ? -1 : this.tintedFlatColor(state, x, y, z);
@@ -450,14 +450,14 @@ public final class Map3DMesher {
             if ((visible & 1 << direction.ordinal()) == 0) {
                 continue;
             }
-            for (BakedQuad quad : model.getQuads(state, direction, seed)) {
+            for (BakedQuad quad : BakedQuads.get(model, direction, seed)) {
                 this.emit(builder, quad, state, x, y, z, this.faceLights[direction.ordinal()], color);
             }
         }
         if (!unculled) {
             return;
         }
-        for (BakedQuad quad : model.getQuads(state, null, seed)) {
+        for (BakedQuad quad : BakedQuads.get(model, null, seed)) {
             this.emit(builder, quad, state, x, y, z, up, color);
         }
     }
@@ -472,8 +472,8 @@ public final class Map3DMesher {
         boolean surface = !isFluid(above);
         float top = surface ? y + 0.875F : y + 1;
         for (EnumFacing direction : EnumFacing.Plane.HORIZONTAL) {
-            int nx = x + direction.getXOffset();
-            int nz = z + direction.getZOffset();
+            int nx = x + direction.getFrontOffsetX();
+            int nz = z + direction.getFrontOffsetZ();
             if (this.blockDense(nx >> 4, nz >> 4) == null && !this.solidOutside(nx, y, nz)) {
                 this.wall(builder, direction, x0, z0, 1, 1, top, y, (sprite.getMinU() + sprite.getMaxU()) / 2.0F, (sprite.getMinV() + sprite.getMaxV()) / 2.0F, ARGB.scaleRGB(this.fluidColor(model, state, x, y, z), 0.8F) | 0xFF000000, LightTexture.pack(0, 15));
             }
@@ -515,7 +515,7 @@ public final class Map3DMesher {
         int stride = vertices.length / 4;
         for (int i = 0; i < 4; i++) {
             int offset = i * stride;
-            this.vertex(builder, bx + Float.intBitsToFloat(vertices[offset]), y + Float.intBitsToFloat(vertices[offset + 1]), bz + Float.intBitsToFloat(vertices[offset + 2]), Float.intBitsToFloat(vertices[offset + 4]), Float.intBitsToFloat(vertices[offset + 5]), color | 0xFF000000, light, direction.getXOffset(), direction.getYOffset(), direction.getZOffset());
+            this.vertex(builder, bx + Float.intBitsToFloat(vertices[offset]), y + Float.intBitsToFloat(vertices[offset + 1]), bz + Float.intBitsToFloat(vertices[offset + 2]), Float.intBitsToFloat(vertices[offset + 4]), Float.intBitsToFloat(vertices[offset + 5]), color | 0xFF000000, light, direction.getFrontOffsetX(), direction.getFrontOffsetY(), direction.getFrontOffsetZ());
         }
     }
 
@@ -535,8 +535,8 @@ public final class Map3DMesher {
             return -1;
         }
         try {
-            if (this.level != null && this.level.getChunkProvider().getLoadedChunk(x >> 4, z >> 4) != null) {
-                this.pos.setPos(x, y, z);
+            if (this.level != null && Legacy.loadedChunk(this.level, x >> 4, z >> 4) != null) {
+                this.pos.set(x, y, z);
                 return source.colorInWorld(state, this.level, this.pos);
             }
             Surface surface = this.surface(x, z);
@@ -557,7 +557,7 @@ public final class Map3DMesher {
             return -1;
         }
         try {
-            this.pos.setPos(x, y, z);
+            this.pos.set(x, y, z);
             return this.level != null ? source.colorInWorld(state, this.level, this.pos) : source.color(state);
         } catch (RuntimeException e) {
             return source.color(state);
@@ -754,15 +754,15 @@ public final class Map3DMesher {
     }
 
     private static final class FaceGetter implements IBlockAccess {
-        private IBlockState state = Blocks.AIR.getDefaultState();
-        private IBlockState neighbor = Blocks.AIR.getDefaultState();
+        private IBlockState state = Blocks.air.getDefaultState();
+        private IBlockState neighbor = Blocks.air.getDefaultState();
         private BlockPos neighborPos = BlockPos.ORIGIN;
 
         private boolean shouldRenderFace(IBlockState state, IBlockState neighbor, EnumFacing direction) {
             this.state = state;
             this.neighbor = neighbor;
             this.neighborPos = BlockPos.ORIGIN.offset(direction);
-            return state.shouldSideBeRendered(this, BlockPos.ORIGIN, direction);
+            return state.getBlock().shouldSideBeRendered(this, this.neighborPos, direction);
         }
 
         @Override
@@ -780,17 +780,22 @@ public final class Map3DMesher {
             if (pos.equals(BlockPos.ORIGIN)) {
                 return this.state;
             }
-            return pos.equals(this.neighborPos) ? this.neighbor : Blocks.AIR.getDefaultState();
+            return pos.equals(this.neighborPos) ? this.neighbor : Blocks.air.getDefaultState();
         }
 
         @Override
         public boolean isAirBlock(BlockPos pos) {
-            return this.getBlockState(pos).getMaterial() == Material.AIR;
+            return this.getBlockState(pos).getBlock().getMaterial() == Material.air;
         }
 
         @Override
-        public Biome getBiome(BlockPos pos) {
-            return Biomes.PLAINS;
+        public BiomeGenBase getBiomeGenForCoords(BlockPos pos) {
+            return BiomeGenBase.plains;
+        }
+
+        @Override
+        public boolean extendedLevelsInChunkCache() {
+            return false;
         }
 
         @Override
@@ -805,7 +810,7 @@ public final class Map3DMesher {
 
         @Override
         public boolean isSideSolid(BlockPos pos, EnumFacing side, boolean _default) {
-            return this.getBlockState(pos).isSideSolid(this, pos, side);
+            return this.getBlockState(pos).getBlock().isSideSolid(this, pos, side);
         }
     }
 }

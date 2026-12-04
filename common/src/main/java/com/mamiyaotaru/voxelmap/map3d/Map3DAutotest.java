@@ -224,7 +224,7 @@ public final class Map3DAutotest {
     }
 
     private static void listing(String tag) {
-        File root = new File(Minecraft.getMinecraft().gameDir, "saves/" + CONFIG.getProperty("voxelmap.autotest.world", "map3dtest") + "/data/voxelmap");
+        File root = new File(Minecraft.getMinecraft().mcDataDir, "saves/" + CONFIG.getProperty("voxelmap.autotest.world", "map3dtest") + "/data/voxelmap");
         try (java.util.stream.Stream<java.nio.file.Path> walk = Files.walk(root.toPath())) {
             walk.filter(Files::isRegularFile).sorted().forEach(path -> {
                 try {
@@ -259,7 +259,7 @@ public final class Map3DAutotest {
     }
 
     private static void command(Minecraft minecraft, String cmd) {
-        minecraft.player.sendChatMessage("/" + cmd);
+        minecraft.thePlayer.sendChatMessage("/" + cmd);
     }
 
     private static void openMap(Minecraft minecraft, boolean threeD) {
@@ -273,7 +273,7 @@ public final class Map3DAutotest {
             return;
         }
         long wait = 1500;
-        log("POS step=" + scenStep + " dim=" + DimensionManager.identifier(minecraft.world) + " " + minecraft.player.getPositionVector() + " chunks=" + minecraft.world.getChunkProvider().makeString());
+        log("POS step=" + scenStep + " dim=" + DimensionManager.identifier(minecraft.theWorld) + " " + minecraft.thePlayer.getPositionVector() + " chunks=" + minecraft.theWorld.getChunkProvider().makeString());
         try {
             switch (scenStep) {
                 case 0 -> { listing("start"); openMap(minecraft, false); wait = 6000; }
@@ -338,7 +338,7 @@ public final class Map3DAutotest {
         while (!DEFERRED.isEmpty()) {
             DEFERRED.remove(0).run();
         }
-        if (finished || minecraft.world == null || minecraft.player == null) {
+        if (finished || minecraft.theWorld == null || minecraft.thePlayer == null) {
             return;
         }
         if (UI && opened) {

@@ -1,6 +1,6 @@
 package com.mamiyaotaru.voxelmap.legacy;
 
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.MathHelper;
 
 public final class Quaternion {
 	public static final Quaternion ONE = new Quaternion(0.0F, 0.0F, 0.0F, 1.0F);
@@ -149,7 +149,7 @@ public final class Quaternion {
 	public void normalize() {
 		float f = this.i() * this.i() + this.j() * this.j() + this.k() * this.k() + this.r() * this.r();
 		if (f > 1.0E-6F) {
-			float g = (float) MathHelper.fastInvSqrt(f);
+			float g = (float) (1.0 / Math.sqrt(f));
 			this.i *= g;
 			this.j *= g;
 			this.k *= g;

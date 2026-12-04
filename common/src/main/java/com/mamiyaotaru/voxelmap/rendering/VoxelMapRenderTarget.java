@@ -19,7 +19,7 @@ public class VoxelMapRenderTarget extends RenderTarget {
     private int[] previousState;
 
     public VoxelMapRenderTarget(String name, boolean useDepth) {
-        super(1, 1, useDepth, Minecraft.IS_RUNNING_ON_MAC);
+        super(1, 1, useDepth, Minecraft.isRunningOnMac);
         textureId = new ResourceLocation(VoxelConstants.MOD_ID, "render_target/" + UUID.randomUUID());
     }
 
@@ -32,11 +32,11 @@ public class VoxelMapRenderTarget extends RenderTarget {
     }
 
     public void createBuffers(int width, int height) {
-        createBuffers(width, height, Minecraft.IS_RUNNING_ON_MAC);
+        createBuffers(width, height, Minecraft.isRunningOnMac);
     }
 
     public void resize(int width, int height) {
-        resize(width, height, Minecraft.IS_RUNNING_ON_MAC);
+        resize(width, height, Minecraft.isRunningOnMac);
     }
 
     @Override

@@ -39,7 +39,7 @@ import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.util.EnumFacing;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.MathHelper;
 import net.minecraftforge.fluids.IFluidBlock;
 import org.joml.Matrix4d;
 import org.joml.Matrix4f;
@@ -62,7 +62,7 @@ public final class ObliqueMapView implements AutoCloseable {
     private static final long FAILURE_RETRY_MILLIS = 5000L;
     private static final long RECHECK_MILLIS = 2000L;
     private static final int RECHECKS_PER_FRAME = 256;
-    private static final int WORKERS = MathHelper.clamp(Runtime.getRuntime().availableProcessors() / 2, 1, 4);
+    private static final int WORKERS = MathHelper.clamp_int(Runtime.getRuntime().availableProcessors() / 2, 1, 4);
     private static final String[] COMPASS = {"N", "E", "S", "W"};
     private static final Map3DTileCache TILES = new Map3DTileCache(Map3DTileCache.MAX_BYTES, Map3DTileCache.MAX_ENTRIES);
 
@@ -70,7 +70,7 @@ public final class ObliqueMapView implements AutoCloseable {
     private final MapSettingsManager options = VoxelConstants.getVoxelMapInstance().getMapOptions();
     private final PersistentMap persistentMap = VoxelConstants.getVoxelMapInstance().getPersistentMap();
     private final ColumnStore store = this.persistentMap.getColumnStore();
-    private final int ceilingCutY = ceilingCutY(this.minecraft.world, this.minecraft.player == null ? Double.NaN : this.minecraft.player.posY);
+    private final int ceilingCutY = ceilingCutY(this.minecraft.theWorld, this.minecraft.thePlayer == null ? Double.NaN : this.minecraft.thePlayer.posY);
     private Map3DRenderer renderer;
     private double centerX;
     private double centerZ;
@@ -120,11 +120,11 @@ public final class ObliqueMapView implements AutoCloseable {
     }
 
     private static int ceilingCutY(WorldClient level, double playerY) {
-        if (level == null || !level.provider.isNether()) {
+        if (level == null || !level.provider.doesWaterVaporize()) {
             return Integer.MAX_VALUE;
         }
-        int y = Double.isNaN(playerY) ? level.provider.getActualHeight() / 2 : MathHelper.floor(playerY) + 1;
-        return MathHelper.clamp(y, 0, (level.getHeight() - 1));
+        int y = Double.isNaN(playerY) ? level.provider.getActualHeight() / 2 : MathHelper.floor_double(playerY) + 1;
+        return MathHelper.clamp_int(y, 0, (level.getHeight() - 1));
     }
 
     private boolean cave() {
@@ -138,7 +138,7 @@ public final class ObliqueMapView implements AutoCloseable {
     public void setCenter(double worldX, double worldZ) {
         this.centerX = worldX;
         this.centerZ = worldZ;
-        this.focusY = this.surfaceY(MathHelper.floor(worldX), MathHelper.floor(worldZ));
+        this.focusY = this.surfaceY(MathHelper.floor_double(worldX), MathHelper.floor_double(worldZ));
     }
 
     public double getCenterX() {
@@ -150,7 +150,7 @@ public final class ObliqueMapView implements AutoCloseable {
     }
 
     public void setZoom(float zoom) {
-        this.zoom = this.zoomStart = this.zoomGoal = MathHelper.clamp(zoom, MIN_ZOOM, MAX_ZOOM);
+        this.zoom = this.zoomStart = this.zoomGoal = MathHelper.clamp_float(zoom, MIN_ZOOM, MAX_ZOOM);
     }
 
     public float getZoom() {
@@ -159,7 +159,7 @@ public final class ObliqueMapView implements AutoCloseable {
 
     public void zoomAt(double guiX, double guiY, double notches) {
         this.zoomStart = this.zoom;
-        this.zoomGoal = MathHelper.clamp(this.zoomGoal * (float) Math.pow(1.26, notches), MIN_ZOOM, MAX_ZOOM);
+        this.zoomGoal = MathHelper.clamp_float(this.zoomGoal * (float) Math.pow(1.26, notches), MIN_ZOOM, MAX_ZOOM);
         this.zoomTime = Minecraft.getSystemTime();
         this.zoomAnchorX = guiX;
         this.zoomAnchorY = guiY;
@@ -195,7 +195,7 @@ public final class ObliqueMapView implements AutoCloseable {
         if (this.cave()) {
             this.focusY = this.caveY();
         } else {
-            this.setFocusY(this.surfaceY(MathHelper.floor(this.centerX), MathHelper.floor(this.centerZ)));
+            this.setFocusY(this.surfaceY(MathHelper.floor_double(this.centerX), MathHelper.floor_double(this.centerZ)));
         }
     }
 
@@ -261,7 +261,7 @@ public final class ObliqueMapView implements AutoCloseable {
         Vector3d near = inverse.transformPosition(new Vector3d(pixelX, pixelY, 0.0));
         Vector3d along = inverse.transformPosition(new Vector3d(pixelX, pixelY, 1.0)).sub(near);
         along.div(along.y);
-        WorldClient level = this.minecraft.world;
+        WorldClient level = this.minecraft.theWorld;
         double top = this.cave() ? this.caveY() + 1 : level != null ? (level.getHeight() - 1) + 1 : 320.0;
         double bottom = level != null ? 0 : -64.0;
         double above = top;
@@ -285,14 +285,14 @@ public final class ObliqueMapView implements AutoCloseable {
     }
 
     public double groundY(double worldX, double worldZ) {
-        int x = MathHelper.floor(worldX);
-        int z = MathHelper.floor(worldZ);
+        int x = MathHelper.floor_double(worldX);
+        int z = MathHelper.floor_double(worldZ);
         ColumnChunk chunk = this.cave() ? null : this.store.chunk(x >> 4, z >> 4);
         ColumnRegion region = chunk == null ? null : this.store.region(x >> 8, z >> 8, false);
         if (region != null) {
             for (ColumnRun run : chunk.runs(x & 15, z & 15)) {
                 IBlockState state = region.blockState(run.paletteIndex());
-                if (state.getMaterial() != Material.AIR && state.getMaterial() != Material.LEAVES && !(state.getBlock() instanceof BlockLog) && (state.getMaterial().isSolid() || state.getBlock() instanceof BlockLiquid || state.getBlock() instanceof IFluidBlock)) {
+                if (state.getBlock().getMaterial() != Material.air && state.getBlock().getMaterial() != Material.leaves && !(state.getBlock() instanceof BlockLog) && (state.getBlock().getMaterial().isSolid() || state.getBlock() instanceof BlockLiquid || state.getBlock() instanceof IFluidBlock)) {
                     return run.topY() + 1;
                 }
             }
@@ -307,7 +307,7 @@ public final class ObliqueMapView implements AutoCloseable {
 
     private boolean below(Vector3d near, Vector3d along, double y) {
         double t = y - near.y;
-        double top = this.terrainTop(MathHelper.floor(near.x + along.x * t), MathHelper.floor(near.z + along.z * t));
+        double top = this.terrainTop(MathHelper.floor_double(near.x + along.x * t), MathHelper.floor_double(near.z + along.z * t));
         return y <= top;
     }
 
@@ -355,7 +355,7 @@ public final class ObliqueMapView implements AutoCloseable {
     }
 
     public void drawCompass(GuiGraphics graphics, int cx, int cy) {
-        FontRenderer font = this.minecraft.fontRenderer;
+        FontRenderer font = this.minecraft.fontRendererObj;
         Vector2d origin = this.worldToScreen(this.centerX, this.focusY, this.centerZ);
         for (int i = 0; i < 4; i++) {
             double dx = i == 1 ? 1 : i == 3 ? -1 : 0;
@@ -430,7 +430,7 @@ public final class ObliqueMapView implements AutoCloseable {
         if (!Double.isNaN(top)) {
             return (float) top;
         }
-        return this.minecraft.player != null ? (float) this.minecraft.player.posY : 64.0F;
+        return this.minecraft.thePlayer != null ? (float) this.minecraft.thePlayer.posY : 64.0F;
     }
 
     static int cellFor(double pixelsPerBlock) {
@@ -441,7 +441,7 @@ public final class ObliqueMapView implements AutoCloseable {
         Matrix4d rotation = new Matrix4d().rotateX(PITCH).rotateY(Math.toRadians(45.0 + 90.0 * quarter));
         int mask = 0;
         for (EnumFacing direction : EnumFacing.Plane.HORIZONTAL) {
-            if (rotation.transformDirection(new Vector3d(direction.getXOffset(), 0.0, direction.getZOffset())).z > 0.0) {
+            if (rotation.transformDirection(new Vector3d(direction.getFrontOffsetX(), 0.0, direction.getFrontOffsetZ())).z > 0.0) {
                 mask |= 1 << direction.ordinal();
             }
         }
@@ -475,8 +475,8 @@ public final class ObliqueMapView implements AutoCloseable {
         int cell = cave ? 1 : cellFor(scale);
         int sides = visibleSides(this.quarter);
         boolean textured = this.options.map3dTextured;
-        int centerChunkX = MathHelper.floor(this.centerX) >> 4;
-        int centerChunkZ = MathHelper.floor(this.centerZ) >> 4;
+        int centerChunkX = MathHelper.floor_double(this.centerX) >> 4;
+        int centerChunkZ = MathHelper.floor_double(this.centerZ) >> 4;
         int radius = this.options.map3dRadius;
         int blockMinTileX = Math.floorDiv(centerChunkX - radius, TILE_CHUNKS);
         int blockMinTileZ = Math.floorDiv(centerChunkZ - radius, TILE_CHUNKS);
@@ -491,8 +491,8 @@ public final class ObliqueMapView implements AutoCloseable {
         halfHeight += pad;
         Matrix4d rotation = new Matrix4d().rotateY(this.yaw());
         int reach = (int) Math.ceil(Math.hypot(halfWidth, halfHeight) / TILE) + 1;
-        int centerTileX = Math.floorDiv(MathHelper.floor(this.centerX), TILE);
-        int centerTileZ = Math.floorDiv(MathHelper.floor(this.centerZ), TILE);
+        int centerTileX = Math.floorDiv(MathHelper.floor_double(this.centerX), TILE);
+        int centerTileZ = Math.floorDiv(MathHelper.floor_double(this.centerZ), TILE);
         List<long[]> order = new ArrayList<>();
         for (int tx = centerTileX - reach; tx <= centerTileX + reach; tx++) {
             for (int tz = centerTileZ - reach; tz <= centerTileZ + reach; tz++) {
@@ -644,7 +644,7 @@ public final class ObliqueMapView implements AutoCloseable {
         int originX = TILES.anchorX();
         int originZ = TILES.anchorZ();
         boolean cave = spec.cutY != Integer.MAX_VALUE;
-        WorldClient level = this.minecraft.world;
+        WorldClient level = this.minecraft.theWorld;
         int wallFloorY = cave ? spec.cutY - 48 : level != null ? level.getSeaLevel() - 24 : 39;
         boolean added = this.queue.add(new Map3DTileQueue.Job(key, coarse, () -> this.cancelled(build, key, spec, coarse), () -> {
             ByteBufferBuilder bytes = null;
@@ -745,8 +745,8 @@ public final class ObliqueMapView implements AutoCloseable {
             }
         }
         TILES.put(key, new Map3DTileCache.Tile(spec, buffer, indexCount, Math.min(indexCount, solidQuads * 6), bytes, resultQuads, missing, Minecraft.getSystemTime(), startedAt), this.wanted.keySet());
-        if (!this.cave() && key == tileKey(Math.floorDiv(MathHelper.floor(this.centerX), TILE), Math.floorDiv(MathHelper.floor(this.centerZ), TILE))) {
-            this.setFocusY(this.surfaceY(MathHelper.floor(this.centerX), MathHelper.floor(this.centerZ)));
+        if (!this.cave() && key == tileKey(Math.floorDiv(MathHelper.floor_double(this.centerX), TILE), Math.floorDiv(MathHelper.floor_double(this.centerZ), TILE))) {
+            this.setFocusY(this.surfaceY(MathHelper.floor_double(this.centerX), MathHelper.floor_double(this.centerZ)));
         }
     }
 }

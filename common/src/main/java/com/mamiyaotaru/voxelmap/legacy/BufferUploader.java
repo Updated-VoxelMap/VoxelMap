@@ -22,7 +22,7 @@ public final class BufferUploader {
 			VertexBuffer.unbind();
 		}
 		format.setupBufferState(buffer);
-		net.minecraft.client.renderer.GlStateManager.glDrawArrays(mode, 0, count);
+		org.lwjgl.opengl.GL11.glDrawArrays(mode, 0, count);
 		format.clearBufferState();
 	}
 }

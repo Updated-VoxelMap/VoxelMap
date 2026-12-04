@@ -13,19 +13,19 @@ public final class GlStateManager {
 	}
 
 	public static void _texParameter(int target, int name, int value) {
-		net.minecraft.client.renderer.GlStateManager.glTexParameteri(target, name, value);
+		org.lwjgl.opengl.GL11.glTexParameteri(target, name, value);
 	}
 
 	public static void _texParameter(int target, int name, float value) {
-		net.minecraft.client.renderer.GlStateManager.glTexParameterf(target, name, value);
+		org.lwjgl.opengl.GL11.glTexParameterf(target, name, value);
 	}
 
 	public static int _getTexLevelParameter(int target, int level, int name) {
-		return net.minecraft.client.renderer.GlStateManager.glGetTexLevelParameteri(target, level, name);
+		return org.lwjgl.opengl.GL11.glGetTexLevelParameteri(target, level, name);
 	}
 
 	public static void _texImage2D(int target, int level, int internalFormat, int width, int height, int border, int format, int type, IntBuffer pixels) {
-		net.minecraft.client.renderer.GlStateManager.glTexImage2D(target, level, internalFormat, width, height, border, format, type, pixels);
+		org.lwjgl.opengl.GL11.glTexImage2D(target, level, internalFormat, width, height, border, format, type, pixels);
 	}
 
 	public static void _glBindFramebuffer(int target, int framebuffer) {

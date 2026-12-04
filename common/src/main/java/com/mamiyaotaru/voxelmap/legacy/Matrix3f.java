@@ -1,6 +1,6 @@
 package com.mamiyaotaru.voxelmap.legacy;
 
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.MathHelper;
 
 public final class Matrix3f {
 	public float m00;

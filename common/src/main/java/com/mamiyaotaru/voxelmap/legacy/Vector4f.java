@@ -1,6 +1,6 @@
 package com.mamiyaotaru.voxelmap.legacy;
 
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.MathHelper;
 
 public class Vector4f {
 	private float x;
@@ -84,7 +84,7 @@ public class Vector4f {
 		if (f < 1.0E-5) {
 			return false;
 		} else {
-			float g = (float) MathHelper.fastInvSqrt(f);
+			float g = (float) (1.0 / Math.sqrt(f));
 			this.x *= g;
 			this.y *= g;
 			this.z *= g;

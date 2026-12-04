@@ -1,8 +1,7 @@
 package com.mamiyaotaru.voxelmap.legacy;
 
-import it.unimi.dsi.fastutil.floats.Float2FloatFunction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.MathHelper;
+import net.minecraft.util.Vec3;
 
 public final class Vector3f {
 	public static Vector3f XN = new Vector3f(-1.0F, 0.0F, 0.0F);
@@ -24,8 +23,8 @@ public final class Vector3f {
 		this.z = h;
 	}
 
-	public Vector3f(Vec3d vec3) {
-		this((float)vec3.x, (float)vec3.y, (float)vec3.z);
+	public Vector3f(Vec3 vec3) {
+		this((float)vec3.xCoord, (float)vec3.yCoord, (float)vec3.zCoord);
 	}
 
 	public boolean equals(Object object) {
@@ -74,9 +73,9 @@ public final class Vector3f {
 	}
 
 	public void clamp(float f, float g) {
-		this.x = MathHelper.clamp(this.x, f, g);
-		this.y = MathHelper.clamp(this.y, f, g);
-		this.z = MathHelper.clamp(this.z, f, g);
+		this.x = MathHelper.clamp_float(this.x, f, g);
+		this.y = MathHelper.clamp_float(this.y, f, g);
+		this.z = MathHelper.clamp_float(this.z, f, g);
 	}
 
 	public void set(float f, float g, float h) {
@@ -112,7 +111,7 @@ public final class Vector3f {
 		if (f < 1.0E-5) {
 			return false;
 		} else {
-			float g = (float) MathHelper.fastInvSqrt(f);
+			float g = (float) (1.0 / Math.sqrt(f));
 			this.x *= g;
 			this.y *= g;
 			this.z *= g;
@@ -169,10 +168,10 @@ public final class Vector3f {
 		return new Vector3f(this.x, this.y, this.z);
 	}
 
-	public void map(Float2FloatFunction float2FloatFunction) {
-		this.x = float2FloatFunction.get(this.x);
-		this.y = float2FloatFunction.get(this.y);
-		this.z = float2FloatFunction.get(this.z);
+	public void map(java.util.function.UnaryOperator<Float> float2FloatFunction) {
+		this.x = float2FloatFunction.apply(this.x);
+		this.y = float2FloatFunction.apply(this.y);
+		this.z = float2FloatFunction.apply(this.z);
 	}
 
 	public String toString() {

@@ -1,7 +1,7 @@
 package com.mamiyaotaru.voxelmap.legacy;
 
 import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.util.math.Vec3i;
+import net.minecraft.util.Vec3i;
 
 public interface VertexConsumer {
 	VertexConsumer vertex(double d, double e, double f);
@@ -50,10 +50,9 @@ public interface VertexConsumer {
 
 	default void putBulkData(PoseStack.Pose pose, BakedQuad bakedQuad, float[] fs, float f, float g, float h, int[] is, int i, boolean bl) {
 		int[] js = bakedQuad.getVertexData();
-		net.minecraft.client.renderer.vertex.VertexFormat format = bakedQuad.getFormat();
-		int stride = format.getIntegerSize();
-		int colorOffset = format.hasColor() ? format.getColorOffset() / 4 : -1;
-		int uvOffset = format.getUvOffsetById(0) / 4;
+		int stride = BakedQuads.stride(bakedQuad);
+		int colorOffset = BakedQuads.COLOR_OFFSET;
+		int uvOffset = BakedQuads.UV_OFFSET;
 		Vec3i vec3i = bakedQuad.getFace().getDirectionVec();
 		Vector3f vector3f = new Vector3f(vec3i.getX(), vec3i.getY(), vec3i.getZ());
 		Matrix4f matrix4f = pose.pose();

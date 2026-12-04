@@ -69,7 +69,7 @@ public final class Map3DRenderer implements AutoCloseable {
         this.target.begin(clear, 1.0, true);
         try {
             if (maxIndexCount > 0) {
-                ResourceLocation texture = textured ? TextureMap.LOCATION_BLOCKS_TEXTURE : WHITE;
+                ResourceLocation texture = textured ? TextureMap.locationBlocksTexture : WHITE;
                 ITextureObject atlas = this.minecraft.getTextureManager().getTexture(texture);
                 int[] atlasParameters = GpuSampler.save(atlas.getGlTextureId());
                 boolean fog = GL11.glIsEnabled(GL11.GL_FOG);

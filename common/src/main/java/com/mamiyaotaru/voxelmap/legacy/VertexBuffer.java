@@ -33,7 +33,7 @@ public class VertexBuffer implements AutoCloseable {
 		RenderSystem.pushMatrix();
 		RenderSystem.loadIdentity();
 		RenderSystem.multMatrix(matrix);
-		net.minecraft.client.renderer.GlStateManager.glDrawArrays(mode, 0, this.vertexCount);
+		org.lwjgl.opengl.GL11.glDrawArrays(mode, 0, this.vertexCount);
 		RenderSystem.popMatrix();
 	}
 

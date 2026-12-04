@@ -174,14 +174,14 @@ public final class NativeImage implements AutoCloseable {
 		IntBuffer data = transfer(this.pixels.length);
 		data.put(this.pixels);
 		data.flip();
-		net.minecraft.client.renderer.GlStateManager.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, width == this.width ? 0 : this.width);
-		net.minecraft.client.renderer.GlStateManager.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, skipX);
-		net.minecraft.client.renderer.GlStateManager.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, skipY);
-		net.minecraft.client.renderer.GlStateManager.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
+		org.lwjgl.opengl.GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, width == this.width ? 0 : this.width);
+		org.lwjgl.opengl.GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, skipX);
+		org.lwjgl.opengl.GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, skipY);
+		org.lwjgl.opengl.GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
 		GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, level, x, y, width, height, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, data);
-		net.minecraft.client.renderer.GlStateManager.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0);
-		net.minecraft.client.renderer.GlStateManager.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
-		net.minecraft.client.renderer.GlStateManager.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
+		org.lwjgl.opengl.GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0);
+		org.lwjgl.opengl.GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
+		org.lwjgl.opengl.GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
 		if (autoClose) {
 			this.close();
 		}
@@ -215,7 +215,7 @@ public final class NativeImage implements AutoCloseable {
 		RenderSystem.assertThread(RenderSystem::isOnRenderThread);
 		this.checkAllocated();
 		IntBuffer data = transfer(this.pixels.length);
-		net.minecraft.client.renderer.GlStateManager.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4);
+		org.lwjgl.opengl.GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4);
 		GL11.glGetTexImage(GL11.GL_TEXTURE_2D, level, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, data);
 		data.get(this.pixels);
 		if (opaque) {

@@ -1,19 +1,24 @@
 package com.mamiyaotaru.voxelmap.persistent.columns;
 
+import com.google.common.collect.ImmutableSet;
+import com.mamiyaotaru.voxelmap.util.BlockStateParser;
+import net.minecraft.world.level.EmptyBlockGetter;
+
 import java.util.BitSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.Registry;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.chunk.LevelChunk;
 
 public final class LevelChunkColumnSource implements ColumnSource {
-    public static final Set<String> STRIPPED_PROPERTIES = Set.of("distance", "persistent", "power", "snowy", "note", "instrument", "powered");
+    public static final Set<String> STRIPPED_PROPERTIES = ImmutableSet.of("distance", "persistent", "power", "snowy", "note", "instrument", "powered");
 
     private final Level level;
     private final LevelChunk[] chunks = new LevelChunk[5];
@@ -29,8 +34,8 @@ public final class LevelChunkColumnSource implements ColumnSource {
         this.palette = palette;
         this.baseX = chunk.getPos().getMinBlockX();
         this.baseZ = chunk.getPos().getMinBlockZ();
-        int chunkX = chunk.getPos().x();
-        int chunkZ = chunk.getPos().z();
+        int chunkX = chunk.getPos().x;
+        int chunkZ = chunk.getPos().z;
         this.chunks[0] = chunk;
         this.chunks[1] = neighbours.get(chunkX - 1, chunkZ);
         this.chunks[2] = neighbours.get(chunkX + 1, chunkZ);
@@ -53,22 +58,27 @@ public final class LevelChunkColumnSource implements ColumnSource {
     }
 
     public static String stateName(BlockState state) {
-        String name = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
-        String properties = state.getValues()
-                .filter(value -> !STRIPPED_PROPERTIES.contains(value.property().getName()))
-                .map(Object::toString)
+        String name = BlockStateParser.modernName(Registry.BLOCK.getKey(state.getBlock()).toString());
+        String properties = state.getValues().entrySet().stream()
+                .filter(entry -> !STRIPPED_PROPERTIES.contains(entry.getKey().getName()))
+                .map(entry -> entry.getKey().getName() + "=" + valueName(entry.getKey(), entry.getValue()))
                 .collect(Collectors.joining(","));
         return properties.isEmpty() ? name : name + "[" + properties + "]";
     }
 
+    @SuppressWarnings("unchecked")
+    private static <T extends Comparable<T>> String valueName(Property<T> property, Comparable<?> value) {
+        return property.getName((T) value);
+    }
+
     @Override
     public int minY() {
-        return this.level.getMinY();
+        return 0;
     }
 
     @Override
     public int maxY() {
-        return this.level.getMaxY();
+        return (this.level.getMaxBuildHeight() - 1);
     }
 
     @Override
@@ -82,7 +92,7 @@ public final class LevelChunkColumnSource implements ColumnSource {
         if (id == null) {
             id = state.isAir() ? 0 : this.palette.idFor(stateName(state));
             this.ids.put(state, id);
-            if (state.isSolidRender()) {
+            if (state.isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) {
                 this.opaque.set(id);
             }
         }

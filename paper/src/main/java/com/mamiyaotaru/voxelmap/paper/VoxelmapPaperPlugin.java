@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.paper;
 
+import com.google.common.collect.ImmutableList;
 import com.mamiyaotaru.voxelmap.paper.api.VoxelMapApi;
 import com.mamiyaotaru.voxelmap.server.VoxelmapServerConfigManager;
 import com.mamiyaotaru.voxelmap.server.VoxelmapSettingsPayloadEncoder;
@@ -19,7 +20,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerRegisterChannelEvent;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.jspecify.annotations.Nullable;
+import org.jetbrains.annotations.Nullable;
 
 public final class VoxelmapPaperPlugin extends JavaPlugin implements Listener, CommandExecutor {
     private static final String SETTINGS_CHANNEL = "voxelmap:settings";
@@ -103,9 +104,9 @@ public final class VoxelmapPaperPlugin extends JavaPlugin implements Listener, C
     @Override
     public @Nullable List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1 && "reload".startsWith(args[0])) {
-            return List.of("reload");
+            return ImmutableList.of("reload");
         }
-        return List.of();
+        return ImmutableList.of();
     }
 
     private void loadInitialConfig() {

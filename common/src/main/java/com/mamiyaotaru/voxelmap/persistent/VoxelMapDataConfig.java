@@ -1,12 +1,15 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
+import com.google.common.collect.ImmutableList;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonSyntaxException;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import java.io.File;
-import java.io.FileReader;
-import java.io.FileWriter;
+import java.io.FileInputStream;
+import java.io.InputStreamReader;
+import java.io.FileOutputStream;
+import java.io.OutputStreamWriter;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
@@ -50,7 +53,7 @@ public final class VoxelMapDataConfig {
     private static VoxelMapDataConfig load() {
         File file = getConfigFile();
         if (file.exists()) {
-            try (Reader reader = new FileReader(file, StandardCharsets.UTF_8)) {
+            try (Reader reader = new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)) {
                 VoxelMapDataConfig loaded = GSON.fromJson(reader, VoxelMapDataConfig.class);
                 if (loaded != null) {
                     if (loaded.worldDecisions == null) {
@@ -72,7 +75,7 @@ public final class VoxelMapDataConfig {
     }
 
     public synchronized void save() {
-        try (Writer writer = new FileWriter(getConfigFile(), StandardCharsets.UTF_8)) {
+        try (Writer writer = new OutputStreamWriter(new FileOutputStream(getConfigFile()), StandardCharsets.UTF_8)) {
             GSON.toJson(this, writer);
         } catch (IOException e) {
             VoxelConstants.getLogger().error("Failed to save VoxelMap data config", e);
@@ -148,25 +151,25 @@ public final class VoxelMapDataConfig {
             return;
         }
 
-        List<String> aliases = new ArrayList<>(this.serverAliases.getOrDefault(canonical, List.of()));
+        List<String> aliases = new ArrayList<>(this.serverAliases.getOrDefault(canonical, ImmutableList.of()));
         if (aliases.stream().anyMatch(existing -> existing.equalsIgnoreCase(alias))) {
             return;
         }
 
         aliases.add(alias);
-        this.serverAliases.put(canonical, List.copyOf(aliases));
+        this.serverAliases.put(canonical, ImmutableList.copyOf(aliases));
         save();
     }
 
     public synchronized List<String> getAliasesFor(String canonical) {
-        return this.serverAliases.getOrDefault(canonical, List.of());
+        return this.serverAliases.getOrDefault(canonical, ImmutableList.of());
     }
 
     public synchronized void setAliasesFor(String canonical, List<String> aliases) {
         if (aliases == null || aliases.isEmpty()) {
             this.serverAliases.remove(canonical);
         } else {
-            this.serverAliases.put(canonical, List.copyOf(aliases));
+            this.serverAliases.put(canonical, ImmutableList.copyOf(aliases));
         }
 
         save();

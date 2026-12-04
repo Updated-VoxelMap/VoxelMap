@@ -1,17 +1,17 @@
 package com.mamiyaotaru.voxelmap.packets;
 
+import com.github.bsideup.jabel.Desugar;
 import com.google.gson.Gson;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.overlay.LivePlayers;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
+@Desugar
 public record VoxelMapSettingsPayload(String settingsJson) implements CustomPacketPayload {
-    public static final CustomPacketPayload.Type<VoxelMapSettingsPayload> PACKET_ID = new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "settings"));
+    public static final CustomPacketPayload.Type<VoxelMapSettingsPayload> PACKET_ID = new CustomPacketPayload.Type<>(new ResourceLocation(VoxelConstants.MOD_ID, "settings"));
     public static final StreamCodec<FriendlyByteBuf, VoxelMapSettingsPayload> PACKET_CODEC = StreamCodec.ofMember(VoxelMapSettingsPayload::encode, VoxelMapSettingsPayload::decode);
 
     public static VoxelMapSettingsPayload decode(FriendlyByteBuf buf) {
@@ -40,7 +40,7 @@ public record VoxelMapSettingsPayload(String settingsJson) implements CustomPack
                     if (value == null || value instanceof String) {
                         String serverIdentity = (String) value;
                         Minecraft.getInstance().execute(() -> {
-                            if (serverIdentity != null && !serverIdentity.isBlank()) {
+                            if (serverIdentity != null && !serverIdentity.trim().isEmpty()) {
                                 VoxelConstants.getLogger().info("Received server identity from settings: " + serverIdentity);
                             }
 

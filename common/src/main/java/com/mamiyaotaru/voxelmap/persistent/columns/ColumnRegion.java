@@ -6,6 +6,7 @@ import com.mamiyaotaru.voxelmap.persistent.ThreadManager;
 import com.mamiyaotaru.voxelmap.util.BlockStateParser;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -88,7 +89,7 @@ public final class ColumnRegion {
         for (String name : names) {
             byte[] bytes = name.getBytes(StandardCharsets.UTF_8);
             VarInt.write(body, bytes.length);
-            body.writeBytes(bytes);
+            body.write(bytes, 0, bytes.length);
         }
         for (ColumnChunk chunk : this.chunks) {
             if (chunk == null) {
@@ -98,10 +99,11 @@ public final class ColumnRegion {
                 VarInt.writeSigned(body, chunk.minY());
             }
         }
-        body.writeBytes(ColumnCodec.encode(this.chunks, names.size()));
+        byte[] encoded = ColumnCodec.encode(this.chunks, names.size());
+        body.write(encoded, 0, encoded.length);
 
         ByteArrayOutputStream out = new ByteArrayOutputStream(body.size() / 4 + 64);
-        out.writeBytes(MAGIC);
+        out.write(MAGIC, 0, MAGIC.length);
         out.write(VERSION);
         Deflater deflater = new Deflater(Deflater.BEST_COMPRESSION);
         try {
@@ -118,7 +120,7 @@ public final class ColumnRegion {
     }
 
     static ColumnRegion fromBytes(byte[] data) throws IOException {
-        if (data.length < MAGIC.length + 1 || !Arrays.equals(data, 0, MAGIC.length, MAGIC, 0, MAGIC.length)) {
+        if (data.length < MAGIC.length + 1 || !ByteBuffer.wrap(data, 0, MAGIC.length).equals(ByteBuffer.wrap(MAGIC))) {
             throw new IOException("Not a VM3D column region");
         }
         int version = data[MAGIC.length] & 0xFF;

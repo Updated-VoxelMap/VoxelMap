@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap;
 
+import com.mamiyaotaru.voxelmap.util.ARGB;
 import com.mamiyaotaru.voxelmap.overlay.LivePlayers;
 import com.mamiyaotaru.voxelmap.overlay.OverlayIcons;
 import com.mamiyaotaru.voxelmap.overlay.OverlayManager;
@@ -11,7 +12,7 @@ import com.mamiyaotaru.voxelmap.textures.Sprite;
 import com.mamiyaotaru.voxelmap.textures.TextureAtlas;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import org.joml.Matrix4fStack;
 
@@ -49,10 +50,10 @@ final class MinimapOverlays {
                         float bz = (float) (t[i + 3] - centerZ);
                         float cx = (float) (t[i + 4] - centerX);
                         float cz = (float) (t[i + 5] - centerZ);
-                        buffer.addVertex(pose, ax, az, depth).setColor(fill);
-                        buffer.addVertex(pose, cx, cz, depth).setColor(fill);
-                        buffer.addVertex(pose, bx, bz, depth).setColor(fill);
-                        buffer.addVertex(pose, bx, bz, depth).setColor(fill);
+                        buffer.vertex(pose.pose(), ax, az, depth).color(ARGB.red(fill), ARGB.green(fill), ARGB.blue(fill), ARGB.alpha(fill)).endVertex();
+                        buffer.vertex(pose.pose(), cx, cz, depth).color(ARGB.red(fill), ARGB.green(fill), ARGB.blue(fill), ARGB.alpha(fill)).endVertex();
+                        buffer.vertex(pose.pose(), bx, bz, depth).color(ARGB.red(fill), ARGB.green(fill), ARGB.blue(fill), ARGB.alpha(fill)).endVertex();
+                        buffer.vertex(pose.pose(), bx, bz, depth).color(ARGB.red(fill), ARGB.green(fill), ARGB.blue(fill), ARGB.alpha(fill)).endVertex();
                     }
                 }
                 if ((stroke >>> 24) != 0) {
@@ -67,10 +68,10 @@ final class MinimapOverlays {
                         }
                         float nx = -(bz - az) / length * half;
                         float nz = (bx - ax) / length * half;
-                        buffer.addVertex(pose, ax + nx, az + nz, depth).setColor(stroke);
-                        buffer.addVertex(pose, bx + nx, bz + nz, depth).setColor(stroke);
-                        buffer.addVertex(pose, bx - nx, bz - nz, depth).setColor(stroke);
-                        buffer.addVertex(pose, ax - nx, az - nz, depth).setColor(stroke);
+                        buffer.vertex(pose.pose(), ax + nx, az + nz, depth).color(ARGB.red(stroke), ARGB.green(stroke), ARGB.blue(stroke), ARGB.alpha(stroke)).endVertex();
+                        buffer.vertex(pose.pose(), bx + nx, bz + nz, depth).color(ARGB.red(stroke), ARGB.green(stroke), ARGB.blue(stroke), ARGB.alpha(stroke)).endVertex();
+                        buffer.vertex(pose.pose(), bx - nx, bz - nz, depth).color(ARGB.red(stroke), ARGB.green(stroke), ARGB.blue(stroke), ARGB.alpha(stroke)).endVertex();
+                        buffer.vertex(pose.pose(), ax - nx, az - nz, depth).color(ARGB.red(stroke), ARGB.green(stroke), ARGB.blue(stroke), ARGB.alpha(stroke)).endVertex();
                     }
                 }
             });
@@ -82,8 +83,8 @@ final class MinimapOverlays {
         if (!options.markersShown() || OverlayManager.markers().isEmpty()) {
             return;
         }
-        float cos = Mth.cos(rotation * Mth.DEG_TO_RAD);
-        float sin = Mth.sin(rotation * Mth.DEG_TO_RAD);
+        float cos = Mth.cos(rotation * ((float) Math.PI / 180.0F));
+        float sin = Mth.sin(rotation * ((float) Math.PI / 180.0F));
         Sprite fallback = textureAtlas.getAtlasSprite(WaypointManager.fallbackIconLocation);
         for (OverlayMarker marker : OverlayManager.markers()) {
             if (!OverlayManager.isVisible(marker.categoryId())) {
@@ -96,7 +97,7 @@ final class MinimapOverlays {
             if (square ? Math.abs(px) > limit || Math.abs(py) > limit : px * px + py * py >= limit * limit) {
                 continue;
             }
-            Identifier icon = marker.iconHash().isEmpty() ? null : OverlayIcons.get(marker.iconHash());
+            ResourceLocation icon = marker.iconHash().isEmpty() ? null : OverlayIcons.get(marker.iconHash());
             if (icon != null) {
                 pass.setRenderType(VoxelMapRenderTypes.GUI_TEXTURED_GEQUAL_DEPTH.apply(icon));
                 pass.submitQuad(matrixStack, x + px - ICON_SIZE / 2.0F, y + py - ICON_SIZE / 2.0F, depth, ICON_SIZE, ICON_SIZE, 0xFFFFFFFF);
@@ -119,8 +120,8 @@ final class MinimapOverlays {
         }
         RadarSettingsManager radar = VoxelConstants.getVoxelMapInstance().getRadarOptions();
         boolean radarPlayers = radarDrawn && radar.radarAllowed && radar.radarPlayersAllowed && radar.showRadar && radar.showPlayers;
-        float cos = Mth.cos(rotation * Mth.DEG_TO_RAD);
-        float sin = Mth.sin(rotation * Mth.DEG_TO_RAD);
+        float cos = Mth.cos(rotation * ((float) Math.PI / 180.0F));
+        float sin = Mth.sin(rotation * ((float) Math.PI / 180.0F));
         float size = ICON_SIZE;
         for (LivePlayers.Entry player : players) {
             if (radarPlayers && Minecraft.getInstance().level != null && Minecraft.getInstance().level.getPlayerByUUID(player.id()) != null) {

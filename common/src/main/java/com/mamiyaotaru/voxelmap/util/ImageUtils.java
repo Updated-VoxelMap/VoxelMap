@@ -1,10 +1,11 @@
 package com.mamiyaotaru.voxelmap.util;
 
+
 import com.mamiyaotaru.voxelmap.VoxelConstants;
+import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.NativeImage.Format;
-import com.mojang.blaze3d.platform.TextureUtil;
-import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.blaze3d.platform.GlStateManager;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -14,6 +15,8 @@ import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
 import java.awt.image.AffineTransformOp;
 import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Paths;
 import java.util.Arrays;
@@ -21,17 +24,21 @@ import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.client.renderer.texture.ReloadableTexture;
-import net.minecraft.client.renderer.texture.TextureContents;
-import net.minecraft.resources.Identifier;
+import net.minecraft.client.renderer.texture.SimpleTexture;
+import net.minecraft.resources.ResourceLocation;
 import org.lwjgl.system.MemoryUtil;
 
 public class ImageUtils {
-    public static void saveImage(String name, GpuTexture texture) {
-        saveImage(name, texture, 0, texture.getWidth(0), texture.getHeight(0));
-    }
-    public static void saveImage(String name, GpuTexture texture, int maxMipmapLevel, int width, int height) {
-        TextureUtil.writeAsPNG(Paths.get(""), name, texture, maxMipmapLevel, i -> i);
+    public static void saveImage(String name, int textureId, int maxMipmapLevel, int width, int height) {
+        GlStateManager._bindTexture(textureId);
+        for (int level = 0; level <= maxMipmapLevel; level++) {
+            try (NativeImage image = new NativeImage(width >> level, height >> level, false)) {
+                image.downloadTexture(level, false);
+                image.writeToFile(new File(name + "_" + level + ".png"));
+            } catch (IOException e) {
+                VoxelConstants.getLogger().debug("Unable to write texture {}", name, e);
+            }
+        }
     }
 
     public static BufferedImage validateImage(BufferedImage image) {
@@ -46,7 +53,7 @@ public class ImageUtils {
         return image;
     }
 
-    public static NativeImage createNativeImageFromIdentifier(Identifier Identifier) {
+    public static NativeImage createNativeImageFromIdentifier(ResourceLocation Identifier) {
         try {
             return TextureContents.load(Minecraft.getInstance().getResourceManager(), Identifier).image();
         } catch (Exception var5) {
@@ -54,14 +61,14 @@ public class ImageUtils {
         }
     }
 
-    public static BufferedImage createBufferedImageFromIdentifier(Identifier Identifier) {
+    public static BufferedImage createBufferedImageFromIdentifier(ResourceLocation Identifier) {
         try {
-            AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture(Identifier);
+            AbstractTexture texture = RenderUtils.getTexture(Identifier);
             BufferedImage image = null;
             if (texture instanceof DynamicTexture dynamicTexture) {
                 image = bufferedImageFromNativeImage(dynamicTexture.getPixels());
-            } else if (texture instanceof ReloadableTexture) {
-                InputStream is = VoxelConstants.getMinecraft().getResourceManager().getResource(Identifier).get().open();
+            } else if (texture instanceof SimpleTexture) {
+                InputStream is = Resource.get(VoxelConstants.getMinecraft().getResourceManager(), Identifier).get().open();
                 image = ImageIO.read(is);
                 is.close();
                 if (image.getType() != BufferedImage.TYPE_4BYTE_ABGR) {
@@ -85,21 +92,21 @@ public class ImageUtils {
         if (image.getType() == BufferedImage.TYPE_4BYTE_ABGR) {
             byte[] is = new byte[width * height * 4];
             image.getRaster().getDataElements(0, 0, width, height, is);
-            MemoryUtil.memByteBuffer(nativeImage.getPointer(), is.length).put(is);
+            MemoryUtil.memByteBuffer(nativeImage.pixels, is.length).put(is);
             return nativeImage;
         }
         VoxelConstants.getLogger().warn("ImageUtils.nativeImageFromBufferedImage: Unoptimized image format: " + image.getType(), new Exception());
         for (int x = 0; x < width; x++) {
             for (int y = 0; y < height; y++) {
                 int argb = image.getRGB(x, y);
-                nativeImage.setPixel(x, y, argb);
+                nativeImage.setPixelRGBA(x, y, ARGB.toABGR(argb));
             }
         }
         return nativeImage;
     }
 
     public static BufferedImage bufferedImageFromNativeImage(NativeImage image) {
-        if (image.getPointer() == 0) {
+        if (image.pixels == 0) {
             throw new IllegalStateException("image is not allocated!");
         }
         if (image.format() != Format.RGBA) {
@@ -113,7 +120,7 @@ public class ImageUtils {
         // // unoptimized
         // for (int x = 0; x < width; x++) {
         // for (int y = 0; y < height; y++) {
-        // int argb = image.getPixel(x, y);
+        // int argb = ARGB.fromABGR(image.getPixelRGBA(x, y));
         // bufferedImage.setRGB(x, y, argb);
         // }
         // }
@@ -121,26 +128,26 @@ public class ImageUtils {
         // }
 
         byte[] is = new byte[width * height * image.format().components()];
-        MemoryUtil.memByteBuffer(image.getPointer(), is.length).get(is);
+        MemoryUtil.memByteBuffer(image.pixels, is.length).get(is);
         bufferedImage.getRaster().setDataElements(0, 0, width, height, is);
         return bufferedImage;
     }
 
-    public static BufferedImage blankImage(Identifier Identifier, int w, int h) {
+    public static BufferedImage blankImage(ResourceLocation Identifier, int w, int h) {
         return blankImage(Identifier, w, h, 64, 32);
     }
 
-    public static BufferedImage blankImage(Identifier Identifier, int w, int h, int imageWidth, int imageHeight) {
+    public static BufferedImage blankImage(ResourceLocation Identifier, int w, int h, int imageWidth, int imageHeight) {
         return blankImage(Identifier, w, h, imageWidth, imageHeight, 0, 0, 0, 0);
     }
 
-    public static BufferedImage blankImage(Identifier Identifier, int w, int h, int r, int g, int b, int a) {
+    public static BufferedImage blankImage(ResourceLocation Identifier, int w, int h, int r, int g, int b, int a) {
         return blankImage(Identifier, w, h, 64, 32, r, g, b, a);
     }
 
-    public static BufferedImage blankImage(Identifier Identifier, int w, int h, int imageWidth, int imageHeight, int r, int g, int b, int a) {
+    public static BufferedImage blankImage(ResourceLocation Identifier, int w, int h, int imageWidth, int imageHeight, int r, int g, int b, int a) {
         try {
-            InputStream is = VoxelConstants.getMinecraft().getResourceManager().getResource(Identifier).get().open();
+            InputStream is = Resource.get(VoxelConstants.getMinecraft().getResourceManager(), Identifier).get().open();
             BufferedImage mobSkin = ImageIO.read(is);
             is.close();
             BufferedImage temp = new BufferedImage(w * mobSkin.getWidth() / imageWidth, h * mobSkin.getWidth() / imageWidth, 6);
@@ -202,11 +209,11 @@ public class ImageUtils {
         return image;
     }
 
-    public static BufferedImage loadImage(Identifier Identifier, int x, int y, int w, int h) {
+    public static BufferedImage loadImage(ResourceLocation Identifier, int x, int y, int w, int h) {
         return loadImage(Identifier, x, y, w, h, 64, 32);
     }
 
-    public static BufferedImage loadImage(Identifier Identifier, int x, int y, int w, int h, int imageWidth, int imageHeight) {
+    public static BufferedImage loadImage(ResourceLocation Identifier, int x, int y, int w, int h, int imageWidth, int imageHeight) {
         BufferedImage mobSkin = createBufferedImageFromIdentifier(Identifier);
         if (mobSkin != null) {
             return loadImage(mobSkin, x, y, w, h, imageWidth, imageHeight);
@@ -463,7 +470,7 @@ public class ImageUtils {
 
         for (int t = 0; t < image.getWidth(); ++t) {
             for (int s = 0; s < image.getHeight(); ++s) {
-                int color = temp.getPixel(t, s);
+                int color = ARGB.fromABGR(temp.getPixelRGBA(t, s));
                 if ((color >> 24 & 0xFF) == 0) {
                     int newColor = sampleNonTransparentNeighborPixel(t, s, temp);
                     if (newColor != -420) {
@@ -480,7 +487,7 @@ public class ImageUtils {
                             newColor = (red & 0xFF) << 16 | (green & 0xFF) << 8 | blue & 0xFF;
                         }
 
-                        image.setPixel(t, s, newColor);
+                        image.setPixelRGBA(t, s, ARGB.toABGR(newColor));
                     }
                 }
             }
@@ -491,56 +498,56 @@ public class ImageUtils {
 
     private static int sampleNonTransparentNeighborPixel(int x, int y, NativeImage image) {
         if (x > 0) {
-            int color = image.getPixel(x - 1, y);
+            int color = ARGB.fromABGR(image.getPixelRGBA(x - 1, y));
             if ((color >> 24 & 0xFF) > 50) {
                 return color;
             }
         }
 
         if (x < image.getWidth() - 1) {
-            int color = image.getPixel(x + 1, y);
+            int color = ARGB.fromABGR(image.getPixelRGBA(x + 1, y));
             if ((color >> 24 & 0xFF) > 50) {
                 return color;
             }
         }
 
         if (y > 0) {
-            int color = image.getPixel(x, y - 1);
+            int color = ARGB.fromABGR(image.getPixelRGBA(x, y - 1));
             if ((color >> 24 & 0xFF) > 50) {
                 return color;
             }
         }
 
         if (y < image.getHeight() - 1) {
-            int color = image.getPixel(x, y + 1);
+            int color = ARGB.fromABGR(image.getPixelRGBA(x, y + 1));
             if ((color >> 24 & 0xFF) > 50) {
                 return color;
             }
         }
 
         if (x > 0 && y > 0) {
-            int color = image.getPixel(x - 1, y - 1);
+            int color = ARGB.fromABGR(image.getPixelRGBA(x - 1, y - 1));
             if ((color >> 24 & 0xFF) > 50) {
                 return color;
             }
         }
 
         if (x > 0 && y < image.getHeight() - 1) {
-            int color = image.getPixel(x - 1, y + 1);
+            int color = ARGB.fromABGR(image.getPixelRGBA(x - 1, y + 1));
             if ((color >> 24 & 0xFF) > 50) {
                 return color;
             }
         }
 
         if (x < image.getWidth() - 1 && y > 0) {
-            int color = image.getPixel(x + 1, y - 1);
+            int color = ARGB.fromABGR(image.getPixelRGBA(x + 1, y - 1));
             if ((color >> 24 & 0xFF) > 50) {
                 return color;
             }
         }
 
         if (x < image.getWidth() - 1 && y < image.getHeight() - 1) {
-            int color = image.getPixel(x + 1, y + 1);
+            int color = ARGB.fromABGR(image.getPixelRGBA(x + 1, y + 1));
             if ((color >> 24 & 0xFF) > 50) {
                 return color;
             }

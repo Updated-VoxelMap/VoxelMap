@@ -1,5 +1,8 @@
 package com.mamiyaotaru.voxelmap.server;
 
+import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.ImmutableList;
+import com.github.bsideup.jabel.Desugar;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -22,12 +25,12 @@ public final class VoxelmapServerConfig {
 
     public VoxelmapServerConfig(VoxelmapServerSettings defaultConfig, List<WorldOverride> worldOverrides) {
         this.defaultConfig = defaultConfig;
-        this.worldOverrides = List.copyOf(worldOverrides);
+        this.worldOverrides = ImmutableList.copyOf(worldOverrides);
         this.overridesByWorld = buildOverrideLookup(worldOverrides);
     }
 
     public static VoxelmapServerConfig defaults() {
-        return new VoxelmapServerConfig(VoxelmapServerSettings.defaults(), List.of());
+        return new VoxelmapServerConfig(VoxelmapServerSettings.defaults(), ImmutableList.of());
     }
 
     public static VoxelmapServerConfig fromJson(JsonObject root) {
@@ -85,7 +88,7 @@ public final class VoxelmapServerConfig {
         validateOverrideKeys(overrideJson, context);
 
         JsonArray worldsJson = getRequiredArray(overrideJson, WORLDS, context);
-        if (worldsJson.isEmpty()) {
+        if (worldsJson.size() == 0) {
             throw new IllegalArgumentException("'" + WORLDS + "' in " + context + " must not be empty");
         }
 
@@ -113,11 +116,12 @@ public final class VoxelmapServerConfig {
                 }
             }
         }
-        return Map.copyOf(overridesByWorld);
+        return ImmutableMap.copyOf(overridesByWorld);
     }
 
     private static void validateRootKeys(JsonObject root) {
-        for (String key : root.keySet()) {
+        for (Map.Entry<String, JsonElement> entry : root.entrySet()) {
+            String key = entry.getKey();
             if (!DEFAULT_CONFIG.equals(key) && !WORLD_OVERRIDES.equals(key)) {
                 throw new IllegalArgumentException("Unknown root config key '" + key + "'");
             }
@@ -125,7 +129,8 @@ public final class VoxelmapServerConfig {
     }
 
     private static void validateOverrideKeys(JsonObject overrideJson, String context) {
-        for (String key : overrideJson.keySet()) {
+        for (Map.Entry<String, JsonElement> entry : overrideJson.entrySet()) {
+            String key = entry.getKey();
             if (!WORLDS.equals(key) && !SETTINGS.equals(key)) {
                 throw new IllegalArgumentException("Unknown key '" + key + "' in " + context);
             }
@@ -154,16 +159,17 @@ public final class VoxelmapServerConfig {
         }
 
         String world = element.getAsString();
-        if (world.isBlank()) {
+        if (world.trim().isEmpty()) {
             throw new IllegalArgumentException(context + " must not be blank");
         }
 
         return world;
     }
 
+    @Desugar
     public record WorldOverride(List<String> worlds, VoxelmapServerSettings settings) {
         public WorldOverride {
-            worlds = List.copyOf(worlds);
+            worlds = ImmutableList.copyOf(worlds);
         }
 
         private JsonObject toJson() {

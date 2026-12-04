@@ -1,9 +1,11 @@
 package com.mamiyaotaru.voxelmap.mixins;
 
 import com.mamiyaotaru.voxelmap.gui.GuiServerAliases;
-import net.minecraft.client.gui.components.Button;
+import com.mamiyaotaru.voxelmap.gui.overridden.Button;
+import net.minecraft.client.gui.screens.EditServerScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -12,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(targets = "net.minecraft.client.gui.screens.ManageServerScreen")
+@Mixin(EditServerScreen.class)
 public abstract class MixinManageServerScreen extends Screen {
     @Shadow
     @Final
@@ -27,8 +29,8 @@ public abstract class MixinManageServerScreen extends Screen {
         int buttonWidth = 120;
         int x = this.width - buttonWidth - 8;
         int y = this.height - 28;
-        this.addRenderableWidget(new Button.Builder(Component.translatable("voxelmap.alias.editButton"),
-                button -> this.minecraft.gui.setScreen(new GuiServerAliases(this, this.serverData.ip)))
+        this.addButton(new Button.Builder(new TranslatableComponent("voxelmap.alias.editButton"),
+                button -> this.minecraft.setScreen(new GuiServerAliases(this, this.serverData.ip)))
                 .bounds(x, y, buttonWidth, 20).build());
     }
 }

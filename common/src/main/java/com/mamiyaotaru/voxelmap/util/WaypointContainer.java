@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.util;
 
+import com.mamiyaotaru.voxelmap.rendering.JomlMath;
 import com.mamiyaotaru.voxelmap.MapSettingsManager;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.WaypointManager;
@@ -8,21 +9,17 @@ import com.mamiyaotaru.voxelmap.rendering.VoxelMapRenderTypes;
 import com.mamiyaotaru.voxelmap.textures.Sprite;
 import com.mamiyaotaru.voxelmap.textures.TextureAtlas;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.math.Axis;
+import com.mamiyaotaru.voxelmap.rendering.Axis;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Optional;
-import java.util.OptionalDouble;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.blockentity.BeaconRenderer;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.ARGB;
-import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4fStack;
@@ -34,7 +31,7 @@ public class WaypointContainer {
 
     private final ArrayList<RenderableWaypoint> renderables = new ArrayList<>();
     private static final float INVALID_OFFSET = -1.0F;
-    private static final int LIGHT = LightCoordsUtil.FULL_BRIGHT;
+    private static final int LIGHT = LightTexture.pack(15, 15);
     private static final int OVERLAY = OverlayTexture.NO_OVERLAY;
 
 
@@ -69,8 +66,8 @@ public class WaypointContainer {
         if (waypointManager == null) return;
         if (renderables.isEmpty()) return;
 
-        RenderTarget mainTarget = minecraft.gameRenderer.mainRenderTarget();
-        try (SubmitPass pass = new SubmitPass("VoxelMap Waypoint Pass", mainTarget.getColorTextureView(), Optional.empty(), mainTarget.getDepthTextureView(), OptionalDouble.empty())) {
+        RenderTarget mainTarget = minecraft.getMainRenderTarget();
+        try (SubmitPass pass = new SubmitPass("VoxelMap Waypoint Pass", mainTarget, null, 1.0)) {
             if (options.showWaypointBeacons) {
                 renderWaypointBeams(pass, matrixStack, camera, partialTick);
             }
@@ -81,8 +78,8 @@ public class WaypointContainer {
     }
 
     public void renderWaypointBeams(SubmitPass pass, Matrix4fStack matrixStack, Camera camera, float partialTick) {
-        Vec3 cameraPos = camera.position();
-        double bottomOfWorld = VoxelConstants.getPlayer().level().getMinY() - cameraPos.y;
+        Vec3 cameraPos = camera.getPosition();
+        double bottomOfWorld = -cameraPos.y;
 
         for (RenderableWaypoint renderable : renderables) {
             Waypoint waypoint = renderable.getWaypoint();
@@ -99,14 +96,14 @@ public class WaypointContainer {
     }
 
     public void renderWaypointSigns(SubmitPass pass, Matrix4fStack matrixStack, Camera camera, float partialTick) {
-        if (minecraft.gui.hud.isHidden()) return;
+        if (minecraft.options.hideGui) return;
 
-        Vec3 cameraPos = camera.position();
+        Vec3 cameraPos = camera.getPosition();
         sortWaypoints();
         TextureAtlas textureAtlas = waypointManager.getTextureAtlas();
         boolean shiftDown = minecraft.options.keyShift.isDown();
 
-        RenderableWaypoint last = renderables.getLast();
+        RenderableWaypoint last = renderables.get(renderables.size() - 1);
         for (RenderableWaypoint renderable : renderables) {
             Waypoint waypoint = renderable.getWaypoint();
 
@@ -142,22 +139,22 @@ public class WaypointContainer {
     }
 
     private float getCenterOffset(Waypoint waypoint, double distance, Camera camera) {
-        Vec3 cameraPos = camera.position();
+        Vec3 cameraPos = camera.getPosition();
         float dx = (waypoint.getX() + 0.5F) - (float) cameraPos.x();
         float dy = (waypoint.getY() + 1.5F) - (float) cameraPos.y();
         float dz = (waypoint.getZ() + 0.5F) - (float) cameraPos.z();
 
-        float zo = camera.forwardVector().dot(dx, dy, dz);
+        float zo = JomlMath.fromMojang(camera.getLookVector()).dot(dx, dy, dz);
         if (zo < 0.0F) {
             return INVALID_OFFSET;
         }
 
-        float xo = camera.leftVector().dot(dx, dy, dz);
-        float yo = camera.upVector().dot(dx, dy, dz);
+        float xo = JomlMath.fromMojang(camera.left).dot(dx, dy, dz);
+        float yo = JomlMath.fromMojang(camera.getUpVector()).dot(dx, dy, dz);
         float centerOffset = (yo * yo) + (xo * xo);
 
         double degrees = 5.0 + Math.min(5.0 / distance, 5.0);
-        double angle = degrees * Mth.DEG_TO_RAD;
+        double angle = degrees * ((float) Math.PI / 180.0F);
         double size = Math.max(Math.sin(angle) * distance, 0.5) * options.waypointSignScale;
 
         if (centerOffset <= size * size) {
@@ -172,7 +169,7 @@ public class WaypointContainer {
      */
     private void renderBeam(SubmitPass pass, Matrix4fStack matrixStack, Camera camera, Waypoint waypoint, double distance, double baseX, double baseY, double baseZ, float partialTick) {
         int height = VoxelConstants.getClientWorld().getHeight();
-        float spentTime = camera.entity().tickCount + partialTick;
+        float spentTime = camera.getEntity().tickCount + partialTick;
         float texturePos = Mth.frac(spentTime * 0.2F - Mth.floor(spentTime * 0.1F));
 
         matrixStack.pushMatrix();
@@ -181,12 +178,12 @@ public class WaypointContainer {
         matrixStack.pushMatrix();
         matrixStack.rotate(Axis.YP.rotationDegrees(spentTime * 2.25F - 45.0F));
 
-        float beamRadius = BeaconRenderer.SOLID_BEAM_RADIUS / 1.4142F;
+        float beamRadius = 0.2F / 1.4142F;
         float beamMaxV = 1.0F - texturePos;
-        float beamMinV = height * (0.5F / BeaconRenderer.SOLID_BEAM_RADIUS) + beamMaxV;
+        float beamMinV = height * (0.5F / 0.2F) + beamMaxV;
         int beamColor = waypoint.getUnifiedColor(1.0F);
 
-        pass.setRenderType(RenderTypes.beaconBeam(BeaconRenderer.BEAM_LOCATION, false));
+        pass.setRenderType(RenderType.beaconBeam(BeaconRenderer.BEAM_LOCATION, false));
         pass.setOrder(0);
         pass.submitGeometry(matrixStack, (pose, buffer) -> {
             for (int face = 0; face < 4; ++face) {
@@ -195,21 +192,21 @@ public class WaypointContainer {
                 float x2 = (face < 2) ? -beamRadius : beamRadius;
                 float z2 = (face == 1 || face == 2) ? -beamRadius : beamRadius;
 
-                buffer.addVertex(pose, x, height, z).setNormal(pose, 0.0F, 1.0F, 0.0F).setUv(1.0F, beamMinV).setColor(beamColor).setOverlay(OVERLAY).setLight(LIGHT);
-                buffer.addVertex(pose, x, 0.0F, z).setNormal(pose, 0.0F, 1.0F, 0.0F).setUv(1.0F, beamMaxV).setColor(beamColor).setOverlay(OVERLAY).setLight(LIGHT);
-                buffer.addVertex(pose, x2, 0.0F, z2).setNormal(pose, 0.0F, 1.0F, 0.0F).setUv(0.0F, beamMaxV).setColor(beamColor).setOverlay(OVERLAY).setLight(LIGHT);
-                buffer.addVertex(pose, x2, height, z2).setNormal(pose, 0.0F, 1.0F, 0.0F).setUv(0.0F, beamMinV).setColor(beamColor).setOverlay(OVERLAY).setLight(LIGHT);
+                buffer.vertex(pose.pose(), x, height, z).color(ARGB.red(beamColor), ARGB.green(beamColor), ARGB.blue(beamColor), ARGB.alpha(beamColor)).uv(1.0F, beamMinV).overlayCoords(OVERLAY).uv2(LIGHT).normal(pose.normal(), 0.0F, 1.0F, 0.0F).endVertex();
+                buffer.vertex(pose.pose(), x, 0.0F, z).color(ARGB.red(beamColor), ARGB.green(beamColor), ARGB.blue(beamColor), ARGB.alpha(beamColor)).uv(1.0F, beamMaxV).overlayCoords(OVERLAY).uv2(LIGHT).normal(pose.normal(), 0.0F, 1.0F, 0.0F).endVertex();
+                buffer.vertex(pose.pose(), x2, 0.0F, z2).color(ARGB.red(beamColor), ARGB.green(beamColor), ARGB.blue(beamColor), ARGB.alpha(beamColor)).uv(0.0F, beamMaxV).overlayCoords(OVERLAY).uv2(LIGHT).normal(pose.normal(), 0.0F, 1.0F, 0.0F).endVertex();
+                buffer.vertex(pose.pose(), x2, height, z2).color(ARGB.red(beamColor), ARGB.green(beamColor), ARGB.blue(beamColor), ARGB.alpha(beamColor)).uv(0.0F, beamMinV).overlayCoords(OVERLAY).uv2(LIGHT).normal(pose.normal(), 0.0F, 1.0F, 0.0F).endVertex();
             }
         });
 
         matrixStack.popMatrix();
 
-        float glowRadius = BeaconRenderer.BEAM_GLOW_RADIUS;
+        float glowRadius = 0.25F;
         float glowMaxV = 1.0F - texturePos;
         float glowMinV = height + beamMaxV;
         int glowColor = waypoint.getUnifiedColor(0.125F);
 
-        pass.setRenderType(RenderTypes.beaconBeam(BeaconRenderer.BEAM_LOCATION, true));
+        pass.setRenderType(RenderType.beaconBeam(BeaconRenderer.BEAM_LOCATION, true));
         pass.setOrder(1);
         pass.submitGeometry(matrixStack, (pose, buffer) -> {
             for (int face = 0; face < 4; ++face) {
@@ -218,10 +215,10 @@ public class WaypointContainer {
                 float x2 = (face < 2) ? -glowRadius : glowRadius;
                 float z2 = (face == 1 || face == 2) ? -glowRadius : glowRadius;
 
-                buffer.addVertex(pose, x, height, z).setNormal(pose, 0.0F, 1.0F, 0.0F).setUv(1.0F, glowMinV).setColor(glowColor).setOverlay(OVERLAY).setLight(LIGHT);
-                buffer.addVertex(pose, x, 0.0F, z).setNormal(pose, 0.0F, 1.0F, 0.0F).setUv(1.0F, glowMaxV).setColor(glowColor).setOverlay(OVERLAY).setLight(LIGHT);
-                buffer.addVertex(pose, x2, 0.0F, z2).setNormal(pose, 0.0F, 1.0F, 0.0F).setUv(0.0F, glowMaxV).setColor(glowColor).setOverlay(OVERLAY).setLight(LIGHT);
-                buffer.addVertex(pose, x2, height, z2).setNormal(pose, 0.0F, 1.0F, 0.0F).setUv(0.0F, glowMinV).setColor(glowColor).setOverlay(OVERLAY).setLight(LIGHT);
+                buffer.vertex(pose.pose(), x, height, z).color(ARGB.red(glowColor), ARGB.green(glowColor), ARGB.blue(glowColor), ARGB.alpha(glowColor)).uv(1.0F, glowMinV).overlayCoords(OVERLAY).uv2(LIGHT).normal(pose.normal(), 0.0F, 1.0F, 0.0F).endVertex();
+                buffer.vertex(pose.pose(), x, 0.0F, z).color(ARGB.red(glowColor), ARGB.green(glowColor), ARGB.blue(glowColor), ARGB.alpha(glowColor)).uv(1.0F, glowMaxV).overlayCoords(OVERLAY).uv2(LIGHT).normal(pose.normal(), 0.0F, 1.0F, 0.0F).endVertex();
+                buffer.vertex(pose.pose(), x2, 0.0F, z2).color(ARGB.red(glowColor), ARGB.green(glowColor), ARGB.blue(glowColor), ARGB.alpha(glowColor)).uv(0.0F, glowMaxV).overlayCoords(OVERLAY).uv2(LIGHT).normal(pose.normal(), 0.0F, 1.0F, 0.0F).endVertex();
+                buffer.vertex(pose.pose(), x2, height, z2).color(ARGB.red(glowColor), ARGB.green(glowColor), ARGB.blue(glowColor), ARGB.alpha(glowColor)).uv(0.0F, glowMinV).overlayCoords(OVERLAY).uv2(LIGHT).normal(pose.normal(), 0.0F, 1.0F, 0.0F).endVertex();
             }
         });
 
@@ -235,7 +232,7 @@ public class WaypointContainer {
         }
         boolean hideLabels = mainLabel.isEmpty();
 
-        double maxDistance = camera.depthFar - 8.0;
+        double maxDistance = VoxelConstants.getMinecraft().gameRenderer.getRenderDistance() * 4.0F - 8.0;
         double adjustedDistance = distance;
         if (distance > maxDistance) {
             baseX = baseX / distance * maxDistance;
@@ -247,8 +244,8 @@ public class WaypointContainer {
         float scale = ((float) adjustedDistance * 0.1F + 1.0F) * 0.0266F * options.waypointSignScale;
         matrixStack.pushMatrix();
         matrixStack.translate((float) baseX + 0.5F, (float) baseY + 0.5F, (float) baseZ + 0.5F);
-        matrixStack.rotate(Axis.YP.rotationDegrees(-VoxelConstants.getMinecraft().getEntityRenderDispatcher().camera.yRot()));
-        matrixStack.rotate(Axis.XP.rotationDegrees(VoxelConstants.getMinecraft().getEntityRenderDispatcher().camera.xRot()));
+        matrixStack.rotate(Axis.YP.rotationDegrees(-VoxelConstants.getMinecraft().getEntityRenderDispatcher().camera.getYRot()));
+        matrixStack.rotate(Axis.XP.rotationDegrees(VoxelConstants.getMinecraft().getEntityRenderDispatcher().camera.getXRot()));
         matrixStack.scale(-scale, -scale, -scale);
 
         float fade = distance > 5.0 ? 1.0F : (float) distance / 5.0F;
@@ -307,12 +304,12 @@ public class WaypointContainer {
 
             int textColor = (int) (255.0F * fade) << 24 | 0x00CCCCCC;
             pass.setOrder(2);
-            renderLabels(pass, matrixStack, Font.DisplayMode.SEE_THROUGH, mainLabel, subLabel, mainLabelY, subLabelY, textColor);
+            renderLabels(pass, matrixStack, SubmitPass.DisplayMode.SEE_THROUGH, mainLabel, subLabel, mainLabelY, subLabelY, textColor);
         }
         matrixStack.popMatrix();
     }
 
-    private RenderType getIconRenderType(boolean focused, boolean occluded, Identifier texture) {
+    private RenderType getIconRenderType(boolean focused, boolean occluded, ResourceLocation texture) {
         return (!focused && occluded ? VoxelMapRenderTypes.GUI_TEXTURED_GEQUAL_DEPTH : VoxelMapRenderTypes.GUI_TEXTURED_ANY_DEPTH).apply(texture);
     }
 
@@ -328,14 +325,14 @@ public class WaypointContainer {
     private void renderIcon(SubmitPass pass, Matrix4fStack matrixStack, RenderType renderType, Sprite icon, float size, int color) {
         pass.setRenderType(renderType);
         pass.submitGeometry(matrixStack, (pose, buffer) -> {
-            buffer.addVertex(pose, -size, -size, 0.0F).setUv(icon.getMinU(), icon.getMinV()).setColor(color);
-            buffer.addVertex(pose, -size, size, 0.0F).setUv(icon.getMinU(), icon.getMaxV()).setColor(color);
-            buffer.addVertex(pose, size, size, 0.0F).setUv(icon.getMaxU(), icon.getMaxV()).setColor(color);
-            buffer.addVertex(pose, size, -size, 0.0F).setUv(icon.getMaxU(), icon.getMinV()).setColor(color);
+            buffer.vertex(pose.pose(), -size, -size, 0.0F).color(ARGB.red(color), ARGB.green(color), ARGB.blue(color), ARGB.alpha(color)).uv(icon.getMinU(), icon.getMinV()).endVertex();
+            buffer.vertex(pose.pose(), -size, size, 0.0F).color(ARGB.red(color), ARGB.green(color), ARGB.blue(color), ARGB.alpha(color)).uv(icon.getMinU(), icon.getMaxV()).endVertex();
+            buffer.vertex(pose.pose(), size, size, 0.0F).color(ARGB.red(color), ARGB.green(color), ARGB.blue(color), ARGB.alpha(color)).uv(icon.getMaxU(), icon.getMaxV()).endVertex();
+            buffer.vertex(pose.pose(), size, -size, 0.0F).color(ARGB.red(color), ARGB.green(color), ARGB.blue(color), ARGB.alpha(color)).uv(icon.getMaxU(), icon.getMinV()).endVertex();
         });
     }
 
-    private void renderLabels(SubmitPass pass, Matrix4fStack matrixStack, Font.DisplayMode displayMode, String mainLabel, String subLabel, int mainLabelY, int subLabelY, int color) {
+    private void renderLabels(SubmitPass pass, Matrix4fStack matrixStack, SubmitPass.DisplayMode displayMode, String mainLabel, String subLabel, int mainLabelY, int subLabelY, int color) {
         if (!mainLabel.isEmpty()) {
             float halfWidth = minecraft.font.width(mainLabel) / 2.0F;
             pass.submitText(matrixStack, -halfWidth, mainLabelY, 0.0F, mainLabel, false, displayMode, LIGHT, color, 0x00000000, 0x00000000);
@@ -363,10 +360,10 @@ public class WaypointContainer {
             float y01 = mainLabelY + 9.0F;
 
             pass.submitGeometry(matrixStack, (pose, buffer) -> {
-                buffer.addVertex(pose, x00, y00, 0.0F).setColor(color1);
-                buffer.addVertex(pose, x00, y01, 0.0F).setColor(color1);
-                buffer.addVertex(pose, x01, y01, 0.0F).setColor(color1);
-                buffer.addVertex(pose, x01, y00, 0.0F).setColor(color1);
+                buffer.vertex(pose.pose(), x00, y00, 0.0F).color(ARGB.red(color1), ARGB.green(color1), ARGB.blue(color1), ARGB.alpha(color1)).endVertex();
+                buffer.vertex(pose.pose(), x00, y01, 0.0F).color(ARGB.red(color1), ARGB.green(color1), ARGB.blue(color1), ARGB.alpha(color1)).endVertex();
+                buffer.vertex(pose.pose(), x01, y01, 0.0F).color(ARGB.red(color1), ARGB.green(color1), ARGB.blue(color1), ARGB.alpha(color1)).endVertex();
+                buffer.vertex(pose.pose(), x01, y00, 0.0F).color(ARGB.red(color1), ARGB.green(color1), ARGB.blue(color1), ARGB.alpha(color1)).endVertex();
             });
 
             float x10 = -halfWidth - 1.0F;
@@ -375,10 +372,10 @@ public class WaypointContainer {
             float y11 = mainLabelY + 8.0F;
 
             pass.submitGeometry(matrixStack, (pose, buffer) -> {
-                buffer.addVertex(pose, x10, y10, 0.0F).setColor(color2);
-                buffer.addVertex(pose, x10, y11, 0.0F).setColor(color2);
-                buffer.addVertex(pose, x11, y11, 0.0F).setColor(color2);
-                buffer.addVertex(pose, x11, y10, 0.0F).setColor(color2);
+                buffer.vertex(pose.pose(), x10, y10, 0.0F).color(ARGB.red(color2), ARGB.green(color2), ARGB.blue(color2), ARGB.alpha(color2)).endVertex();
+                buffer.vertex(pose.pose(), x10, y11, 0.0F).color(ARGB.red(color2), ARGB.green(color2), ARGB.blue(color2), ARGB.alpha(color2)).endVertex();
+                buffer.vertex(pose.pose(), x11, y11, 0.0F).color(ARGB.red(color2), ARGB.green(color2), ARGB.blue(color2), ARGB.alpha(color2)).endVertex();
+                buffer.vertex(pose.pose(), x11, y10, 0.0F).color(ARGB.red(color2), ARGB.green(color2), ARGB.blue(color2), ARGB.alpha(color2)).endVertex();
             });
         }
 
@@ -392,10 +389,10 @@ public class WaypointContainer {
             float y01 = (subLabelY + 9) * scale;
 
             pass.submitGeometry(matrixStack, (pose, buffer) -> {
-                buffer.addVertex(pose, x00, y00, 0.0F).setColor(color1);
-                buffer.addVertex(pose, x00, y01, 0.0F).setColor(color1);
-                buffer.addVertex(pose, x01, y01, 0.0F).setColor(color1);
-                buffer.addVertex(pose, x01, y00, 0.0F).setColor(color1);
+                buffer.vertex(pose.pose(), x00, y00, 0.0F).color(ARGB.red(color1), ARGB.green(color1), ARGB.blue(color1), ARGB.alpha(color1)).endVertex();
+                buffer.vertex(pose.pose(), x00, y01, 0.0F).color(ARGB.red(color1), ARGB.green(color1), ARGB.blue(color1), ARGB.alpha(color1)).endVertex();
+                buffer.vertex(pose.pose(), x01, y01, 0.0F).color(ARGB.red(color1), ARGB.green(color1), ARGB.blue(color1), ARGB.alpha(color1)).endVertex();
+                buffer.vertex(pose.pose(), x01, y00, 0.0F).color(ARGB.red(color1), ARGB.green(color1), ARGB.blue(color1), ARGB.alpha(color1)).endVertex();
             });
 
             float x10 = (-halfWidth - 1) * scale;
@@ -404,10 +401,10 @@ public class WaypointContainer {
             float y11 = (subLabelY + 8) * scale;
 
             pass.submitGeometry(matrixStack, (pose, buffer) -> {
-                buffer.addVertex(pose, x10, y10, 0.0F).setColor(color2);
-                buffer.addVertex(pose, x10, y11, 0.0F).setColor(color2);
-                buffer.addVertex(pose, x11, y11, 0.0F).setColor(color2);
-                buffer.addVertex(pose, x11, y10, 0.0F).setColor(color2);
+                buffer.vertex(pose.pose(), x10, y10, 0.0F).color(ARGB.red(color2), ARGB.green(color2), ARGB.blue(color2), ARGB.alpha(color2)).endVertex();
+                buffer.vertex(pose.pose(), x10, y11, 0.0F).color(ARGB.red(color2), ARGB.green(color2), ARGB.blue(color2), ARGB.alpha(color2)).endVertex();
+                buffer.vertex(pose.pose(), x11, y11, 0.0F).color(ARGB.red(color2), ARGB.green(color2), ARGB.blue(color2), ARGB.alpha(color2)).endVertex();
+                buffer.vertex(pose.pose(), x11, y10, 0.0F).color(ARGB.red(color2), ARGB.green(color2), ARGB.blue(color2), ARGB.alpha(color2)).endVertex();
             });
         }
     }

@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
+import com.github.bsideup.jabel.Desugar;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.util.TextUtils;
 import java.io.File;
@@ -24,6 +25,7 @@ public final class VoxelMapMigration {
         public volatile String currentFile = "";
     }
 
+    @Desugar
     private record Item(File source, File dest, boolean mergeWaypoints) {}
 
     private final List<Item> items = new ArrayList<>();

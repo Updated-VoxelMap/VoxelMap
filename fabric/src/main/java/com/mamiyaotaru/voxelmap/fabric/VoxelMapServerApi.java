@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.fabric;
 
+import com.google.common.collect.ImmutableList;
 import com.mamiyaotaru.voxelmap.server.overlay.LivePlayerTracker;
 import java.util.List;
 import java.util.UUID;
@@ -60,6 +61,6 @@ public final class VoxelMapServerApi {
 
     private static List<ServerPlayer> players() {
         MinecraftServer current = server;
-        return current == null ? List.of() : current.getPlayerList().getPlayers();
+        return current == null ? ImmutableList.of() : current.getPlayerList().getPlayers();
     }
 }

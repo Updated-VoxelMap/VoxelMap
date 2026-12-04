@@ -68,7 +68,7 @@ public final class VoxelmapServerConfigManager {
 
     private VoxelmapServerConfig readConfig() throws IOException {
         try (Reader reader = Files.newBufferedReader(configFile, StandardCharsets.UTF_8)) {
-            JsonElement rootElement = JsonParser.parseReader(reader);
+            JsonElement rootElement = new JsonParser().parse(reader);
             if (!rootElement.isJsonObject()) {
                 throw new IllegalArgumentException("VoxelMap server config root must be an object");
             }

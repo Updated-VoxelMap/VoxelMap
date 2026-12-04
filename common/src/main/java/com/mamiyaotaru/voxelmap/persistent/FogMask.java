@@ -1,11 +1,13 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
+import com.mamiyaotaru.voxelmap.util.ARGB;
+
 import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
 import com.mamiyaotaru.voxelmap.textures.ConfiguredDynamicTexture;
 import com.mojang.blaze3d.platform.NativeImage;
 import java.util.Arrays;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 final class FogMask {
     static final int SIZE = 128;
@@ -21,7 +23,7 @@ final class FogMask {
         }
         NativeImage mask = new NativeImage(SIZE, SIZE, true);
         for (int i = 0; i < alphas.length; i++) {
-            mask.setPixel(i % SIZE, i / SIZE, alphas[i] << 24 | CachedRegion.FOG_COLOR & 0x00FFFFFF);
+            mask.setPixelRGBA(i % SIZE, i / SIZE, ARGB.toABGR(alphas[i] << 24 | CachedRegion.FOG_COLOR & 0x00FFFFFF));
         }
         return mask;
     }
@@ -84,7 +86,7 @@ final class FogMask {
         return alphas;
     }
 
-    static Identifier register(Identifier id, NativeImage mask) {
+    static ResourceLocation register(ResourceLocation id, NativeImage mask) {
         if (mask == null) {
             Minecraft.getInstance().getTextureManager().release(id);
             return null;

@@ -1,5 +1,8 @@
 package com.mamiyaotaru.voxelmap.persistent.columns;
 
+import com.github.bsideup.jabel.Desugar;
+
+@Desugar
 public record ColumnRun(int paletteIndex, int topY, int length, int light) {
     public int bottomY() {
         return this.topY - this.length + 1;

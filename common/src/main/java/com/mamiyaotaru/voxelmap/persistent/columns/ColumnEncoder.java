@@ -66,7 +66,8 @@ public final class ColumnEncoder {
                     runCount++;
                 }
                 VarInt.write(columns, runCount);
-                columns.writeBytes(runs.toByteArray());
+                byte[] runBytes = runs.toByteArray();
+                columns.write(runBytes, 0, runBytes.length);
             }
         }
 

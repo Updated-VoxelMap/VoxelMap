@@ -8,6 +8,7 @@ import net.minecraft.client.gui.components.toasts.TutorialToast;
 import net.minecraft.client.tutorial.Tutorial;
 import net.minecraft.client.tutorial.TutorialStepInstance;
 import net.minecraft.client.tutorial.TutorialSteps;
+import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.network.chat.Component;
 
 public final class OpenMapTutorialStep implements TutorialStepInstance {
@@ -44,12 +45,11 @@ public final class OpenMapTutorialStep implements TutorialStepInstance {
         MapSettingsManager options = VoxelConstants.getVoxelMapInstance().getMapOptions();
         Component keyName = options.keyBindMenu.getTranslatedKeyMessage().copy().withStyle(ChatFormatting.YELLOW);
         toast = new TutorialToast(
-                minecraft.font,
                 TutorialToast.Icons.RECIPE_BOOK,
-                Component.translatable("tutorial.voxelmap.open_menu.title"),
-                Component.translatable("tutorial.voxelmap.open_menu.description", keyName),
+                new TranslatableComponent("tutorial.voxelmap.open_menu.title"),
+                new TranslatableComponent("tutorial.voxelmap.open_menu.description", keyName),
                 false);
-        minecraft.gui.toastManager().addToast(toast);
+        minecraft.getToasts().addToast(toast);
     }
 
     private void complete() {

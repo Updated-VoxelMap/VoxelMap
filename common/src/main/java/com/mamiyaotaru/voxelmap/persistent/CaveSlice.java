@@ -1,10 +1,15 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
+import com.github.bsideup.jabel.Desugar;
+import java.util.Arrays;
+import net.minecraft.util.Mth;
+
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.persistent.columns.ColumnChunk;
 import com.mamiyaotaru.voxelmap.persistent.columns.ColumnRegion;
 import com.mamiyaotaru.voxelmap.textures.ConfiguredDynamicTexture;
 import com.mamiyaotaru.voxelmap.util.BlockRepository;
+import com.mamiyaotaru.voxelmap.util.BlockTintSource;
 import com.mamiyaotaru.voxelmap.util.MutableBlockPos;
 import com.mojang.blaze3d.platform.NativeImage;
 import java.util.HashMap;
@@ -13,9 +18,8 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.color.block.BlockTintSource;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.ARGB;
+import net.minecraft.resources.ResourceLocation;
+import com.mamiyaotaru.voxelmap.util.ARGB;
 import net.minecraft.world.level.block.state.BlockState;
 
 final class CaveSlice {
@@ -23,13 +27,14 @@ final class CaveSlice {
     private final Set<Long> pending = new HashSet<>();
     private final Map<BlockState, Integer> colors = new IdentityHashMap<>();
     private final MutableBlockPos colorPos = new MutableBlockPos(0, 64, 0);
-    private final Map<Long, Identifier> registered = new HashMap<>();
+    private final Map<Long, ResourceLocation> registered = new HashMap<>();
     private volatile boolean closed;
 
-    private record Entry(int y, Identifier id, Identifier fog, boolean empty) {
+    @Desugar
+    private record Entry(int y, ResourceLocation id, ResourceLocation fog, boolean empty) {
     }
 
-    Identifier texture(ColumnStore store, int regionX, int regionZ, int y) {
+    ResourceLocation texture(ColumnStore store, int regionX, int regionZ, int y) {
         this.closed = false;
         long key = (long) regionX << 32 | (regionZ & 0xFFFFFFFFL);
         Entry entry = this.textures.get(key);
@@ -39,7 +44,7 @@ final class CaveSlice {
         return entry == null || entry.empty ? null : entry.id;
     }
 
-    Identifier fog(int regionX, int regionZ) {
+    ResourceLocation fog(int regionX, int regionZ) {
         Entry entry = this.textures.get((long) regionX << 32 | (regionZ & 0xFFFFFFFFL));
         return entry == null || entry.empty ? null : entry.fog;
     }
@@ -49,7 +54,7 @@ final class CaveSlice {
         NativeImage mask = null;
         try {
             image = this.render(store, regionX, regionZ, y);
-            mask = image == null ? null : FogMask.build(image.getPixels(), 256);
+            mask = image == null ? null : FogMask.build(image.makePixelArray(), 256);
         } catch (RuntimeException e) {
             VoxelConstants.getLogger().warn("Cave slice failed for region " + regionX + "," + regionZ, e);
         }
@@ -68,11 +73,11 @@ final class CaveSlice {
                 }
                 return;
             }
-            Identifier id = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "cave_slice/" + regionX + "_" + regionZ);
+            ResourceLocation id = new ResourceLocation(VoxelConstants.MOD_ID, "cave_slice/" + regionX + "_" + regionZ);
             ConfiguredDynamicTexture texture = new ConfiguredDynamicTexture(() -> "VoxelMap cave slice", result);
             Minecraft.getInstance().getTextureManager().register(id, texture);
             this.registered.put(key, id);
-            Identifier fogId = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "cave_slice_fog/" + regionX + "_" + regionZ);
+            ResourceLocation fogId = new ResourceLocation(VoxelConstants.MOD_ID, "cave_slice_fog/" + regionX + "_" + regionZ);
             this.textures.put(key, new Entry(y, id, FogMask.register(fogId, fogMask), false));
         });
     }
@@ -112,10 +117,10 @@ final class CaveSlice {
                         int color = 0xFF101010;
                         if (solid != ColumnChunk.NONE) {
                             BlockState state = region.blockState(chunk.stateAt(x, solid, z));
-                            float shade = Math.clamp(1.0F - (y - solid) / 40.0F, 0.3F, 1.0F);
+                            float shade = Mth.clamp(1.0F - (y - solid) / 40.0F, 0.3F, 1.0F);
                             color = ARGB.scaleRGB(this.color(state), shade) | 0xFF000000;
                         }
-                        image.setPixel(chunkX * 16 + x, chunkZ * 16 + z, color);
+                        image.setPixelRGBA(chunkX * 16 + x, chunkZ * 16 + z, ARGB.toABGR(color));
                     }
                 }
             }
@@ -131,7 +136,7 @@ final class CaveSlice {
         int color;
         try {
             color = ARGB.fromABGR(VoxelConstants.getVoxelMapInstance().getColorManager().getBlockColorWithDefaultTint(this.colorPos, BlockRepository.getStateId(state)));
-            BlockTintSource tint = Minecraft.getInstance().getBlockColors().getTintSource(state, 0);
+            BlockTintSource tint = BlockTintSource.get(state, 0);
             if (tint != null) {
                 color = ARGB.multiply(color, tint.color(state) | 0xFF000000);
             }
@@ -149,7 +154,7 @@ final class CaveSlice {
                 Minecraft.getInstance().getTextureManager().release(entry.fog);
             }
         }
-        for (Identifier id : this.registered.values()) {
+        for (ResourceLocation id : this.registered.values()) {
             Minecraft.getInstance().getTextureManager().release(id);
         }
         this.registered.clear();

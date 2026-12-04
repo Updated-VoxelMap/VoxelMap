@@ -54,7 +54,7 @@ class ModrinthUpdateCheckerTest {
         assertNotNull(result);
         assertEquals("26.3-snapshot-9-1.16.10", result.latestVersion());
         assertEquals(1, result.updates().size());
-        assertEquals("26.3-snapshot-9-1.16.10", result.updates().getFirst().version());
+        assertEquals("26.3-snapshot-9-1.16.10", result.updates().get(0).version());
         assertTrue(ModrinthUpdateChecker.shouldNotifyAboutUpdate("26.3-snapshot-9-1.16.9", result));
     }
 

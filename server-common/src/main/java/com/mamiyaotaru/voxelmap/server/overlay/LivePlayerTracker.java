@@ -1,5 +1,8 @@
 package com.mamiyaotaru.voxelmap.server.overlay;
 
+import com.google.common.collect.ImmutableSet;
+import com.google.common.collect.ImmutableList;
+import com.github.bsideup.jabel.Desugar;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -15,6 +18,7 @@ import java.util.function.BiPredicate;
 public final class LivePlayerTracker<P> {
     public static final int CHECK_PERIOD_TICKS = 5;
 
+    @Desugar
     public record Position(UUID id, String name, int x, int y, int z) {
     }
 
@@ -132,10 +136,10 @@ public final class LivePlayerTracker<P> {
         for (P viewer : online) {
             UUID viewerId = access.id(viewer);
             onlineIds.add(viewerId);
-            Set<UUID> known = sent.getOrDefault(viewerId, Set.of());
+            Set<UUID> known = sent.getOrDefault(viewerId, ImmutableSet.of());
             if (!access.receives(viewer)) {
                 if (!known.isEmpty()) {
-                    send(viewer, List.of(), known, 0);
+                    send(viewer, ImmutableList.of(), known, 0);
                 }
                 sent.remove(viewerId);
                 nextPut.remove(viewerId);
@@ -177,7 +181,7 @@ public final class LivePlayerTracker<P> {
         for (P viewer : online) {
             Set<UUID> known = sent.get(access.id(viewer));
             if (known != null && known.remove(targetId)) {
-                send(viewer, List.of(), List.of(targetId), 0);
+                send(viewer, ImmutableList.of(), ImmutableList.of(targetId), 0);
             }
         }
     }
@@ -185,7 +189,7 @@ public final class LivePlayerTracker<P> {
     public void clearViewer(P viewer) {
         Set<UUID> known = sent.get(access.id(viewer));
         if (known != null && !known.isEmpty()) {
-            send(viewer, List.of(), known, 0);
+            send(viewer, ImmutableList.of(), known, 0);
         }
         resetViewer(access.id(viewer));
     }

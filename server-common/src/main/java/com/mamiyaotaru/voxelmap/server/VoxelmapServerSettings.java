@@ -1,5 +1,7 @@
 package com.mamiyaotaru.voxelmap.server;
 
+import com.google.common.collect.ImmutableSet;
+import com.google.common.collect.ImmutableList;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
@@ -34,7 +36,7 @@ public final class VoxelmapServerSettings {
     public static final String HIDE_SPECTATORS = "hideSpectators";
     public static final int DEFAULT_LIVE_PLAYERS_INTERVAL_TICKS = 30;
 
-    private static final List<String> BOOLEAN_KEYS = List.of(
+    private static final List<String> BOOLEAN_KEYS = ImmutableList.of(
             RADAR_ALLOWED,
             RADAR_MOBS_ALLOWED,
             RADAR_PLAYERS_ALLOWED,
@@ -50,7 +52,7 @@ public final class VoxelmapServerSettings {
             MAP_3D_ALLOWED,
             LIVE_PLAYERS
     );
-    private static final Set<String> KNOWN_KEYS = Set.of(
+    private static final Set<String> KNOWN_KEYS = ImmutableSet.of(
             RADAR_ALLOWED,
             RADAR_MOBS_ALLOWED,
             RADAR_PLAYERS_ALLOWED,

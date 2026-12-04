@@ -2,7 +2,6 @@ package com.mamiyaotaru.voxelmap;
 
 import com.mamiyaotaru.voxelmap.gui.overridden.EnumOptionsMinimap;
 import com.mamiyaotaru.voxelmap.interfaces.ISubSettingsManager;
-import com.mojang.serialization.DataResult;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
@@ -10,8 +9,8 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.HashSet;
 import net.minecraft.client.resources.language.I18n;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.core.Registry;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 
@@ -35,7 +34,7 @@ public class RadarSettingsManager implements ISubSettingsManager {
     public boolean hideSneakingPlayers = true;
     public boolean hideInvisibleEntities = true;
     float fontScale = 1.0F;
-    public final HashSet<Identifier> hiddenMobs = new HashSet<>();
+    public final HashSet<ResourceLocation> hiddenMobs = new HashSet<>();
 
     public boolean radarAllowed = true;
     public boolean radarPlayersAllowed = true;
@@ -82,9 +81,9 @@ public class RadarSettingsManager implements ISubSettingsManager {
 
         this.hiddenMobs.clear();
         for (String s : mobsToHide) {
-            DataResult<Identifier> location = Identifier.read(s);
-            if (location.isSuccess()) {
-                this.hiddenMobs.add(location.getOrThrow());
+            ResourceLocation location = ResourceLocation.tryParse(s);
+            if (location != null) {
+                this.hiddenMobs.add(location);
             }
         }
     }
@@ -109,7 +108,7 @@ public class RadarSettingsManager implements ISubSettingsManager {
         out.println("Hide Sneaking Players:" + hideSneakingPlayers);
         out.println("Hide Invisible Entities:" + hideInvisibleEntities);
         out.print("Hidden Mobs:");
-        for (Identifier mob : hiddenMobs) {
+        for (ResourceLocation mob : hiddenMobs) {
             out.print(mob.toString() + ",");
         }
         out.println();
@@ -236,6 +235,6 @@ public class RadarSettingsManager implements ISubSettingsManager {
     }
 
     public boolean isMobEnabled(EntityType<?> type) {
-        return !hiddenMobs.contains(BuiltInRegistries.ENTITY_TYPE.getKey(type));
+        return !hiddenMobs.contains(Registry.ENTITY_TYPE.getKey(type));
     }
 }

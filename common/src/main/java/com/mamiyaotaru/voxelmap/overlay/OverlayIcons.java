@@ -1,5 +1,7 @@
 package com.mamiyaotaru.voxelmap.overlay;
 
+import com.google.common.collect.ImmutableList;
+import com.google.common.io.BaseEncoding;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.multiloader.MultiLoaderManager;
 import com.mamiyaotaru.voxelmap.persistent.ThreadManager;
@@ -16,14 +18,13 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 public final class OverlayIcons {
     public static final int MAX_ICON_BYTES = 32768;
@@ -31,7 +32,7 @@ public final class OverlayIcons {
     public static final long CACHE_BUDGET_BYTES = 16L * 1024L * 1024L;
     private static final Pattern HASH = Pattern.compile("[0-9a-f]{64}");
 
-    private static final Map<String, Identifier> loaded = new HashMap<>();
+    private static final Map<String, ResourceLocation> loaded = new HashMap<>();
     private static final Set<String> pending = new HashSet<>();
     private static final Map<String, Assembly> assemblies = new HashMap<>();
     private static final Map<String, Long> requested = new HashMap<>();
@@ -46,7 +47,7 @@ public final class OverlayIcons {
         return HASH.matcher(hash).matches();
     }
 
-    public static Identifier get(String hash) {
+    public static ResourceLocation get(String hash) {
         return loaded.get(hash);
     }
 
@@ -70,7 +71,7 @@ public final class OverlayIcons {
                     } catch (IOException e) {
                         Minecraft.getInstance().execute(() -> {
                             pending.remove(hash);
-                            requestIcons(List.of(hash));
+                            requestIcons(ImmutableList.of(hash));
                         });
                     }
                 });
@@ -139,7 +140,7 @@ public final class OverlayIcons {
         }
         NativeImage image;
         try {
-            image = NativeImage.read(bytes);
+            image = NativeImage.read(new java.io.ByteArrayInputStream(bytes));
         } catch (IOException | RuntimeException e) {
             VoxelConstants.getLogger().warn("Rejected server icon " + hash + ": not a PNG");
             Minecraft.getInstance().execute(() -> pending.remove(hash));
@@ -156,7 +157,7 @@ public final class OverlayIcons {
         }
         Minecraft.getInstance().execute(() -> {
             pending.remove(hash);
-            Identifier id = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "overlay_icons/" + hash);
+            ResourceLocation id = new ResourceLocation(VoxelConstants.MOD_ID, "overlay_icons/" + hash);
             ConfiguredDynamicTexture texture = new ConfiguredDynamicTexture(() -> "VoxelMap server icon", image);
             Minecraft.getInstance().getTextureManager().register(id, texture);
             loaded.put(hash, id);
@@ -197,7 +198,7 @@ public final class OverlayIcons {
 
     static String sha256(byte[] bytes) {
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+            return BaseEncoding.base16().lowerCase().encode(MessageDigest.getInstance("SHA-256").digest(bytes));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }

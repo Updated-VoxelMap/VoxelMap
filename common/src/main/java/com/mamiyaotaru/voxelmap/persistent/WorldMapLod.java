@@ -1,5 +1,10 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
+import com.github.bsideup.jabel.Desugar;
+import com.mamiyaotaru.voxelmap.rendering.VoxelMapGuiGraphics;
+
+import com.mamiyaotaru.voxelmap.util.ARGB;
+
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
 import com.mamiyaotaru.voxelmap.textures.ConfiguredDynamicTexture;
@@ -27,10 +32,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.resources.Identifier;
+import com.mamiyaotaru.voxelmap.rendering.RenderPipelines;
+import net.minecraft.resources.ResourceLocation;
 
 final class WorldMapLod {
     static final int TILE = 256;
@@ -51,12 +56,15 @@ final class WorldMapLod {
         return thread;
     });
 
+    @Desugar
     record Key(int level, int x, int z) {
     }
 
-    private record Tile(Key key, Identifier id, ConfiguredDynamicTexture texture) {
+    @Desugar
+    private record Tile(Key key, ResourceLocation id, ConfiguredDynamicTexture texture) {
     }
 
+    @Desugar
     private record Job(int x, int z, List<int[]> stale, List<int[]> all, boolean full) {
     }
 
@@ -148,7 +156,7 @@ final class WorldMapLod {
         }
     }
 
-    void draw(GuiGraphicsExtractor graphics, float minX, float minZ, float maxX, float maxZ, float pixelsPerBlock, int tint) {
+    void draw(GuiGraphics graphics, float minX, float minZ, float maxX, float maxZ, float pixelsPerBlock, int tint) {
         this.processUploads();
         this.viewX = (minX + maxX) / 2.0F;
         this.viewZ = (minZ + maxZ) / 2.0F;
@@ -181,7 +189,7 @@ final class WorldMapLod {
                 Key key = new Key(level, tx, tz);
                 Tile tile = this.tile(key);
                 if (tile != null) {
-                    graphics.blit(RenderPipelines.GUI_TEXTURED, tile.id(), tx * span, tz * span, 0.0F, 0.0F, span, span, TILE, TILE, TILE, TILE, tint);
+                    VoxelMapGuiGraphics.blit(graphics, RenderPipelines.GUI_TEXTURED, tile.id(), tx * span, tz * span, 0.0F, 0.0F, span, span, TILE, TILE, TILE, TILE, tint);
                     continue;
                 }
                 if (this.missing.contains(key)) {
@@ -194,7 +202,7 @@ final class WorldMapLod {
                     Tile parent = this.tile(new Key(up, ax, az));
                     if (parent != null) {
                         int size = TILE / ratio;
-                        graphics.blit(RenderPipelines.GUI_TEXTURED, parent.id(), tx * span, tz * span, (tx - ax * ratio) * size, (tz - az * ratio) * size, span, span, size, size, TILE, TILE, tint);
+                        VoxelMapGuiGraphics.blit(graphics, RenderPipelines.GUI_TEXTURED, parent.id(), tx * span, tz * span, (tx - ax * ratio) * size, (tz - az * ratio) * size, span, span, size, size, TILE, TILE, tint);
                         break;
                     }
                 }
@@ -229,7 +237,7 @@ final class WorldMapLod {
                 fill(image, pixels);
                 ConfiguredDynamicTexture texture = new ConfiguredDynamicTexture(() -> "VoxelMap world map LOD", image);
                 texture.setSampler(RenderUtils.getSampler(true, false));
-                Identifier id = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "maplod/" + key.level() + "/" + key.x() + "_" + key.z() + "_" + Integer.toHexString(System.identityHashCode(this)));
+                ResourceLocation id = new ResourceLocation(VoxelConstants.MOD_ID, "maplod/" + key.level + "/" + key.x() + "_" + key.z() + "_" + Integer.toHexString(System.identityHashCode(this)));
                 Minecraft.getInstance().getTextureManager().register(id, texture);
                 this.resident.add(key);
                 this.textures.put(key, new Tile(key, id, texture));
@@ -240,7 +248,7 @@ final class WorldMapLod {
 
     private static void fill(NativeImage image, int[] pixels) {
         for (int i = 0; i < pixels.length; i++) {
-            image.setPixel(i % TILE, i / TILE, pixels[i]);
+            image.setPixelRGBA(i % TILE, i / TILE, ARGB.toABGR(pixels[i]));
         }
     }
 
@@ -350,7 +358,7 @@ final class WorldMapLod {
     }
 
     private File tileFile(Key key) {
-        return new File(this.lodDir, key.level() + "/" + key.x() + "," + key.z() + ".png");
+        return new File(this.lodDir, key.level + "/" + key.x() + "," + key.z() + ".png");
     }
 
     private int[] readTile(Key key) {
@@ -364,7 +372,7 @@ final class WorldMapLod {
             }
             int[] pixels = new int[TILE * TILE];
             for (int i = 0; i < pixels.length; i++) {
-                pixels[i] = image.getPixel(i % TILE, i / TILE);
+                pixels[i] = ARGB.fromABGR(image.getPixelRGBA(i % TILE, i / TILE));
             }
             return pixels;
         } catch (IOException | RuntimeException e) {

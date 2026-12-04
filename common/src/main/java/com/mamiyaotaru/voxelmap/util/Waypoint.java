@@ -1,17 +1,14 @@
 package com.mamiyaotaru.voxelmap.util;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
-import java.io.Serial;
 import java.io.Serializable;
 import java.util.Locale;
 import java.util.TreeSet;
 import net.minecraft.client.Camera;
-import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 public class Waypoint implements Serializable, Comparable<Waypoint> {
-    @Serial
     private static final long serialVersionUID = 8136790917447997951L;
     public String name;
     public String imageSuffix;
@@ -54,11 +51,11 @@ public class Waypoint implements Serializable, Comparable<Waypoint> {
     }
 
     public int getX() {
-        return (int) (this.x / DimensionScale.of(VoxelConstants.getPlayer().level().dimensionType()));
+        return (int) (this.x / DimensionScale.of(VoxelConstants.getPlayer().level.dimensionType()));
     }
 
     public int getZ() {
-        return (int) (this.z / DimensionScale.of(VoxelConstants.getPlayer().level().dimensionType()));
+        return (int) (this.z / DimensionScale.of(VoxelConstants.getPlayer().level.dimensionType()));
     }
 
     public int getY() {
@@ -66,11 +63,11 @@ public class Waypoint implements Serializable, Comparable<Waypoint> {
     }
 
     public void setX(int x) {
-        this.x = (int) (x * DimensionScale.of(VoxelConstants.getPlayer().level().dimensionType()));
+        this.x = (int) (x * DimensionScale.of(VoxelConstants.getPlayer().level.dimensionType()));
     }
 
     public void setZ(int z) {
-        this.z = (int) (z * DimensionScale.of(VoxelConstants.getPlayer().level().dimensionType()));
+        this.z = (int) (z * DimensionScale.of(VoxelConstants.getPlayer().level.dimensionType()));
     }
 
     public void setY(int y) {
@@ -92,7 +89,7 @@ public class Waypoint implements Serializable, Comparable<Waypoint> {
     }
 
     public double getDistanceSqToCamera(Camera par1Entity) {
-        Vec3 pos = par1Entity.position();
+        Vec3 pos = par1Entity.getPosition();
         double var2 = this.getX() + 0.5 - pos.x;
         double var4 = this.getY() + 0.5 - pos.y;
         double var6 = this.getZ() + 0.5 - pos.z;

@@ -67,7 +67,7 @@ final class ColumnCodec {
             VarInt.write(out, band.length);
         }
         for (byte[] band : bands) {
-            out.writeBytes(band);
+            out.write(band, 0, band.length);
         }
         return out.toByteArray();
     }

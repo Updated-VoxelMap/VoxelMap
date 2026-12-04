@@ -2,17 +2,17 @@ package com.mamiyaotaru.voxelmap.fabric;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.multiloader.PackRegistrar;
-import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
-import net.fabricmc.fabric.api.resource.v1.pack.PackActivationType;
+import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+import net.fabricmc.fabric.api.resource.ResourcePackActivationType;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 public class FabricPackRegistrar implements PackRegistrar {
     @Override
-    public void registerPack(Identifier location, Component displayName) {
+    public void registerPack(ResourceLocation location, Component displayName) {
         FabricLoader.getInstance().getModContainer(VoxelConstants.MOD_ID).ifPresent(container -> {
-            ResourceLoader.registerBuiltinPack(location, container, displayName, PackActivationType.NORMAL);
+            ResourceManagerHelper.registerBuiltinResourcePack(location, container, ResourcePackActivationType.NORMAL);
         });
     }
 }

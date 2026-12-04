@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.server.overlay;
 
+import com.google.common.collect.ImmutableList;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -96,8 +97,8 @@ public final class OverlayStore {
         WorldOverlays world = worlds.get(worldId);
         return OverlayPayloadEncoder.fullSync(
                 categories.values(),
-                world == null ? List.of() : world.regions.values(),
-                world == null ? List.of() : world.markers.values(),
+                world == null ? ImmutableList.of() : world.regions.values(),
+                world == null ? ImmutableList.of() : world.markers.values(),
                 icons.keySet()
         );
     }

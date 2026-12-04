@@ -1,5 +1,8 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
+import com.google.common.io.ByteStreams;
+import net.minecraft.client.renderer.DimensionSpecialEffects;
+
 import com.google.common.collect.BiMap;
 import com.google.common.collect.HashBiMap;
 import com.mamiyaotaru.voxelmap.SettingsAndLightingChangeNotifier;
@@ -18,38 +21,26 @@ import java.io.InputStream;
 import java.util.Arrays;
 import java.util.Map.Entry;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Properties;
 import java.util.Scanner;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantLock;
-import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.SectionPos;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.resources.Identifier;
-import net.minecraft.server.level.ChunkMap;
-import net.minecraft.server.level.ServerChunkCache;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.thread.BlockableEventLoop;
-import net.minecraft.world.level.CardinalLighting;
-import net.minecraft.world.level.ChunkPos;
+import net.minecraft.core.Registry;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
-import net.minecraft.world.level.dimension.DimensionType;
-import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.lighting.LayerLightEngine;
+import net.minecraft.world.level.lighting.LayerLightEventListener;
+import net.minecraft.world.level.lighting.LevelLightEngine;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import org.apache.logging.log4j.Level;
 
 public class CachedRegion {
@@ -65,10 +56,6 @@ public class CachedRegion {
     private final PersistentMap persistentMap;
     private String key;
     private final ClientLevel world;
-    private ServerLevel worldServer;
-    private ServerChunkCache chunkProvider;
-    private BlockableEventLoop<Runnable> executor;
-    private ChunkMap chunkLoader;
     private String subworldName;
     private String worldNamePathPart;
     private String subworldNamePathPart = "";
@@ -78,7 +65,6 @@ public class CachedRegion {
     private int z;
     private boolean empty = true;
     private volatile boolean liveChunksUpdated;
-    boolean remoteWorld;
     private final boolean[] liveChunkUpdateQueued = new boolean[CHUNKS_WIDTH * CHUNKS_WIDTH];
     private final boolean[] chunkUpdateQueued = new boolean[CHUNKS_WIDTH * CHUNKS_WIDTH];
     private CompressibleMapRegionTexture image;
@@ -95,9 +81,6 @@ public class CachedRegion {
     boolean dataUpdateQueued;
     boolean loaded;
     volatile boolean closed;
-    private static final Object anvilLock = new Object();
-    private static final ReadWriteLock tickLock = new ReentrantReadWriteLock();
-    private static final AtomicInteger loadedChunkCount = new AtomicInteger();
     private boolean queuedToCompress;
     final boolean debug = false;
 
@@ -119,32 +102,15 @@ public class CachedRegion {
         String dimensionName = VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(world).getStorageName();
         this.dimensionNamePathPart = TextUtils.scrubNameFile(dimensionName);
         this.underground = isUnderground(world, dimensionName);
-        this.remoteWorld = !VoxelConstants.getMinecraft().hasSingleplayerServer();
         persistentMap.getSettingsAndLightingChangeNotifier().addObserver(this);
         this.x = x;
         this.z = z;
-        if (!this.remoteWorld) {
-            Optional<net.minecraft.world.level.Level> optionalWorld = VoxelConstants.getWorldByKey(world.dimension());
-
-            if (optionalWorld.isEmpty()) {
-                String error = "Attempted to fetch World, but none was found!";
-
-                VoxelConstants.getLogger().fatal(error);
-                throw new IllegalStateException(error);
-            }
-
-            this.worldServer = (ServerLevel) optionalWorld.get();
-            this.chunkProvider = worldServer.getChunkSource();
-            this.executor = chunkProvider.mainThreadProcessor;
-            this.chunkLoader = chunkProvider.chunkMap;
-        }
-
         Arrays.fill(this.liveChunkUpdateQueued, false);
         Arrays.fill(this.chunkUpdateQueued, false);
     }
 
     static boolean isUnderground(ClientLevel world, String dimensionName) {
-        return world.dimensionType().cardinalLightType() != CardinalLighting.Type.NETHER && !world.dimensionType().hasSkyLight() || world.dimensionType().hasCeiling() || dimensionName.toLowerCase().contains("erebus");
+        return !DimensionSpecialEffects.forType(world.dimensionType()).constantAmbientLight() && !world.dimensionType().hasSkyLight() || world.dimensionType().hasCeiling() || dimensionName.toLowerCase().contains("erebus");
     }
 
     public void renameSubworld(String oldName, String newName) {
@@ -200,8 +166,8 @@ public class CachedRegion {
     }
 
     public void handleChangedChunk(LevelChunk chunk) {
-        int chunkX = chunk.getPos().x() - this.x * CHUNKS_WIDTH;
-        int chunkZ = chunk.getPos().z() - this.z * CHUNKS_WIDTH;
+        int chunkX = chunk.getPos().x - this.x * CHUNKS_WIDTH;
+        int chunkZ = chunk.getPos().z - this.z * CHUNKS_WIDTH;
         int index = chunkZ * CHUNKS_WIDTH + chunkX;
         if (!this.chunkUpdateQueued[index]) {
             this.chunkUpdateQueued[index] = true;
@@ -217,9 +183,6 @@ public class CachedRegion {
         this.image = new CompressibleMapRegionTexture();
         this.loadCachedData();
         this.loadCurrentData(this.world);
-        if (!this.remoteWorld) {
-            this.loadAnvilData(this.world);
-        }
 
         this.loaded = true;
     }
@@ -260,13 +223,6 @@ public class CachedRegion {
 
     }
 
-    private void loadChunkDataSkipLightCheck(LevelChunk chunk, int chunkX, int chunkZ) {
-        if (!this.closed && this.world == GameVariableAccessShim.getWorld() && !this.isChunkEmpty(chunk)) {
-            this.doLoadChunkData(chunk, chunkX, chunkZ);
-        }
-
-    }
-
     private void doLoadChunkData(LevelChunk chunk, int chunkX, int chunkZ) {
         for (int t = 0; t < CHUNK_BLOCKS; ++t) {
             for (int s = 0; s < CHUNK_BLOCKS; ++s) {
@@ -283,196 +239,42 @@ public class CachedRegion {
     }
 
     private boolean isChunkEmptyOrUnlit(LevelChunk chunk) {
-        return this.isChunkEmpty(chunk) || !chunk.getLevel().getLightEngine().lightOnInColumn(SectionPos.getZeroNode(chunk.getPos().x(), chunk.getPos().z()));
+        if (this.isChunkEmpty(chunk)) {
+            return true;
+        }
+        long section = SectionPos.asLong(chunk.getPos().x, chunk.getHighestSectionPosition() >> 4, chunk.getPos().z);
+        LevelLightEngine lightEngine = chunk.getLevel().getChunkSource().getLightEngine();
+        return !isLightApplied(lightEngine.getLayerListener(LightLayer.BLOCK), section);
+    }
+
+    private static boolean isLightApplied(LayerLightEventListener listener, long section) {
+        return !(listener instanceof LayerLightEngine) || ((LayerLightEngine<?, ?>) listener).storage.getDataLayer(section, false) != null;
     }
 
     private boolean isChunkEmpty(LevelChunk chunk) {
-        return this.closed || chunk.isEmpty() || !chunk.getPersistedStatus().isOrAfter(ChunkStatus.FULL);
+        return this.closed || chunk.isEmpty() || !chunk.getStatus().isOrAfter(ChunkStatus.FULL);
     }
 
     public boolean isSurroundedByLoaded(LevelChunk chunk) {
-        int chunkX = chunk.getPos().x();
-        int chunkZ = chunk.getPos().z();
-        boolean neighborsLoaded = !chunk.isEmpty() && VoxelConstants.getPlayer().level().hasChunk(chunkX, chunkZ);
+        int chunkX = chunk.getPos().x;
+        int chunkZ = chunk.getPos().z;
+        boolean neighborsLoaded = !chunk.isEmpty() && VoxelConstants.getPlayer().level.hasChunk(chunkX, chunkZ);
 
         for (int t = chunkX - 1; t <= chunkX + 1 && neighborsLoaded; ++t) {
             for (int s = chunkZ - 1; s <= chunkZ + 1 && neighborsLoaded; ++s) {
-                LevelChunk neighborChunk = VoxelConstants.getPlayer().level().getChunk(t, s);
-                neighborsLoaded = neighborChunk != null && !neighborChunk.isEmpty() && VoxelConstants.getPlayer().level().hasChunk(t, s);
+                LevelChunk neighborChunk = VoxelConstants.getPlayer().level.getChunk(t, s);
+                neighborsLoaded = neighborChunk != null && !neighborChunk.isEmpty() && VoxelConstants.getPlayer().level.hasChunk(t, s);
             }
         }
 
         return neighborsLoaded;
     }
 
-    private void loadAnvilData(net.minecraft.world.level.Level world) {
-        if (!this.remoteWorld) {
-            boolean full = true;
-
-            for (int t = 0; t < CHUNKS_WIDTH; ++t) {
-                for (int s = 0; s < CHUNKS_WIDTH; ++s) {
-                    if (!this.closed && this.data.getHeight(t * CHUNK_BLOCKS, s * CHUNK_BLOCKS) == Short.MIN_VALUE && this.data.getLight(t * CHUNK_BLOCKS, s * CHUNK_BLOCKS) == 0) {
-                        full = false;
-                    }
-                }
-            }
-
-            if (!this.closed && !full) {
-                File directory = new File(DimensionType.getStorageFolder(this.worldServer.dimension(), this.worldServer.getServer().getWorldPath(LevelResource.ROOT).normalize()).toString(), "region");
-                File regionFile = new File(directory, "r." + (int) Math.floor(this.x / 2f) + "." + (int) Math.floor(this.z / 2f) + ".mca");
-                if (regionFile.exists()) {
-                    boolean dataChanged = false;
-                    boolean loadedChunks = false;
-                    ChunkAccess[] chunks = new ChunkAccess[CHUNKS_WIDTH * CHUNKS_WIDTH];
-                    boolean[] chunkChanged = new boolean[CHUNKS_WIDTH * CHUNKS_WIDTH];
-                    Arrays.fill(chunks, null);
-                    Arrays.fill(chunkChanged, false);
-                    tickLock.readLock().lock();
-
-                    try {
-                        synchronized (anvilLock) {
-                            if (debug) {
-                                VoxelConstants.getLogger().warn(Thread.currentThread().getName() + " starting load");
-                            }
-
-                            long loadTime = System.currentTimeMillis();
-                            CompletableFuture<?> loadFuture = CompletableFuture.runAsync(() -> {
-                                for (int tx = 0; tx < CHUNKS_WIDTH; ++tx) {
-                                    for (int sx = 0; sx < CHUNKS_WIDTH; ++sx) {
-                                        if (!this.closed && this.data.getHeight(tx * CHUNK_BLOCKS, sx * CHUNK_BLOCKS) == Short.MIN_VALUE && this.data.getLight(tx * CHUNK_BLOCKS, sx * CHUNK_BLOCKS) == 0) {
-                                            int index = tx + sx * CHUNKS_WIDTH;
-                                            ChunkPos chunkPos = new ChunkPos(this.x * CHUNKS_WIDTH + tx, this.z * CHUNKS_WIDTH + sx);
-                                            Optional<CompoundTag> rawNbtResult = this.chunkLoader.read(chunkPos).join();
-                                            if (rawNbtResult.isEmpty()) {
-                                                continue;
-                                            }
-
-                                            CompoundTag rawNbt = rawNbtResult.get();
-                                            CompoundTag nbt = this.chunkLoader.upgradeChunkTag(rawNbt, -1);
-                                            if (!this.closed && nbt.contains("Level")) {
-                                                CompoundTag level = nbt.getCompound("Level").get();
-                                                int chunkX = level.getInt("xPos").get();
-                                                int chunkZ = level.getInt("zPos").get();
-                                                if (chunkPos.x() == chunkX && chunkPos.z() == chunkZ && level.contains("Status") && ChunkStatus.byName(level.getString("Status").get()).isOrAfter(ChunkStatus.SPAWN) && level.contains("Sections")) {
-                                                    ListTag sections = level.getListOrEmpty("Sections");
-                                                    if (!sections.isEmpty()) {
-                                                        boolean hasInfo = false;
-
-                                                        for (int i = 0; i < sections.size() && !hasInfo && !this.closed; ++i) {
-                                                            CompoundTag section = sections.getCompound(i).get();
-                                                            if (section.contains("Palette") && section.contains("BlockStates")) {
-                                                                hasInfo = true;
-                                                            }
-                                                        }
-
-                                                        if (hasInfo) {
-                                                            chunks[index] = this.worldServer.getChunk(chunkPos.x(), chunkPos.z());
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                            }, this.executor);
-
-                            while (!this.closed && !loadFuture.isDone()) {
-                                Thread.onSpinWait();
-                            }
-
-                            loadFuture.cancel(false);
-                            if (debug) {
-                                VoxelConstants.getLogger().warn(Thread.currentThread().getName() + " finished load after " + (System.currentTimeMillis() - loadTime) + " milliseconds");
-                            }
-                        }
-
-                        if (debug) {
-                            VoxelConstants.getLogger().warn(Thread.currentThread().getName() + " starting calculation");
-                        }
-
-                        long calcTime = System.currentTimeMillis();
-
-                        for (int t = 0; t < CHUNKS_WIDTH; ++t) {
-                            for (int s = 0; s < CHUNKS_WIDTH; ++s) {
-                                int index = t + s * CHUNKS_WIDTH;
-                                if (!this.closed && chunks[index] != null) {
-                                    loadedChunks = true;
-                                    loadedChunkCount.incrementAndGet();
-                                    LevelChunk loadedChunk = null;
-                                    if (chunks[index] instanceof LevelChunk) {
-                                        loadedChunk = (LevelChunk) chunks[index];
-                                    } else {
-                                        VoxelConstants.getLogger().warn("non world chunk at " + chunks[index].getPos().x() + "," + chunks[index].getPos().z());
-                                    }
-
-                                    if (!this.closed && loadedChunk != null && loadedChunk.getPersistedStatus().isOrAfter(ChunkStatus.FULL)) {
-                                        CompletableFuture<ChunkAccess> lightFuture = this.chunkProvider.getLightEngine().lightChunk(loadedChunk, false);
-
-                                        while (!this.closed && !lightFuture.isDone()) {
-                                            Thread.onSpinWait();
-                                        }
-
-                                        loadedChunk = (LevelChunk) lightFuture.getNow(loadedChunk);
-                                        lightFuture.cancel(false);
-                                    }
-
-                                    if (!this.closed && loadedChunk != null && loadedChunk.getPersistedStatus().isOrAfter(ChunkStatus.FULL)) {
-                                        this.loadChunkDataSkipLightCheck(loadedChunk, t, s);
-                                        dataChanged = true;
-                                    }
-                                }
-                            }
-                        }
-
-                        if (debug) {
-                            VoxelConstants.getLogger().warn(Thread.currentThread().getName() + " finished calculating after " + (System.currentTimeMillis() - calcTime) + " milliseconds");
-                        }
-                    } catch (Exception var41) {
-                        VoxelConstants.getLogger().warn("error in anvil loading");
-                    } finally {
-                        tickLock.readLock().unlock();
-                    }
-
-                    if (!this.closed && dataChanged) {
-                        this.saveData(false);
-                    }
-
-                    int chunkCount = loadedChunkCount.get();
-                    if (!this.closed && loadedChunks && chunkCount > 4096 && loadedChunkCount.compareAndSet(chunkCount, 0)) {
-                        tickLock.writeLock().lock();
-
-                        try {
-                            CompletableFuture<Void> tickFuture = CompletableFuture.runAsync(() -> this.chunkProvider.tick(() -> true, executor.isSameThread()));
-                            long tickTime = System.currentTimeMillis();
-                            if (debug) {
-                                VoxelConstants.getLogger().warn(Thread.currentThread().getName() + " starting chunk GC tick");
-                            }
-
-                            while (!this.closed && !tickFuture.isDone()) {
-                                Thread.onSpinWait();
-                            }
-
-                            if (debug) {
-                                VoxelConstants.getLogger().warn(Thread.currentThread().getName() + " finished chunk GC tick after " + (System.currentTimeMillis() - tickTime) + " milliseconds");
-                            }
-                        } catch (RuntimeException var38) {
-                            VoxelConstants.getLogger().warn("error ticking from anvil loading");
-                        } finally {
-                            tickLock.writeLock().unlock();
-                        }
-                    }
-
-                }
-            }
-        }
-    }
-
     static int readCachedData(File cachedRegionFile, ClientLevel world, CompressibleMapData data) throws IOException {
         try (ZipFile zFile = new ZipFile(cachedRegionFile)) {
             ZipEntry ze = zFile.getEntry("data");
             InputStream is = zFile.getInputStream(ze);
-            byte[] decompressedByteData = is.readAllBytes();
+            byte[] decompressedByteData = ByteStreams.toByteArray(is);
             is.close();
             ze = zFile.getEntry("key");
             is = zFile.getInputStream(ze);
@@ -606,7 +408,7 @@ public class CachedRegion {
                     StringBuilder stringBuffer = new StringBuilder();
 
                     for (Entry<BlockState, Integer> entry : stateToInt.entrySet()) {
-                        String nextLine = entry.getValue() + " " + entry.getKey().toString() + "\r\n";
+                        String nextLine = entry.getValue() + " " + BlockStateParser.modernStateString(entry.getKey().toString()) + "\r\n";
                         stringBuffer.append(nextLine);
                     }
 
@@ -622,7 +424,7 @@ public class CachedRegion {
 
                     for (Entry<Biome, Integer> entry : biomeToInt.entrySet()) {
                         try {
-                            String nextLine = entry.getValue() + " " + world.registryAccess().lookupOrThrow(Registries.BIOME).getKey(entry.getKey()).toString() + "\r\n";
+                            String nextLine = entry.getValue() + " " + world.registryAccess().registryOrThrow(Registry.BIOME_REGISTRY).getKey(entry.getKey()).toString() + "\r\n";
                             stringBuffer.append(nextLine);
                         } catch (NullPointerException ex) {
                             VoxelConstants.getLogger().warn("Nullpointer for Biome: " + entry.getValue() + " at " + this.x + "," + this.z + " in " + this.worldNamePathPart + "/" + this.subworldNamePathPart + this.dimensionNamePathPart);
@@ -721,7 +523,7 @@ public class CachedRegion {
         return REGION_WIDTH;
     }
 
-    public Identifier getTextureLocation(float zoom) {
+    public ResourceLocation getTextureLocation(float zoom) {
         if (this.image != null && !this.closed) {
             if (!this.refreshingImage) {
                 synchronized (this.image) {
@@ -738,7 +540,7 @@ public class CachedRegion {
         }
     }
 
-    public Identifier getFogLocation() {
+    public ResourceLocation getFogLocation() {
         return this.image != null && !this.closed ? this.image.getFogLocation() : null;
     }
 
@@ -831,8 +633,8 @@ public class CachedRegion {
 
         private FillChunkRunnable(LevelChunk chunk) {
             this.chunk = chunk;
-            int chunkX = chunk.getPos().x() - CachedRegion.this.x * CHUNKS_WIDTH;
-            int chunkZ = chunk.getPos().z() - CachedRegion.this.z * CHUNKS_WIDTH;
+            int chunkX = chunk.getPos().x - CachedRegion.this.x * CHUNKS_WIDTH;
+            int chunkZ = chunk.getPos().z - CachedRegion.this.z * CHUNKS_WIDTH;
             this.index = chunkZ * CHUNKS_WIDTH + chunkX;
         }
 
@@ -845,8 +647,8 @@ public class CachedRegion {
                     CachedRegion.this.load();
                 }
 
-                int chunkX = this.chunk.getPos().x() - CachedRegion.this.x * CHUNKS_WIDTH;
-                int chunkZ = this.chunk.getPos().z() - CachedRegion.this.z * CHUNKS_WIDTH;
+                int chunkX = this.chunk.getPos().x - CachedRegion.this.x * CHUNKS_WIDTH;
+                int chunkZ = this.chunk.getPos().z - CachedRegion.this.z * CHUNKS_WIDTH;
                 CachedRegion.this.loadChunkData(this.chunk, chunkX, chunkZ);
             } catch (Exception ex) {
                 VoxelConstants.getLogger().log(Level.ERROR, "Error in FillChunkRunnable", ex);

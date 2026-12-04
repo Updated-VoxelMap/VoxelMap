@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
+import com.github.bsideup.jabel.Desugar;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.overlay.OverlayMarker;
 import com.mamiyaotaru.voxelmap.overlay.OverlayRegion;
@@ -45,9 +46,11 @@ final class WorldMapExport {
     private static final AtomicBoolean running = new AtomicBoolean();
     private static volatile float progress;
 
+    @Desugar
     record Mark(String name, int x, int z, int color) {
     }
 
+    @Desugar
     record Job(ClientLevel world, File cacheDir, boolean underground, int x1, int z1, int x2, int z2, int scale, int unexploredColor, boolean grid, List<Mark> waypoints, List<OverlayRegion> regions, List<OverlayMarker> markers, float[] shape, File output) {
     }
 

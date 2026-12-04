@@ -1,10 +1,9 @@
 package com.mamiyaotaru.voxelmap.server.overlay;
 
+import com.google.common.io.BaseEncoding;
 import java.nio.ByteBuffer;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.Arrays;
-import java.util.HexFormat;
 
 public final class OverlayIcon {
     public static final int MAX_BYTES = 32768;
@@ -20,8 +19,8 @@ public final class OverlayIcon {
             throw new IllegalArgumentException("Icon PNG must be at most " + MAX_BYTES + " bytes");
         }
         if (png.length < 24
-                || !Arrays.equals(png, 0, 8, PNG_SIGNATURE, 0, 8)
-                || !Arrays.equals(png, 12, 16, IHDR, 0, 4)) {
+                || !ByteBuffer.wrap(png, 0, 8).equals(ByteBuffer.wrap(PNG_SIGNATURE, 0, 8))
+                || !ByteBuffer.wrap(png, 12, 4).equals(ByteBuffer.wrap(IHDR, 0, 4))) {
             throw new IllegalArgumentException("Icon is not a PNG");
         }
 
@@ -54,7 +53,7 @@ public final class OverlayIcon {
 
     private static String sha256Hex(byte[] bytes) {
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+            return BaseEncoding.base16().lowerCase().encode(MessageDigest.getInstance("SHA-256").digest(bytes));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }

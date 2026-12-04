@@ -1,13 +1,13 @@
 package com.mamiyaotaru.voxelmap.packets;
 
+import com.github.bsideup.jabel.Desugar;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
+@Desugar
 public record VoxelMapIconRequestPayload(byte[] data) implements CustomPacketPayload {
-    public static final CustomPacketPayload.Type<VoxelMapIconRequestPayload> PACKET_ID = new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "icons"));
+    public static final CustomPacketPayload.Type<VoxelMapIconRequestPayload> PACKET_ID = new CustomPacketPayload.Type<>(new ResourceLocation(VoxelConstants.MOD_ID, "icons"));
     public static final StreamCodec<FriendlyByteBuf, VoxelMapIconRequestPayload> PACKET_CODEC = StreamCodec.of((buf, payload) -> buf.writeBytes(payload.data), buf -> {
         byte[] data = new byte[buf.readableBytes()];
         buf.readBytes(data);

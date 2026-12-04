@@ -42,7 +42,7 @@ public final class OverlayConfigLoader {
         }
         JsonObject root;
         try (Reader reader = Files.newBufferedReader(configFile, StandardCharsets.UTF_8)) {
-            root = JsonParser.parseReader(reader).getAsJsonObject();
+            root = new JsonParser().parse(reader).getAsJsonObject();
         }
         for (JsonElement element : array(root, "categories")) {
             JsonObject json = element.getAsJsonObject();

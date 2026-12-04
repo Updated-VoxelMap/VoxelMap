@@ -24,6 +24,7 @@
 
 package com.mamiyaotaru.voxelmap.util;
 
+import com.github.bsideup.jabel.Desugar;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -31,15 +32,19 @@ import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.multiloader.MultiLoaderManager;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.CompletableFuture;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import net.minecraft.SharedConstants;
+import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraft.network.chat.TextComponent;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -76,6 +81,7 @@ public class ModrinthUpdateChecker {
      * - version: normalized version string used for comparisons and URL building
      * - changelog: raw changelog text from Modrinth (may contain multiple lines) [page:2]
      */
+    @Desugar
     public record VersionInfo(String version, @Nullable String changelog) {
     }
 
@@ -84,6 +90,7 @@ public class ModrinthUpdateChecker {
      * - latestVersion: latest compatible version (normalized)
      * - updates: all versions that are newer than the installed version
      */
+    @Desugar
     public record UpdateResult(String latestVersion, List<VersionInfo> updates) {}
 
     public ModrinthUpdateChecker(String projectId, String loader) {
@@ -110,22 +117,27 @@ public class ModrinthUpdateChecker {
      * version_number, loaders, game_versions, and changelog. [page:2]
      */
     public void checkUpdates(String installedModVersion, Consumer<UpdateResult> consumer) {
-        try {
-            HttpClient client = HttpClient.newHttpClient();
-            HttpRequest request = HttpRequest.newBuilder().uri(URI.create(API_URL.replace("{id}", projectId))).GET().build();
+        CompletableFuture.runAsync(() -> {
+            try {
+                HttpURLConnection connection = (HttpURLConnection) new URL(API_URL.replace("{id}", projectId)).openConnection();
+                try {
+                    if (connection.getResponseCode() != 200) return;
 
-            client.sendAsync(request, HttpResponse.BodyHandlers.ofString()).thenAcceptAsync(response -> {
-                if (response.statusCode() != 200) return;
+                    JsonArray versionsArray;
+                    try (Reader reader = new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8)) {
+                        versionsArray = new JsonParser().parse(reader).getAsJsonArray();
+                    }
+                    UpdateResult result = buildUpdateResult(installedModVersion, versionsArray);
+                    if (result == null) return;
 
-                JsonArray versionsArray = JsonParser.parseString(response.body()).getAsJsonArray();
-                UpdateResult result = buildUpdateResult(installedModVersion, versionsArray);
-                if (result == null) return;
-
-                consumer.accept(result);
-            });
-        } catch (Exception exception) {
-            VoxelConstants.getLogger().log(Level.ERROR, exception);
-        }
+                    consumer.accept(result);
+                } finally {
+                    connection.disconnect();
+                }
+            } catch (Exception exception) {
+                VoxelConstants.getLogger().log(Level.ERROR, exception);
+            }
+        });
     }
 
     /**
@@ -139,7 +151,7 @@ public class ModrinthUpdateChecker {
     protected UpdateResult buildUpdateResult(String installedModVersion, JsonArray versions) {
         String installedRaw = getRawVersion(installedModVersion);
 
-        List<VersionInfo> compatible = versions.asList().stream()
+        List<VersionInfo> compatible = java.util.stream.StreamSupport.stream(versions.spliterator(), false)
                 .map(JsonElement::getAsJsonObject)
                 .filter(this::isVersionCompatible)
                 .map(obj -> new VersionInfo(
@@ -241,28 +253,28 @@ public class ModrinthUpdateChecker {
      */
     public static Component buildAggregatedChangelogHover(List<VersionInfo> updates) {
         if (updates == null || updates.isEmpty()) {
-            return Component.translatable("voxelmap.update.noChangelogAvailable");
+            return new TranslatableComponent("voxelmap.update.noChangelogAvailable");
         }
 
-        Component out = Component.translatable("voxelmap.update.changes").setStyle(Style.EMPTY.withColor(red)).append("\n");
+        Component out = new TranslatableComponent("voxelmap.update.changes").setStyle(Style.EMPTY.withColor(TextColor.fromRgb(red))).append("\n");
 
         for (int i = 0; i < updates.size(); i++) {
             VersionInfo v = updates.get(i);
 
-            if (i > 0) out = out.copy().append(Component.literal("\n"));
+            if (i > 0) out = out.copy().append(new TextComponent("\n"));
 
-            out = out.copy().append(Component.literal(v.version() + ":").setStyle(Style.EMPTY.withColor(red)));
+            out = out.copy().append(new TextComponent(v.version() + ":").setStyle(Style.EMPTY.withColor(TextColor.fromRgb(red))));
 
             String changelog = (v.changelog() == null) ? "" : v.changelog();
             String[] lines = changelog.split("\\R", -1);
 
-            if (lines.length == 0 || (lines.length == 1 && lines[0].isBlank())) {
-                out = out.copy().append(Component.literal("\n ").append(Component.translatable("voxelmap.update.noChangelogProvided")).setStyle(Style.EMPTY.withColor(green)));
+            if (lines.length == 0 || (lines.length == 1 && lines[0].trim().isEmpty())) {
+                out = out.copy().append(new TextComponent("\n ").append(new TranslatableComponent("voxelmap.update.noChangelogProvided")).setStyle(Style.EMPTY.withColor(TextColor.fromRgb(green))));
                 continue;
             }
 
             for (String line : lines) {
-                out = out.copy().append(Component.literal("\n " + line).setStyle(Style.EMPTY.withColor(green)));
+                out = out.copy().append(new TextComponent("\n " + line).setStyle(Style.EMPTY.withColor(TextColor.fromRgb(green))));
             }
         }
 
@@ -277,7 +289,7 @@ public class ModrinthUpdateChecker {
 
         if (modVersion == null) return;
 
-        String mcVersion = SharedConstants.getCurrentVersion().name();
+        String mcVersion = SharedConstants.getCurrentVersion().getName();
 
         new ModrinthUpdateChecker("voxelmap-updated", MultiLoaderManager.getModApiBridge().getModLoader(), mcVersion).checkUpdates(modVersion, result -> {
             if (!shouldNotifyAboutUpdate(modVersion, result)) {
@@ -286,14 +298,14 @@ public class ModrinthUpdateChecker {
             }
 
             String url = "https://modrinth.com/mod/voxelmap-updated/version/" + result.latestVersion();
-            Component prefix = Component.translatable("voxelmap.update.prefix", result.latestVersion()).setStyle(Style.EMPTY.withColor(TextColor.fromRgb(green)));
-            Component suffix = Component.translatable("voxelmap.update.suffix").setStyle(Style.EMPTY.withColor(TextColor.fromRgb(green)));
+            Component prefix = new TranslatableComponent("voxelmap.update.prefix", result.latestVersion()).setStyle(Style.EMPTY.withColor(TextColor.fromRgb(green)));
+            Component suffix = new TranslatableComponent("voxelmap.update.suffix").setStyle(Style.EMPTY.withColor(TextColor.fromRgb(green)));
             Component hover = buildAggregatedChangelogHover(result.updates());
-            Style linkStyle = Style.EMPTY.withColor(TextColor.fromRgb(red)).withUnderlined(true).withClickEvent(new ClickEvent.OpenUrl(URI.create(url))).withHoverEvent(new HoverEvent.ShowText(hover));
+            Style linkStyle = Style.EMPTY.withColor(TextColor.fromRgb(red)).withUnderlined(true).withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, url)).withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hover));
 
-            Component link = Component.translatable("voxelmap.update.link").setStyle(linkStyle);
+            Component link = new TranslatableComponent("voxelmap.update.link").setStyle(linkStyle);
             Component msg = prefix.copy().append(link).append(suffix);
-            VoxelConstants.getMinecraft().execute(() -> VoxelConstants.getMinecraft().gui.hud.getChat().addClientSystemMessage(msg));
+            VoxelConstants.getMinecraft().execute(() -> VoxelConstants.getMinecraft().gui.getChat().addMessage(msg));
         });
     }
 }

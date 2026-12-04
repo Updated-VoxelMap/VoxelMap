@@ -18,7 +18,7 @@ public final class VoxelmapSettingsPayloadEncoder {
         ByteArrayOutputStream out = new ByteArrayOutputStream(1 + varIntSize(utf8.length) + utf8.length);
         out.write(0);
         writeVarInt(out, utf8.length);
-        out.writeBytes(utf8);
+        out.write(utf8, 0, utf8.length);
         return out.toByteArray();
     }
 

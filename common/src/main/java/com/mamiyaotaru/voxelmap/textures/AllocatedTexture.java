@@ -1,23 +1,25 @@
 package com.mamiyaotaru.voxelmap.textures;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.textures.GpuSampler;
-import com.mojang.renderpearl.api.textures.GpuTexture;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mamiyaotaru.voxelmap.rendering.GpuSampler;
 import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.server.packs.resources.ResourceManager;
 
 public class AllocatedTexture extends AbstractTexture implements VoxelMapTexture {
-    public AllocatedTexture(GpuTexture texture) {
-        this(texture, RenderSystem.getDevice().createTextureView(texture));
-    }
-
-    public AllocatedTexture(GpuTexture texture, GpuTextureView textureView) {
-        this.texture = texture;
-        this.textureView = textureView;
+    public AllocatedTexture(int textureId) {
+        this.id = textureId;
     }
 
     @Override
     public void setSampler(GpuSampler sampler) {
-        this.sampler = sampler;
+        sampler.apply(this.id);
+    }
+
+    @Override
+    public void load(ResourceManager resourceManager) {
+    }
+
+    @Override
+    public void releaseId() {
+        this.id = -1;
     }
 }

@@ -5,9 +5,8 @@ import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.util.ImageUtils;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.textures.GpuSampler;
-import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.blaze3d.platform.TextureUtil;
+import com.mamiyaotaru.voxelmap.rendering.GpuSampler;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -22,8 +21,8 @@ import net.minecraft.CrashReportCategory;
 import net.minecraft.ReportedException;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.TextureContents;
-import net.minecraft.resources.Identifier;
+import com.mamiyaotaru.voxelmap.util.TextureContents;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 
 public class TextureAtlas extends AbstractTexture implements VoxelMapTexture {
@@ -34,13 +33,15 @@ public class TextureAtlas extends AbstractTexture implements VoxelMapTexture {
     private final Sprite missingImage;
     private final Sprite failedImage;
     private Stitcher stitcher;
-    private Identifier Identifier;
+    private ResourceLocation Identifier;
+    private GpuSampler sampler;
+    private boolean allocated;
 
-    public TextureAtlas(String basePath, Identifier Identifier) {
+    public TextureAtlas(String basePath, ResourceLocation Identifier) {
         this(basePath, Identifier, null);
     }
 
-    public TextureAtlas(String basePath, Identifier Identifier, IIconCreator iconCreator) {
+    public TextureAtlas(String basePath, ResourceLocation Identifier, IIconCreator iconCreator) {
         this.mapRegisteredSprites = Maps.newHashMap();
         this.mapUploadedSprites = Maps.newHashMap();
         this.missingImage = new Sprite("missingno", this);
@@ -54,6 +55,20 @@ public class TextureAtlas extends AbstractTexture implements VoxelMapTexture {
     @Override
     public void setSampler(GpuSampler sampler) {
         this.sampler = sampler;
+        if (this.allocated) {
+            sampler.apply(getId());
+        }
+    }
+
+    private void allocate() {
+        TextureUtil.prepareImage(getId(), this.stitcher.getCurrentImageWidth(), this.stitcher.getCurrentImageHeight());
+        this.allocated = true;
+    }
+
+    private void applySampler() {
+        if (this.sampler != null) {
+            this.sampler.apply(getId());
+        }
     }
 
     private void initMissingImage() {
@@ -79,7 +94,7 @@ public class TextureAtlas extends AbstractTexture implements VoxelMapTexture {
         this.mapRegisteredSprites.clear();
         this.mapUploadedSprites.clear();
         this.initMissingImage();
-        int glMaxTextureSize = RenderSystem.getDevice().getDeviceInfo().limits().maxTextureSize();
+        int glMaxTextureSize = RenderSystem.maxSupportedTextureSize();
         this.stitcher = new Stitcher(glMaxTextureSize, glMaxTextureSize, 0);
     }
 
@@ -101,8 +116,7 @@ public class TextureAtlas extends AbstractTexture implements VoxelMapTexture {
 
         VoxelConstants.getLogger().info("Created: {}x{} {}-atlas", new Object[] { this.stitcher.getCurrentImageWidth(), this.stitcher.getCurrentImageHeight(), this.basePath });
 
-        texture = RenderSystem.getDevice().createTexture("voxelmap-atlas", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_TEXTURE_BINDING, GpuFormat.RGBA8_UNORM, this.stitcher.getCurrentImageWidth(), this.stitcher.getCurrentImageHeight(), 1, 1);
-        textureView = RenderSystem.getDevice().createTextureView(texture);
+        this.allocate();
         // super.setFilter(linearFilter, mipmap);
         HashMap<Object, Sprite> tempMapRegisteredSprites = Maps.newHashMap(this.mapRegisteredSprites);
         for (Sprite icon : this.stitcher.getStitchSlots()) {
@@ -131,6 +145,7 @@ public class TextureAtlas extends AbstractTexture implements VoxelMapTexture {
             }
         }
 
+        this.applySampler();
         this.missingImage.initSprite(this.getImageWidth(), this.getImageHeight(), 0, 0, 0);
         this.failedImage.initSprite(this.getImageWidth(), this.getImageHeight(), 0, 0, 0);
         if (VoxelConstants.DEBUG) {
@@ -151,14 +166,13 @@ public class TextureAtlas extends AbstractTexture implements VoxelMapTexture {
 
         this.stitcher.doStitchNew();
 
-        if (texture == null || oldWidth != this.stitcher.getCurrentImageWidth() || oldHeight != this.stitcher.getCurrentImageHeight()) {
-            if (texture != null) {
-                texture.close();
-                texture = null;
+        if (!this.allocated || oldWidth != this.stitcher.getCurrentImageWidth() || oldHeight != this.stitcher.getCurrentImageHeight()) {
+            if (this.allocated) {
+                this.releaseId();
+                this.allocated = false;
             }
             VoxelConstants.getLogger().info("Resized to: {}x{} {}-atlas", new Object[] { this.stitcher.getCurrentImageWidth(), this.stitcher.getCurrentImageHeight(), this.basePath });
-            texture = RenderSystem.getDevice().createTexture("voxelmap-atlas", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_TEXTURE_BINDING, GpuFormat.RGBA8_UNORM, this.stitcher.getCurrentImageWidth(), this.stitcher.getCurrentImageHeight(), 1, 1);
-            textureView = RenderSystem.getDevice().createTextureView(texture);
+            this.allocate();
             // super.setFilter(linearFilter, mipmap);
         }
 
@@ -189,6 +203,7 @@ public class TextureAtlas extends AbstractTexture implements VoxelMapTexture {
             }
         }
 
+        this.applySampler();
         this.missingImage.initSprite(this.getImageWidth(), this.getImageHeight(), 0, 0, 0);
         this.failedImage.initSprite(this.getImageWidth(), this.getImageHeight(), 0, 0, 0);
         if (VoxelConstants.DEBUG) {
@@ -199,13 +214,14 @@ public class TextureAtlas extends AbstractTexture implements VoxelMapTexture {
     }
 
     public void saveDebugImage() {
-        ImageUtils.saveImage(this.basePath.replaceAll("/", "_"), this.getTexture(), 0, this.stitcher.getCurrentImageWidth(), this.stitcher.getCurrentImageHeight());
+        ImageUtils.saveImage(this.basePath.replaceAll("/", "_"), this.getId(), 0, this.stitcher.getCurrentImageWidth(), this.stitcher.getCurrentImageHeight());
     }
 
     private void uploadSprite(Sprite icon) {
         NativeImage uploadImage = this.createPaddedSpriteImage(icon);
         try {
-            RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, uploadImage, 0, 0, icon.getAtlasOriginX(), icon.getAtlasOriginY());
+            this.bind();
+            uploadImage.upload(0, icon.getAtlasOriginX(), icon.getAtlasOriginY(), false);
         } finally {
             uploadImage.close();
         }
@@ -222,7 +238,7 @@ public class TextureAtlas extends AbstractTexture implements VoxelMapTexture {
             int sourceY = clamp(y - padding, 0, sourceHeight - 1);
             for (int x = 0; x < paddedImage.getWidth(); x++) {
                 int sourceX = clamp(x - padding, 0, sourceWidth - 1);
-                paddedImage.setPixel(x, y, source.getPixel(sourceX, sourceY));
+                paddedImage.setPixelRGBA(x, y, source.getPixelRGBA(sourceX, sourceY));
             }
         }
 
@@ -271,7 +287,7 @@ public class TextureAtlas extends AbstractTexture implements VoxelMapTexture {
         return icon;
     }
 
-    public Sprite registerIconForResource(Identifier Identifier) {
+    public Sprite registerIconForResource(ResourceLocation Identifier) {
         if (Identifier == null) {
             throw new IllegalArgumentException("Location cannot be null!");
         } else {
@@ -364,7 +380,7 @@ public class TextureAtlas extends AbstractTexture implements VoxelMapTexture {
         return this.stitcher.getCurrentImageHeight();
     }
 
-    public Identifier getIdentifier() {
+    public ResourceLocation getIdentifier() {
         return Identifier;
     }
 }

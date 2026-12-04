@@ -1,54 +1,43 @@
 package com.mamiyaotaru.voxelmap.map3d;
 
 import com.mamiyaotaru.voxelmap.rendering.CachedProjectionMatrixBuffer;
+import com.mamiyaotaru.voxelmap.rendering.GpuSampler;
+import com.mamiyaotaru.voxelmap.rendering.ProjectionType;
 import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
 import com.mamiyaotaru.voxelmap.rendering.VoxelMapPipelines;
 import com.mamiyaotaru.voxelmap.rendering.VoxelMapRenderTarget;
 import com.mamiyaotaru.voxelmap.textures.ConfiguredDynamicTexture;
-import com.mojang.blaze3d.ProjectionType;
-import com.mojang.blaze3d.buffers.Std140Builder;
-import com.mojang.blaze3d.platform.Lighting;
+import com.mamiyaotaru.voxelmap.util.ARGB;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.textures.AddressMode;
-import com.mojang.renderpearl.api.textures.FilterMode;
-import java.nio.ByteBuffer;
+import com.mojang.blaze3d.vertex.VertexBuffer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.ARGB;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
-import org.joml.Vector4f;
-import org.lwjgl.system.MemoryStack;
+import org.lwjgl.opengl.GL11;
 
 public final class Map3DRenderer implements AutoCloseable {
-    private static final Identifier WHITE = Identifier.fromNamespaceAndPath("voxelmap", "map3d/white");
-    private static final Identifier LIGHTMAP = Identifier.fromNamespaceAndPath("voxelmap", "map3d/lightmap");
+    private static final ResourceLocation WHITE = new ResourceLocation("voxelmap", "map3d/white");
+    private static final ResourceLocation LIGHTMAP = new ResourceLocation("voxelmap", "map3d/lightmap");
     private final Minecraft minecraft = Minecraft.getInstance();
-    private final GpuBuffer lightingBuffer;
+    private final Vector3f light0;
+    private final Vector3f light1;
     private final CachedProjectionMatrixBuffer projection = CachedProjectionMatrixBuffer.orthographic("VoxelMap 3D Projection", 1.0F, 16384.0F, true);
     private final ConfiguredDynamicTexture white;
     private final ConfiguredDynamicTexture lightmap;
     private VoxelMapRenderTarget target;
 
     public Map3DRenderer() {
-        Vector3f light0 = new Vector3f(0.2F, 1.0F, -0.7F).normalize();
-        Vector3f light1 = new Vector3f(-0.2F, 1.0F, 0.7F).normalize();
-        this.lightingBuffer = RenderSystem.getDevice().createBuffer(() -> "VoxelMap 3D Lighting", GpuBuffer.USAGE_UNIFORM + GpuBuffer.USAGE_COPY_DST, Lighting.UBO_SIZE);
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            ByteBuffer data = Std140Builder.onStack(stack, Lighting.UBO_SIZE).putVec3(light0).putVec3(light1).get();
-            RenderSystem.getDevice().createCommandEncoder().writeToBuffer(this.lightingBuffer.slice(), data);
-        }
-        NativeImage image = new NativeImage(1, 1, false);
-        image.setPixel(0, 0, 0xFFFFFFFF);
+        this.light0 = new Vector3f(0.2F, 1.0F, -0.7F).normalize();
+        this.light1 = new Vector3f(-0.2F, 1.0F, 0.7F).normalize();
+        NativeImage image = new NativeImage(16, 16, false);
+        image.fillRect(0, 0, 16, 16, 0xFFFFFFFF);
         this.white = new ConfiguredDynamicTexture(() -> "VoxelMap 3D White", image);
         this.minecraft.getTextureManager().register(WHITE, this.white);
         this.lightmap = new ConfiguredDynamicTexture(() -> "VoxelMap 3D Lightmap", new NativeImage(16, 16, false));
@@ -60,55 +49,76 @@ public final class Map3DRenderer implements AutoCloseable {
             if (this.target != null) {
                 this.target.destroyBuffers();
             }
-            this.target = new VoxelMapRenderTarget("VoxelMap 3D Target", GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
+            this.target = new VoxelMapRenderTarget("VoxelMap 3D Target", true);
             this.target.createBuffers(width, height);
         }
-        RenderUtils.setupProjectionMatrix(this.projection.getBuffer(width, height), ProjectionType.ORTHOGRAPHIC);
-        RenderSystem.setShaderLights(this.lightingBuffer.slice());
-        GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(view, new Vector4f(1.0F, 1.0F, 1.0F, 1.0F), new Vector3f(), new Matrix4f());
-        Vector4f clear = new Vector4f(ARGB.redFloat(background), ARGB.greenFloat(background), ARGB.blueFloat(background), 1.0F);
+        Matrix4f projectionMatrix = this.projection.getBuffer(width, height);
+        RenderUtils.setupProjectionMatrix(projectionMatrix, ProjectionType.ORTHOGRAPHIC);
+        RenderSystem.setShaderLights(this.light0, this.light1);
+        int clear = 0xFF000000 | background & 0x00FFFFFF;
         AbstractTexture light = this.white;
         if (lightmapColors != null) {
             NativeImage pixels = this.lightmap.getPixels();
             for (int i = 0; i < 256; i++) {
-                pixels.setPixel(i & 15, i >> 4, ARGB.fromABGR(lightmapColors[i]) | 0xFF000000);
+                pixels.setPixelRGBA(i & 15, i >> 4, ARGB.toABGR(ARGB.fromABGR(lightmapColors[i]) | 0xFF000000));
             }
             this.lightmap.upload();
             light = this.lightmap;
         }
-        try (RenderPass pass = RenderUtils.createRenderPass("VoxelMap 3D", this.target, clear, 0.0)) {
-            int maxIndexCount = 0;
-            for (Map3DTileCache.Tile tile : tiles) {
-                maxIndexCount = Math.max(maxIndexCount, tile.indexCount());
-            }
+        int maxIndexCount = 0;
+        for (Map3DTileCache.Tile tile : tiles) {
+            maxIndexCount = Math.max(maxIndexCount, tile.indexCount());
+        }
+        this.target.begin(clear, 1.0, true);
+        try {
             if (maxIndexCount > 0) {
-                RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
-                GpuBuffer indexBuffer = indices.getBuffer(maxIndexCount);
-                pass.setPipeline(RenderSystem.getCompiledPipeline(VoxelMapPipelines.MAP_3D));
-                RenderSystem.bindDefaultUniforms(pass);
-                pass.setUniform("DynamicTransforms", transforms);
-                AbstractTexture texture = textured ? this.minecraft.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS) : this.white;
-                pass.setUniform("Sampler0", texture.getTextureView(), RenderSystem.getSamplerCache().getSampler(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE, FilterMode.LINEAR, FilterMode.NEAREST, textured));
-                pass.setUniform("Sampler1", this.minecraft.gameRenderer.overlayTexture().getTextureView(), RenderUtils.getSampler(true, false));
-                pass.setUniform("Sampler2", light.getTextureView(), RenderUtils.getSampler(true, false));
-                pass.setIndexBuffer(indexBuffer, indices.type());
-                for (Map3DTileCache.Tile tile : tiles) {
-                    if (tile.buffer() != null && tile.solidIndexCount() > 0) {
-                        pass.setVertexBuffer(0, tile.buffer().slice());
-                        pass.drawIndexed(tile.solidIndexCount(), 1, 0, 0, 0);
+                ResourceLocation texture = textured ? TextureAtlas.LOCATION_BLOCKS : WHITE;
+                AbstractTexture atlas = this.minecraft.getTextureManager().getTexture(texture);
+                int[] atlasParameters = GpuSampler.save(atlas.getId());
+                float fogStart = RenderSystem.getShaderFogStart();
+                try {
+                    new GpuSampler(false, true, false, textured).apply(atlas.getId());
+                    RenderUtils.getSampler(true, false).apply(light.getId());
+                    RenderSystem.setShaderFogStart(Float.MAX_VALUE);
+                    VoxelMapPipelines.MAP_3D.setup(texture);
+                    this.minecraft.gameRenderer.overlayTexture().setupOverlayColor();
+                    RenderSystem.setShaderTexture(2, light.getId());
+                    ShaderInstance shader = RenderSystem.getShader();
+                    setDefaultUniforms(shader, view, projectionMatrix);
+                    shader.apply();
+                    RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
+                    for (Map3DTileCache.Tile tile : tiles) {
+                        if (tile.buffer() != null && tile.solidIndexCount() > 0) {
+                            drawRange(tile, indices, 0, tile.solidIndexCount(), maxIndexCount);
+                        }
                     }
-                }
-                for (Map3DTileCache.Tile tile : tiles) {
-                    if (tile.buffer() != null && tile.indexCount() > tile.solidIndexCount()) {
-                        pass.setVertexBuffer(0, tile.buffer().slice());
-                        pass.drawIndexed(tile.indexCount() - tile.solidIndexCount(), 1, tile.solidIndexCount(), 0, 0);
+                    for (Map3DTileCache.Tile tile : tiles) {
+                        if (tile.buffer() != null && tile.indexCount() > tile.solidIndexCount()) {
+                            drawRange(tile, indices, tile.solidIndexCount(), tile.indexCount() - tile.solidIndexCount(), maxIndexCount);
+                        }
                     }
+                    VertexBuffer.unbind();
+                    shader.clear();
+                    this.minecraft.gameRenderer.overlayTexture().teardownOverlayColor();
+                    VoxelMapPipelines.MAP_3D.clear();
+                } finally {
+                    GpuSampler.restore(atlas.getId(), atlasParameters);
+                    RenderSystem.setShaderFogStart(fogStart);
                 }
             }
+        } finally {
+            this.target.end();
         }
         RenderUtils.flushCmds();
         RenderUtils.restoreProjectionMatrix();
         return this.target;
+    }
+
+    private static void drawRange(Map3DTileCache.Tile tile, RenderSystem.AutoStorageIndexBuffer indices, int firstIndex, int indexCount, int maxIndexCount) {
+        tile.buffer().bind();
+        indices.bind(maxIndexCount);
+        VertexFormat.IndexType type = indices.type();
+        GL11.glDrawElements(GL11.GL_TRIANGLES, indexCount, type.asGLType, (long) firstIndex * type.bytes);
     }
 
     @Override
@@ -117,8 +127,50 @@ public final class Map3DRenderer implements AutoCloseable {
             this.target.destroyBuffers();
             this.target = null;
         }
-        this.lightingBuffer.close();
         this.minecraft.getTextureManager().release(WHITE);
         this.minecraft.getTextureManager().release(LIGHTMAP);
+    }
+
+    private void setDefaultUniforms(ShaderInstance shader, Matrix4f view, Matrix4f projection) {
+        for (int i = 0; i < 12; i++) {
+            shader.setSampler("Sampler" + i, RenderSystem.getShaderTexture(i));
+        }
+        if (shader.MODEL_VIEW_MATRIX != null) {
+            shader.MODEL_VIEW_MATRIX.set(view);
+        }
+        if (shader.PROJECTION_MATRIX != null) {
+            shader.PROJECTION_MATRIX.set(projection);
+        }
+        if (shader.INVERSE_VIEW_ROTATION_MATRIX != null) {
+            shader.INVERSE_VIEW_ROTATION_MATRIX.set(RenderSystem.getInverseViewRotationMatrix());
+        }
+        if (shader.COLOR_MODULATOR != null) {
+            shader.COLOR_MODULATOR.set(RenderSystem.getShaderColor());
+        }
+        if (shader.GLINT_ALPHA != null) {
+            shader.GLINT_ALPHA.set(RenderSystem.getShaderGlintAlpha());
+        }
+        if (shader.FOG_START != null) {
+            shader.FOG_START.set(RenderSystem.getShaderFogStart());
+        }
+        if (shader.FOG_END != null) {
+            shader.FOG_END.set(RenderSystem.getShaderFogEnd());
+        }
+        if (shader.FOG_COLOR != null) {
+            shader.FOG_COLOR.set(RenderSystem.getShaderFogColor());
+        }
+        if (shader.FOG_SHAPE != null) {
+            shader.FOG_SHAPE.set(RenderSystem.getShaderFogShape().getIndex());
+        }
+        if (shader.TEXTURE_MATRIX != null) {
+            shader.TEXTURE_MATRIX.set(RenderSystem.getTextureMatrix());
+        }
+        if (shader.GAME_TIME != null) {
+            shader.GAME_TIME.set(RenderSystem.getShaderGameTime());
+        }
+        if (shader.SCREEN_SIZE != null) {
+            shader.SCREEN_SIZE.set((float) this.minecraft.getWindow().getWidth(), (float) this.minecraft.getWindow().getHeight());
+        }
+        RenderSystem.setupShaderLights(shader);
     }
 }

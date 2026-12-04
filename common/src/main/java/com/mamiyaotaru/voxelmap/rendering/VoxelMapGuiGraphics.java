@@ -1,62 +1,78 @@
 package com.mamiyaotaru.voxelmap.rendering;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.textures.AddressMode;
-import com.mojang.renderpearl.api.textures.FilterMode;
-import com.mojang.renderpearl.api.textures.GpuSampler;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.resources.Identifier;
-import org.joml.Matrix3x2f;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.Tesselator;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
+import org.joml.Matrix4f;
 
 public class VoxelMapGuiGraphics {
-    private static final GpuSampler DEFAULT_SAMPLER = RenderSystem.getSamplerCache().getSampler(AddressMode.REPEAT, AddressMode.REPEAT, FilterMode.NEAREST, FilterMode.LINEAR, false);
-
-    public static void blitFloatGradient(GuiGraphicsExtractor graphics, RenderPipeline pipeline, GpuTextureView texture, GpuSampler sampler, float x, float y, float w, float h, float minu, float maxu, float minv, float maxv, int color, int color2) {
-        graphics.guiRenderState.addGuiElement(new FloatBlitRenderState(pipeline, TextureSetup.singleTexture(texture, sampler),
-                new Matrix3x2f(graphics.pose()), x, y, x + w, y + h,
-                minu, maxu, minv, maxv, color, color2, graphics.scissorStack.peek()));
+    private static void submitGuiElement(GuiGraphics graphics, GuiElementRenderState state) {
+        graphics.flush();
+        RenderType renderType = state.pipeline().renderType(state.texture());
+        BufferBuilder builder = Tesselator.getInstance().getBuilder();
+        builder.begin(renderType.mode(), renderType.format());
+        state.buildVertices(builder);
+        MeshData mesh = MeshData.of(builder.endOrDiscardIfEmpty());
+        if (mesh != null) {
+            renderType.setupRenderState();
+            BufferUploader.drawWithShader(mesh.buffer());
+            renderType.clearRenderState();
+        }
+        RenderSystem.enableDepthTest();
     }
 
-    public static void blitFloatGradient(GuiGraphicsExtractor graphics, RenderPipeline pipeline, AbstractTexture texture, float x, float y, float w, float h, float minu, float maxu, float minv, float maxv, int color, int color2) {
-        blitFloatGradient(graphics, pipeline, texture.getTextureView(), texture.getSampler(), x, y, w, h, minu, maxu, minv, maxv, color, color2);
+    public static void blitFloatGradient(GuiGraphics graphics, RenderPipeline pipeline, ResourceLocation texture, float x, float y, float w, float h, float minu, float maxu, float minv, float maxv, int color, int color2) {
+        GuiSprites.Region region = GuiSprites.region(texture);
+        if (region != null) {
+            texture = region.texture();
+            minu = region.u(minu);
+            maxu = region.u(maxu);
+            minv = region.v(minv, false);
+            maxv = region.v(maxv, false);
+        }
+        submitGuiElement(graphics, new FloatBlitRenderState(pipeline, texture,
+                new Matrix4f(graphics.pose().last().pose()), x, y, x + w, y + h,
+                minu, maxu, minv, maxv, color, color2));
     }
 
-    public static void blitFloat(GuiGraphicsExtractor graphics, RenderPipeline pipeline, AbstractTexture texture, float x, float y, float w, float h, float minu, float maxu, float minv, float maxv, int color) {
+    public static void blitFloat(GuiGraphics graphics, RenderPipeline pipeline, ResourceLocation texture, float x, float y, float w, float h, float minu, float maxu, float minv, float maxv, int color) {
         blitFloatGradient(graphics, pipeline, texture, x, y, w, h, minu, maxu, minv, maxv, color, color);
     }
 
-    public static void blitFloat(GuiGraphicsExtractor graphics, RenderPipeline pipeline, GpuTextureView texture, float x, float y, float w, float h, float minu, float maxu, float minv, float maxv, int color) {
-        blitFloatGradient(graphics, pipeline, texture, DEFAULT_SAMPLER, x, y, w, h, minu, maxu, minv, maxv, color, color);
+    public static void blit(GuiGraphics graphics, RenderPipeline pipeline, ResourceLocation texture, int x, int y, float u, float v, int width, int height, int textureWidth, int textureHeight) {
+        blit(graphics, pipeline, texture, x, y, u, v, width, height, width, height, textureWidth, textureHeight, 0xFFFFFFFF);
     }
 
-    public static void blitFloatGradient(GuiGraphicsExtractor graphics, RenderPipeline pipeline, Identifier texture, float x, float y, float w, float h, float minu, float maxu, float minv, float maxv, int color, int color2) {
-        blitFloatGradient(graphics, pipeline, Minecraft.getInstance().getTextureManager().getTexture(texture), x, y, w, h, minu, maxu, minv, maxv, color, color2);
+    public static void blit(GuiGraphics graphics, RenderPipeline pipeline, ResourceLocation texture, int x, int y, float u, float v, int width, int height, int textureWidth, int textureHeight, int color) {
+        blit(graphics, pipeline, texture, x, y, u, v, width, height, width, height, textureWidth, textureHeight, color);
     }
 
-    public static void blitFloat(GuiGraphicsExtractor graphics, RenderPipeline pipeline, Identifier texture, float x, float y, float w, float h, float minu, float maxu, float minv, float maxv, int color) {
-        blitFloatGradient(graphics, pipeline, Minecraft.getInstance().getTextureManager().getTexture(texture), x, y, w, h, minu, maxu, minv, maxv, color, color);
+    public static void blit(GuiGraphics graphics, RenderPipeline pipeline, ResourceLocation texture, int x, int y, float u, float v, int width, int height, int regionWidth, int regionHeight, int textureWidth, int textureHeight) {
+        blit(graphics, pipeline, texture, x, y, u, v, width, height, regionWidth, regionHeight, textureWidth, textureHeight, 0xFFFFFFFF);
     }
 
-    public static void fillGradient(GuiGraphicsExtractor graphics, float x0, float y0, float x1, float y1, int color00, int color10, int color01, int color11) {
-        graphics.guiRenderState.addGuiElement(new FourColoredRectangleRenderState(
-                RenderPipelines.GUI, TextureSetup.noTexture(), new Matrix3x2f(graphics.pose()), x0, y0, x1, y1, color00, color10, color01, color11, graphics.scissorStack.peek()));
+    public static void blit(GuiGraphics graphics, RenderPipeline pipeline, ResourceLocation texture, int x, int y, float u, float v, int width, int height, int regionWidth, int regionHeight, int textureWidth, int textureHeight, int color) {
+        blitFloat(graphics, pipeline, texture, x, y, width, height, u / textureWidth, (u + regionWidth) / textureWidth, v / textureHeight, (v + regionHeight) / textureHeight, color);
     }
 
-    public static void quad(GuiGraphicsExtractor graphics, float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3, int color) {
-        graphics.guiRenderState.addGuiElement(new QuadRenderState(new Matrix3x2f(graphics.pose()), x0, y0, x1, y1, x2, y2, x3, y3, color, graphics.scissorStack.peek()));
+    public static void fillGradient(GuiGraphics graphics, float x0, float y0, float x1, float y1, int color00, int color10, int color01, int color11) {
+        submitGuiElement(graphics, new FourColoredRectangleRenderState(
+                RenderPipelines.GUI, new Matrix4f(graphics.pose().last().pose()), x0, y0, x1, y1, color00, color10, color01, color11));
     }
 
-    public static void triangle(GuiGraphicsExtractor graphics, float x0, float y0, float x1, float y1, float x2, float y2, int color) {
+    public static void quad(GuiGraphics graphics, float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3, int color) {
+        submitGuiElement(graphics, new QuadRenderState(new Matrix4f(graphics.pose().last().pose()), x0, y0, x1, y1, x2, y2, x3, y3, color));
+    }
+
+    public static void triangle(GuiGraphics graphics, float x0, float y0, float x1, float y1, float x2, float y2, int color) {
         quad(graphics, x0, y0, x1, y1, x2, y2, x2, y2, color);
     }
 
-    public static void line(GuiGraphicsExtractor graphics, float x0, float y0, float x1, float y1, float width, int color) {
+    public static void line(GuiGraphics graphics, float x0, float y0, float x1, float y1, float width, int color) {
         float dx = x1 - x0;
         float dy = y1 - y0;
         float length = (float) Math.sqrt(dx * dx + dy * dy);

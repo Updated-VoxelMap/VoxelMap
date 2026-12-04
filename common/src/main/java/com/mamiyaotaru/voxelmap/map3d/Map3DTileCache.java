@@ -1,6 +1,6 @@
 package com.mamiyaotaru.voxelmap.map3d;
 
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.blaze3d.vertex.VertexBuffer;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -19,7 +19,7 @@ final class Map3DTileCache {
     private int anchorX;
     private int anchorZ;
 
-    record Tile(ObliqueMapView.Spec spec, GpuBuffer buffer, int indexCount, int solidIndexCount, long bytes, int quads, Set<Long> missing, long builtAt, long startedAt) {
+    record Tile(ObliqueMapView.Spec spec, VertexBuffer buffer, int indexCount, int solidIndexCount, long bytes, int quads, Set<Long> missing, long builtAt, long startedAt) {
     }
 
     Map3DTileCache(long maxBytes, int maxEntries) {

@@ -12,8 +12,8 @@ import com.mamiyaotaru.voxelmap.textures.Sprite;
 import com.mamiyaotaru.voxelmap.textures.TextureAtlas;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.math.MathHelper;
 import org.joml.Matrix4fStack;
 
 final class MinimapOverlays {
@@ -62,7 +62,7 @@ final class MinimapOverlays {
                         float az = (float) (zs[j] - centerZ);
                         float bx = (float) (xs[i] - centerX);
                         float bz = (float) (zs[i] - centerZ);
-                        float length = Mth.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
+                        float length = MathHelper.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
                         if (length <= 0.0F) {
                             continue;
                         }
@@ -83,8 +83,8 @@ final class MinimapOverlays {
         if (!options.markersShown() || OverlayManager.markers().isEmpty()) {
             return;
         }
-        float cos = Mth.cos(rotation * ((float) Math.PI / 180.0F));
-        float sin = Mth.sin(rotation * ((float) Math.PI / 180.0F));
+        float cos = MathHelper.cos(rotation * ((float) Math.PI / 180.0F));
+        float sin = MathHelper.sin(rotation * ((float) Math.PI / 180.0F));
         Sprite fallback = textureAtlas.getAtlasSprite(WaypointManager.fallbackIconLocation);
         for (OverlayMarker marker : OverlayManager.markers()) {
             if (!OverlayManager.isVisible(marker.categoryId())) {
@@ -120,11 +120,11 @@ final class MinimapOverlays {
         }
         RadarSettingsManager radar = VoxelConstants.getVoxelMapInstance().getRadarOptions();
         boolean radarPlayers = radarDrawn && radar.radarAllowed && radar.radarPlayersAllowed && radar.showRadar && radar.showPlayers;
-        float cos = Mth.cos(rotation * ((float) Math.PI / 180.0F));
-        float sin = Mth.sin(rotation * ((float) Math.PI / 180.0F));
+        float cos = MathHelper.cos(rotation * ((float) Math.PI / 180.0F));
+        float sin = MathHelper.sin(rotation * ((float) Math.PI / 180.0F));
         float size = ICON_SIZE;
         for (LivePlayers.Entry player : players) {
-            if (radarPlayers && Minecraft.getInstance().level != null && Minecraft.getInstance().level.getPlayerByUUID(player.id()) != null) {
+            if (radarPlayers && Minecraft.getMinecraft().world != null && Minecraft.getMinecraft().world.getPlayerEntityByUUID(player.id()) != null) {
                 continue;
             }
             float dx = (float) (player.x(now) + 0.5 - centerX) * blockScale;

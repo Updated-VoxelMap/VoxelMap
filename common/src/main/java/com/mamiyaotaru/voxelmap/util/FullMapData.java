@@ -2,8 +2,8 @@ package com.mamiyaotaru.voxelmap.util;
 
 import com.mamiyaotaru.voxelmap.interfaces.AbstractMapData;
 import java.util.Arrays;
-import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.biome.Biome;
+import net.minecraft.block.state.IBlockState;
 
 public class FullMapData extends AbstractMapData {
     private final static int LAYERS = 17;
@@ -33,7 +33,7 @@ public class FullMapData extends AbstractMapData {
     }
 
     @Override
-    public BlockState getBlockstate(int x, int z) {
+    public IBlockState getBlockstate(int x, int z) {
         return this.getStateFromID(this.getData(x, z, 1));
     }
 
@@ -57,7 +57,7 @@ public class FullMapData extends AbstractMapData {
     }
 
     @Override
-    public BlockState getOceanFloorBlockstate(int x, int z) {
+    public IBlockState getOceanFloorBlockstate(int x, int z) {
         return this.getStateFromID(this.getData(x, z, 5));
     }
 
@@ -81,7 +81,7 @@ public class FullMapData extends AbstractMapData {
     }
 
     @Override
-    public BlockState getTransparentBlockstate(int x, int z) {
+    public IBlockState getTransparentBlockstate(int x, int z) {
         return this.getStateFromID(this.getData(x, z, 9));
     }
 
@@ -105,7 +105,7 @@ public class FullMapData extends AbstractMapData {
     }
 
     @Override
-    public BlockState getFoliageBlockstate(int x, int z) {
+    public IBlockState getFoliageBlockstate(int x, int z) {
         return this.getStateFromID(this.getData(x, z, 13));
     }
 
@@ -139,7 +139,7 @@ public class FullMapData extends AbstractMapData {
     }
 
     @Override
-    public void setBlockstate(int x, int z, BlockState state) {
+    public void setBlockstate(int x, int z, IBlockState state) {
         this.setData(x, z, 1, this.getIDFromState(state));
     }
 
@@ -163,7 +163,7 @@ public class FullMapData extends AbstractMapData {
     }
 
     @Override
-    public void setOceanFloorBlockstate(int x, int z, BlockState state) {
+    public void setOceanFloorBlockstate(int x, int z, IBlockState state) {
         this.setData(x, z, 5, this.getIDFromState(state));
     }
 
@@ -187,7 +187,7 @@ public class FullMapData extends AbstractMapData {
     }
 
     @Override
-    public void setTransparentBlockstate(int x, int z, BlockState state) {
+    public void setTransparentBlockstate(int x, int z, IBlockState state) {
         this.setData(x, z, 9, this.getIDFromState(state));
     }
 
@@ -211,7 +211,7 @@ public class FullMapData extends AbstractMapData {
     }
 
     @Override
-    public void setFoliageBlockstate(int x, int z, BlockState state) {
+    public void setFoliageBlockstate(int x, int z, IBlockState state) {
         this.setData(x, z, 13, this.getIDFromState(state));
     }
 
@@ -263,11 +263,11 @@ public class FullMapData extends AbstractMapData {
         }
     }
 
-    private int getIDFromState(BlockState blockState) {
+    private int getIDFromState(IBlockState blockState) {
         return BlockRepository.getStateId(blockState);
     }
 
-    private BlockState getStateFromID(int id) {
+    private IBlockState getStateFromID(int id) {
         return BlockRepository.getStateById(id);
     }
 }

@@ -3,7 +3,6 @@ package com.mamiyaotaru.voxelmap;
 import com.google.common.collect.UnmodifiableIterator;
 import com.mamiyaotaru.voxelmap.interfaces.AbstractMapData;
 import com.mamiyaotaru.voxelmap.interfaces.IReloadListener;
-import com.mamiyaotaru.voxelmap.multiloader.MultiLoaderManager;
 import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
 import com.mamiyaotaru.voxelmap.textures.ConfiguredDynamicTexture;
 import com.mamiyaotaru.voxelmap.util.BlockModel;
@@ -22,7 +21,6 @@ import java.util.Collection;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -30,7 +28,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
-import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
@@ -38,44 +35,49 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import javax.imageio.ImageIO;
-import net.minecraft.ResourceLocationException;
+import java.io.File;
+import java.util.Enumeration;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockDoor;
+import net.minecraft.block.BlockDoublePlant;
+import net.minecraft.block.BlockLiquid;
+import net.minecraft.block.BlockOldLeaf;
+import net.minecraft.block.BlockPlanks;
+import net.minecraft.block.BlockRedstoneWire;
+import net.minecraft.block.BlockSign;
+import net.minecraft.block.material.Material;
+import net.minecraft.block.properties.IProperty;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.block.BlockModelShaper;
+import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.client.renderer.BlockModelShapes;
 import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
-import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.block.model.IBakedModel;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.renderer.texture.TextureMap;
+import net.minecraft.client.resources.IResourceManager;
+import net.minecraft.client.resources.ResourcePackRepository;
 import com.mamiyaotaru.voxelmap.util.TextureContents;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.core.Registry;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.init.Biomes;
+import net.minecraft.init.Blocks;
+import net.minecraft.util.EnumBlockRenderType;
+import net.minecraft.util.EnumFacing;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.MathHelper;
 import com.mamiyaotaru.voxelmap.util.Resource;
-import net.minecraft.server.packs.resources.ResourceManager;
 import com.mamiyaotaru.voxelmap.util.ARGB;
-import net.minecraft.util.Mth;
-import net.minecraft.world.level.BlockAndTintGetter;
-import net.minecraft.world.level.FoliageColor;
-import net.minecraft.world.level.GrassColor;
-import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.Biomes;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.DoorBlock;
-import net.minecraft.world.level.block.LiquidBlock;
-import net.minecraft.world.level.block.RedStoneWireBlock;
-import net.minecraft.world.level.block.RenderShape;
-import net.minecraft.world.level.block.SignBlock;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.Property;
-import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.ColorizerFoliage;
+import net.minecraft.world.ColorizerGrass;
+import net.minecraft.world.IBlockAccess;
+import net.minecraft.world.biome.Biome;
+import net.minecraft.world.chunk.Chunk;
 
 public class ColorManager implements IReloadListener {
     private boolean resourcePacksChanged;
-    private ClientLevel world;
+    private WorldClient world;
     private BufferedImage terrainBuff;
     private final ResourceLocation hueColorWheel = new ResourceLocation(VoxelConstants.MOD_ID, "images/color_picker/color_wheel_hue.png");
     private final ResourceLocation hueSatColorWheel = new ResourceLocation(VoxelConstants.MOD_ID, "images/color_picker/color_wheel_hue_sat.png");
@@ -89,17 +91,16 @@ public class ColorManager implements IReloadListener {
     private float failedToLoadX;
     private float failedToLoadY;
     private String renderPassThreeBlendMode;
-    private final Random random = new Random();
     private boolean loaded;
     private boolean loadedTerrainImage;
     private boolean terrainDependentColorsProcessed;
-    private final MutableBlockPos dummyBlockPos = new MutableBlockPos(BlockPos.ZERO.getX(), BlockPos.ZERO.getY(), BlockPos.ZERO.getZ());
-    private final ColorResolver spruceColorResolver = (blockState, biome, blockPos) -> FoliageColor.getEvergreenColor();
-    private final ColorResolver birchColorResolver = (blockState, biome, blockPos) -> FoliageColor.getBirchColor();
-    private final ColorResolver grassColorResolver = (blockState, biome, blockPos) -> biome.getGrassColor(blockPos.getX(), blockPos.getZ());
-    private final ColorResolver foliageColorResolver = (blockState, biome, blockPos) -> biome.getFoliageColor();
-    private final ColorResolver waterColorResolver = (blockState, biome, blockPos) -> biome.getWaterColor();
-    private final ColorResolver redstoneColorResolver = (blockState, biome, blockPos) -> RedStoneWireBlock.getColorForPower(blockState.getValue(RedStoneWireBlock.POWER));
+    private final MutableBlockPos dummyBlockPos = new MutableBlockPos(BlockPos.ORIGIN.getX(), BlockPos.ORIGIN.getY(), BlockPos.ORIGIN.getZ());
+    private final ColorResolver spruceColorResolver = (blockState, biome, blockPos) -> ColorizerFoliage.getFoliageColorPine();
+    private final ColorResolver birchColorResolver = (blockState, biome, blockPos) -> ColorizerFoliage.getFoliageColorBirch();
+    private final ColorResolver grassColorResolver = (blockState, biome, blockPos) -> biome.getGrassColorAtPos(blockPos);
+    private final ColorResolver foliageColorResolver = (blockState, biome, blockPos) -> biome.getFoliageColorAtPos(blockPos);
+    private final ColorResolver waterColorResolver = (blockState, biome, blockPos) -> biome.getWaterColorMultiplier();
+    private final ColorResolver redstoneColorResolver = (blockState, biome, blockPos) -> BlockRedstoneWire.colorMultiplier(blockState.getValue(BlockRedstoneWire.POWER));
 
     public ColorManager() {
         ++this.sizeOfBiomeArray;
@@ -118,7 +119,7 @@ public class ColorManager implements IReloadListener {
     }
 
     @Override
-    public void onResourceManagerReload(ResourceManager resourceManager) {
+    public void onResourceManagerReload(IResourceManager resourceManager) {
         this.resourcePacksChanged = true;
     }
 
@@ -133,8 +134,8 @@ public class ColorManager implements IReloadListener {
             this.world = VoxelConstants.getClientWorld();
             int largestBiomeID = 0;
 
-            for (Biome biome : this.world.registryAccess().registryOrThrow(Registry.BIOME_REGISTRY)) {
-                int biomeID = this.world.registryAccess().registryOrThrow(Registry.BIOME_REGISTRY).getId(biome);
+            for (Biome biome : Biome.REGISTRY) {
+                int biomeID = Biome.getIdForBiome(biome);
                 if (biomeID > largestBiomeID) {
                     largestBiomeID = biomeID;
                 }
@@ -162,9 +163,9 @@ public class ColorManager implements IReloadListener {
         BlockRepository.getBlocks();
         this.loadColorPicker();
         this.loadTexturePackTerrainImage();
-        TextureAtlasSprite missing = VoxelConstants.getMinecraft().getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS).getSprite(new ResourceLocation("missingno"));
-        this.failedToLoadX = missing.getU0();
-        this.failedToLoadY = missing.getV0();
+        TextureAtlasSprite missing = VoxelConstants.getMinecraft().getTextureMapBlocks().getMissingSprite();
+        this.failedToLoadX = missing.getMinU();
+        this.failedToLoadY = missing.getMinV();
 
         try {
             Arrays.fill(this.blockColors, 0xFEFF00FF);
@@ -175,7 +176,6 @@ public class ColorManager implements IReloadListener {
             this.blockBiomeSpecificColors.clear();
             this.blockTintTables.clear();
             if (this.loadedTerrainImage) {
-                // terrain image read-back already completed synchronously
                 this.processTerrainDependentColors();
             }
 
@@ -212,13 +212,13 @@ public class ColorManager implements IReloadListener {
 
     private void loadColorPicker() {
         try {
-            ConfiguredDynamicTexture hueWheelTexture = new ConfiguredDynamicTexture(() -> "Hue Color Wheel", TextureContents.load(Minecraft.getInstance().getResourceManager(), this.hueColorWheel).image());
+            ConfiguredDynamicTexture hueWheelTexture = new ConfiguredDynamicTexture(() -> "Hue Color Wheel", TextureContents.load(Minecraft.getMinecraft().getResourceManager(), this.hueColorWheel).image());
             hueWheelTexture.setSampler(RenderUtils.getSampler(true, false));
-            VoxelConstants.getMinecraft().getTextureManager().register(this.hueColorWheel, hueWheelTexture);
+            VoxelConstants.getMinecraft().getTextureManager().loadTexture(this.hueColorWheel, hueWheelTexture);
 
-            ConfiguredDynamicTexture hueSatWheelTexture = new ConfiguredDynamicTexture(() -> "Hue Saturation Color Wheel", TextureContents.load(Minecraft.getInstance().getResourceManager(), this.hueSatColorWheel).image());
+            ConfiguredDynamicTexture hueSatWheelTexture = new ConfiguredDynamicTexture(() -> "Hue Saturation Color Wheel", TextureContents.load(Minecraft.getMinecraft().getResourceManager(), this.hueSatColorWheel).image());
             hueSatWheelTexture.setSampler(RenderUtils.getSampler(true, false));
-            VoxelConstants.getMinecraft().getTextureManager().register(this.hueSatColorWheel, hueSatWheelTexture);
+            VoxelConstants.getMinecraft().getTextureManager().loadTexture(this.hueSatColorWheel, hueSatWheelTexture);
 
         } catch (Exception exception) {
         }
@@ -232,12 +232,10 @@ public class ColorManager implements IReloadListener {
     }
 
     private void loadTexturePackTerrainImage() {
-        RenderUtils.readTextureContentsToBufferedImage(VoxelConstants.getMinecraft().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getId(), image -> {
+        RenderUtils.readTextureContentsToBufferedImage(VoxelConstants.getMinecraft().getTextureManager().getTexture(TextureMap.LOCATION_BLOCKS_TEXTURE).getGlTextureId(), image -> {
             terrainBuff = image;
             loadedTerrainImage = true;
             if (loaded) {
-                // loadColors() has already finished; run the deferred
-                // terrain-dependent processing now that the image exists
                 this.processTerrainDependentColors();
             }
         });
@@ -245,13 +243,13 @@ public class ColorManager implements IReloadListener {
 
     private void loadSpecialColors() {
         int blockStateID;
-        for (Iterator<BlockState> blockStateIterator = BlockRepository.pistonTechBlock.getStateDefinition().getPossibleStates().iterator(); blockStateIterator.hasNext(); this.blockColors[blockStateID] = 0) {
-            BlockState blockState = blockStateIterator.next();
+        for (Iterator<IBlockState> blockStateIterator = BlockRepository.pistonTechBlock.getBlockState().getValidStates().iterator(); blockStateIterator.hasNext(); this.blockColors[blockStateID] = 0) {
+            IBlockState blockState = blockStateIterator.next();
             blockStateID = BlockRepository.getStateId(blockState);
         }
 
-        for (Iterator<BlockState> var6 = BlockRepository.barrier.getStateDefinition().getPossibleStates().iterator(); var6.hasNext(); this.blockColors[blockStateID] = 0) {
-            BlockState blockState = var6.next();
+        for (Iterator<IBlockState> var6 = BlockRepository.barrier.getBlockState().getValidStates().iterator(); var6.hasNext(); this.blockColors[blockStateID] = 0) {
+            IBlockState blockState = var6.next();
             blockStateID = BlockRepository.getStateId(blockState);
         }
 
@@ -315,7 +313,7 @@ public class ColorManager implements IReloadListener {
         return col;
     }
 
-    private int getBlockTint(BlockState state, int layer) {
+    private int getBlockTint(IBlockState state, int layer) {
         BlockTintSource tintSource = BlockTintSource.get(state, layer);
         if (tintSource == null) {
             return 0xFFFFFFFF;
@@ -324,7 +322,7 @@ public class ColorManager implements IReloadListener {
         return tintSource.color(state);
     }
 
-    private int getBlockTint(BlockState state, BlockAndTintGetter world, BlockPos pos, int layer) {
+    private int getBlockTint(IBlockState state, IBlockAccess world, BlockPos pos, int layer) {
         BlockTintSource tintSource = BlockTintSource.get(state, layer);
         if (tintSource == null) {
             return 0xFFFFFFFF;
@@ -347,9 +345,9 @@ public class ColorManager implements IReloadListener {
 
     }
 
-    private int getColor(MutableBlockPos blockPos, BlockState state) {
+    private int getColor(MutableBlockPos blockPos, IBlockState state) {
         try {
-            int color = this.getColorForBlockPosBlockStateAndFacing(blockPos, state, Direction.UP);
+            int color = this.getColorForBlockPosBlockStateAndFacing(blockPos, state, EnumFacing.UP);
             if (color == 0x1B000000) {
                 color = this.getColorForTerrainSprite(state);
             }
@@ -363,7 +361,7 @@ public class ColorManager implements IReloadListener {
                 color = ColorUtils.colorMultiplier(color, this.getBlockTint(state, 0) | 0xFF000000);
             }
 
-            if (BlockRepository.biomeBlocks.contains(block)) {
+            if (biomeBlock(state)) {
                 this.applyDefaultBuiltInShading(state, color);
             } else {
                 this.checkForBiomeTinting(blockPos, state, color);
@@ -376,35 +374,32 @@ public class ColorManager implements IReloadListener {
             if ((color >> 24 & 0xFF) < 27) {
                 color |= 0x1B000000;
             }
-            // VoxelConstants.getLogger().info("getColor " + state.toString() + " -> " + Integer.toHexString(color));
             return color;
         } catch (Exception var5) {
-            VoxelConstants.getLogger().error("failed getting color: " + state.getBlock().getName().getString(), var5);
+            VoxelConstants.getLogger().error("failed getting color: " + state.getBlock().getLocalizedName(), var5);
             return 0x1B000000;
         }
     }
 
-    private int getColorForBlockPosBlockStateAndFacing(BlockPos blockPos, BlockState blockState, Direction facing) {
+    private int getColorForBlockPosBlockStateAndFacing(BlockPos blockPos, IBlockState blockState, EnumFacing facing) {
         int color = 0x1B000000;
 
         try {
-            RenderShape blockRenderType = blockState.getRenderShape();
-            BlockModelShaper blockModelSet = VoxelConstants.getMinecraft().getBlockRenderer().getBlockModelShaper();
-            if (blockRenderType == RenderShape.MODEL) {
-                BakedModel bakedModel = blockModelSet.getBlockModel(blockState);
+            EnumBlockRenderType blockRenderType = blockState.getRenderType();
+            BlockModelShapes blockModelSet = VoxelConstants.getMinecraft().getBlockRendererDispatcher().getBlockModelShapes();
+            if (blockRenderType == EnumBlockRenderType.MODEL) {
+                IBakedModel bakedModel = blockModelSet.getModelForState(blockState);
 
                 List<BakedQuad> quads = new ArrayList<>();
-                this.random.setSeed(42L);
-                quads.addAll(bakedModel.getQuads(blockState, facing, this.random));
-                this.random.setSeed(42L);
-                quads.addAll(bakedModel.getQuads(blockState, null, this.random));
+                quads.addAll(bakedModel.getQuads(blockState, facing, 42L));
+                quads.addAll(bakedModel.getQuads(blockState, null, 42L));
                 BlockModel model = new BlockModel(quads, this.failedToLoadX, this.failedToLoadY);
                 if (model.numberOfFaces() > 0) {
                     BufferedImage modelImage = model.getImage(this.terrainBuff);
                     if (modelImage != null) {
                         color = this.getColorForCoordinatesAndImage(new float[]{0.0F, 1.0F, 0.0F, 1.0F}, modelImage);
                     } else {
-                        VoxelConstants.getLogger().warn(String.format("Block texture for block %s is missing!", Registry.BLOCK.getKey(blockState.getBlock())));
+                        VoxelConstants.getLogger().warn(String.format("Block texture for block %s is missing!", blockState.getBlock().getRegistryName()));
                     }
                 }
             }
@@ -415,22 +410,22 @@ public class ColorManager implements IReloadListener {
         return color;
     }
 
-    private int getColorForTerrainSprite(BlockState blockState) {
-        BlockModelShaper blockModelSet = VoxelConstants.getMinecraft().getBlockRenderer().getBlockModelShaper();
-        TextureAtlasSprite icon = blockModelSet.getParticleIcon(blockState);
-        if (icon == blockModelSet.getModelManager().getMissingModel().getParticleIcon()) {
+    private int getColorForTerrainSprite(IBlockState blockState) {
+        BlockModelShapes blockModelSet = VoxelConstants.getMinecraft().getBlockRendererDispatcher().getBlockModelShapes();
+        TextureAtlasSprite icon = blockModelSet.getTexture(blockState);
+        if (icon == blockModelSet.getModelManager().getMissingModel().getParticleTexture()) {
             Block block = blockState.getBlock();
-            Block material = blockState.getBlock();
-            if (block instanceof LiquidBlock) {
-                if (material == Blocks.WATER) {
-                    icon = VoxelConstants.getMinecraft().getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS).getSprite(new ResourceLocation("minecraft:blocks/water_flow"));
-                } else if (material == Blocks.LAVA) {
-                    icon = VoxelConstants.getMinecraft().getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS).getSprite(new ResourceLocation("minecraft:blocks/lava_flow"));
+            Material material = blockState.getMaterial();
+            if (block instanceof BlockLiquid) {
+                if (material == Material.WATER) {
+                    icon = VoxelConstants.getMinecraft().getTextureMapBlocks().getAtlasSprite("minecraft:blocks/water_flow");
+                } else if (material == Material.LAVA) {
+                    icon = VoxelConstants.getMinecraft().getTextureMapBlocks().getAtlasSprite("minecraft:blocks/lava_flow");
                 }
-            } else if (material == Blocks.WATER) {
-                icon = VoxelConstants.getMinecraft().getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS).getSprite(new ResourceLocation("minecraft:blocks/water_still"));
-            } else if (material == Blocks.LAVA) {
-                icon = VoxelConstants.getMinecraft().getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS).getSprite(new ResourceLocation("minecraft:blocks/lava_still"));
+            } else if (material == Material.WATER) {
+                icon = VoxelConstants.getMinecraft().getTextureMapBlocks().getAtlasSprite("minecraft:blocks/water_still");
+            } else if (material == Material.LAVA) {
+                icon = VoxelConstants.getMinecraft().getTextureMapBlocks().getAtlasSprite("minecraft:blocks/lava_still");
             }
         }
 
@@ -440,10 +435,10 @@ public class ColorManager implements IReloadListener {
     private int getColorForIcon(TextureAtlasSprite icon) {
         int color = 0x1B000000;
         if (icon != null) {
-            float left = icon.getU0();
-            float right = icon.getU1();
-            float top = icon.getV0();
-            float bottom = icon.getV1();
+            float left = icon.getMinU();
+            float right = icon.getMaxU();
+            float top = icon.getMinV();
+            float bottom = icon.getMaxV();
             color = this.getColorForCoordinatesAndImage(new float[]{left, right, top, bottom}, this.terrainBuff);
         }
 
@@ -475,35 +470,35 @@ public class ColorManager implements IReloadListener {
         return color;
     }
 
-    private void applyDefaultBuiltInShading(BlockState blockState, int color) {
+    private void applyDefaultBuiltInShading(IBlockState blockState, int color) {
         Block block = blockState.getBlock();
         int blockStateID = BlockRepository.getStateId(blockState);
         if (block != BlockRepository.largeFern && block != BlockRepository.tallGrass && block != BlockRepository.reeds) {
-            if (block == BlockRepository.water) {
+            if (blockState.getMaterial() == Material.WATER) {
                 this.blockColorsWithDefaultTint[blockStateID] = ColorUtils.colorMultiplier(color, 0xFF3F76E4);
             } else {
                 this.blockColorsWithDefaultTint[blockStateID] = ColorUtils.colorMultiplier(color, this.getBlockTint(blockState, 0) | 0xFF000000);
             }
         } else {
-            this.blockColorsWithDefaultTint[blockStateID] = ColorUtils.colorMultiplier(color, GrassColor.get(0.7, 0.8) | 0xFF000000);
+            this.blockColorsWithDefaultTint[blockStateID] = ColorUtils.colorMultiplier(color, ColorizerGrass.getGrassColor(0.7, 0.8) | 0xFF000000);
         }
 
     }
 
-    private void checkForBiomeTinting(MutableBlockPos blockPos, BlockState blockState, int color) {
+    private void checkForBiomeTinting(MutableBlockPos blockPos, IBlockState blockState, int color) {
         try {
             Block block = blockState.getBlock();
-            String blockName = String.valueOf(Registry.BLOCK.getKey(block));
-            if (BlockRepository.biomeBlocks.contains(block) || !blockName.startsWith("minecraft:")) {
+            String blockName = String.valueOf(block.getRegistryName());
+            if (biomeBlock(blockState) || !blockName.startsWith("minecraft:")) {
                 int tint;
                 MutableBlockPos tempBlockPos = new MutableBlockPos(0, 0, 0);
                 if (blockPos == this.dummyBlockPos) {
                     tint = this.tintFromFakePlacedBlock(blockState, tempBlockPos, null); // Biome 4?
                 } else {
-                    ClientLevel clientWorld = VoxelConstants.getClientWorld();
+                    WorldClient clientWorld = VoxelConstants.getClientWorld();
 
-                    ChunkAccess chunk = clientWorld.getChunk(blockPos);
-                    if (chunk != null && !((LevelChunk) chunk).isEmpty() && clientWorld.hasChunk(blockPos.getX() >> 4, blockPos.getZ() >> 4)) {
+                    Chunk chunk = clientWorld.getChunkProvider().getLoadedChunk(blockPos.getX() >> 4, blockPos.getZ() >> 4);
+                    if (chunk != null && !chunk.isEmpty()) {
                         tint = this.getBlockTint(blockState, clientWorld, blockPos, 1) | 0xFF000000;
                     } else {
                         tint = this.tintFromFakePlacedBlock(blockState, tempBlockPos, null); // Biome 4?
@@ -523,13 +518,13 @@ public class ColorManager implements IReloadListener {
 
     }
 
-    private int tintFromFakePlacedBlock(BlockState blockState, MutableBlockPos loopBlockPos, Biome biomeID) {
+    private int tintFromFakePlacedBlock(IBlockState blockState, MutableBlockPos loopBlockPos, Biome biomeID) {
         return -1;
     }
 
-    public int getBiomeTint(AbstractMapData mapData, ClientLevel world, BlockState blockState, int blockStateID, MutableBlockPos blockPos, MutableBlockPos loopBlockPos, int startX, int startZ) {
-        ChunkAccess chunk = world.getChunk(blockPos);
-        boolean live = chunk != null && !((LevelChunk) chunk).isEmpty() && VoxelConstants.getPlayer().level.hasChunk(blockPos.getX() >> 4, blockPos.getZ() >> 4);
+    public int getBiomeTint(AbstractMapData mapData, WorldClient world, IBlockState blockState, int blockStateID, MutableBlockPos blockPos, MutableBlockPos loopBlockPos, int startX, int startZ) {
+        Chunk chunk = world.getChunkProvider().getLoadedChunk(blockPos.getX() >> 4, blockPos.getZ() >> 4);
+        boolean live = chunk != null && !chunk.isEmpty();
         int tint = -2;
         if (VoxelConstants.usesConnectedTextures() || !live && this.biomeTintsAvailable.contains(blockStateID)) {
             try {
@@ -555,9 +550,9 @@ public class ColorManager implements IReloadListener {
                             }
 
                             if (biome == null) {
-                                biome = world.registryAccess().registryOrThrow(Registry.BIOME_REGISTRY).getOrThrow(Biomes.PLAINS);
+                                biome = Biomes.PLAINS;
                             }
-                            int biomeID = world.registryAccess().registryOrThrow(Registry.BIOME_REGISTRY).getId(biome);
+                            int biomeID = Biome.getIdForBiome(biome);
                             int biomeTint = tints[biomeID][loopBlockPos.y / 8];
                             r += (biomeTint & 0xFF0000) >> 16;
                             g += (biomeTint & 0xFF00) >> 8;
@@ -578,10 +573,10 @@ public class ColorManager implements IReloadListener {
         return ARGB.toABGR(tint);
     }
 
-    private int getBuiltInBiomeTint(AbstractMapData mapData, ClientLevel world, BlockState blockState, int blockStateID, MutableBlockPos blockPos, MutableBlockPos loopBlockPos, int startX, int startZ, boolean live) {
+    private int getBuiltInBiomeTint(AbstractMapData mapData, WorldClient world, IBlockState blockState, int blockStateID, MutableBlockPos blockPos, MutableBlockPos loopBlockPos, int startX, int startZ, boolean live) {
         int tint = -1;
         Block block = blockState.getBlock();
-        if (BlockRepository.biomeBlocks.contains(block) || this.biomeTintsAvailable.contains(blockStateID)) {
+        if (biomeBlock(blockState) || this.biomeTintsAvailable.contains(blockStateID)) {
             if (live) {
                 try {
                     DebugRenderState.blockX = blockPos.x;
@@ -600,15 +595,15 @@ public class ColorManager implements IReloadListener {
         return tint;
     }
 
-    private int getBuiltInBiomeTintFromUnloadedChunk(AbstractMapData mapData, ClientLevel world, BlockState blockState, int blockStateID, MutableBlockPos blockPos, MutableBlockPos loopBlockPos, int startX, int startZ) {
+    private int getBuiltInBiomeTintFromUnloadedChunk(AbstractMapData mapData, WorldClient world, IBlockState blockState, int blockStateID, MutableBlockPos blockPos, MutableBlockPos loopBlockPos, int startX, int startZ) {
         int tint = -1;
         Block block = blockState.getBlock();
         ColorResolver colorResolver = null;
-        if (block == BlockRepository.water) {
+        if (blockState.getMaterial() == Material.WATER) {
             colorResolver = this.waterColorResolver;
-        } else if (block == BlockRepository.spruceLeaves) {
+        } else if (leaves(blockState, BlockPlanks.EnumType.SPRUCE)) {
             colorResolver = this.spruceColorResolver;
-        } else if (block == BlockRepository.birchLeaves) {
+        } else if (leaves(blockState, BlockPlanks.EnumType.BIRCH)) {
             colorResolver = this.birchColorResolver;
         } else {
             boolean isFoliage = block == BlockRepository.oakLeaves || block == BlockRepository.jungleLeaves || block == BlockRepository.acaciaLeaves || block == BlockRepository.darkOakLeaves || block == BlockRepository.vine;
@@ -616,7 +611,7 @@ public class ColorManager implements IReloadListener {
                 colorResolver = this.foliageColorResolver;
             } else if (block == BlockRepository.redstone) {
                 colorResolver = this.redstoneColorResolver;
-            } else if (BlockRepository.biomeBlocks.contains(block)) {
+            } else if (biomeBlock(blockState)) {
                 colorResolver = this.grassColorResolver;
             }
         }
@@ -657,7 +652,7 @@ public class ColorManager implements IReloadListener {
         return tint;
     }
 
-    private int getCustomBlockBiomeTintFromUnloadedChunk(AbstractMapData mapData, ClientLevel world, BlockState blockState, MutableBlockPos blockPos, MutableBlockPos loopBlockPos, int startX, int startZ) {
+    private int getCustomBlockBiomeTintFromUnloadedChunk(AbstractMapData mapData, WorldClient world, IBlockState blockState, MutableBlockPos blockPos, MutableBlockPos loopBlockPos, int startX, int startZ) {
         int tint;
 
         try {
@@ -681,9 +676,9 @@ public class ColorManager implements IReloadListener {
         int red = color >> 16 & 0xFF;
         int green = color >> 8 & 0xFF;
         int blue = color & 0xFF;
-        if (block instanceof SignBlock) {
+        if (block instanceof BlockSign) {
             alpha = 31;
-        } else if (block instanceof DoorBlock) {
+        } else if (block instanceof BlockDoor) {
             alpha = 47;
         } else if (block == BlockRepository.ladder || block == BlockRepository.vine) {
             alpha = 15;
@@ -732,7 +727,7 @@ public class ColorManager implements IReloadListener {
 
     private void loadCTM(ResourceLocation propertiesFile) {
         if (propertiesFile != null) {
-            BlockModelShaper blockModelSet = VoxelConstants.getMinecraft().getBlockRenderer().getBlockModelShaper();
+            BlockModelShapes blockModelSet = VoxelConstants.getMinecraft().getBlockRendererDispatcher().getBlockModelShapes();
             Properties properties = new Properties();
 
             try {
@@ -755,7 +750,7 @@ public class ColorManager implements IReloadListener {
             String biomes = properties.getProperty("biomes", "").trim().toLowerCase();
             String renderPass = properties.getProperty("renderPass", "").trim().toLowerCase();
             metadata = metadata.replaceAll("\\s+", ",");
-            Set<BlockState> blockStates = new HashSet<>(this.parseBlocksList(matchBlocks, metadata));
+            Set<IBlockState> blockStates = new HashSet<>(this.parseBlocksList(matchBlocks, metadata));
             String directory = filePath.substring(0, filePath.lastIndexOf("/") + 1);
             String[] tilesParsed = this.parseStringList(tiles);
             String tilePath = directory + "0";
@@ -781,9 +776,9 @@ public class ColorManager implements IReloadListener {
                 if (matcher.find()) {
                     block = this.getBlockFromName(matcher.group(1));
                     if (block != null) {
-                        Set<BlockState> matching = this.parseBlockMetadata(block, metadata);
+                        Set<IBlockState> matching = this.parseBlockMetadata(block, metadata);
                         if (matching.isEmpty()) {
-                            matching.addAll(block.getStateDefinition().getPossibleStates());
+                            matching.addAll(block.getBlockState().getValidStates());
                         }
 
                         blockStates.addAll(matching);
@@ -798,21 +793,19 @@ public class ColorManager implements IReloadListener {
                     }
 
                     ResourceLocation matchID = new ResourceLocation(matchTiles);
-                    TextureAtlasSprite compareIcon = VoxelConstants.getMinecraft().getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS).getSprite(matchID);
-                    if (compareIcon.atlas().location() != MissingTextureAtlasSprite.getLocation()) {
-                        ArrayList<BlockState> tmpList = new ArrayList<>();
+                    TextureAtlasSprite compareIcon = VoxelConstants.getMinecraft().getTextureMapBlocks().getAtlasSprite(matchID.toString());
+                    if (compareIcon != VoxelConstants.getMinecraft().getTextureMapBlocks().getMissingSprite()) {
+                        ArrayList<IBlockState> tmpList = new ArrayList<>();
 
-                        for (Block testBlock : Registry.BLOCK) {
+                        for (Block testBlock : Block.REGISTRY) {
 
-                            for (BlockState blockState : testBlock.getStateDefinition().getPossibleStates()) {
+                            for (IBlockState blockState : testBlock.getBlockState().getValidStates()) {
                                 try {
-                                    BakedModel bakedModel = blockModelSet.getBlockModel(blockState);
+                                    IBakedModel bakedModel = blockModelSet.getModelForState(blockState);
 
                                     List<BakedQuad> quads = new ArrayList<>();
-                                    this.random.setSeed(42L);
-                                    quads.addAll(bakedModel.getQuads(blockState, Direction.UP, this.random));
-                                    this.random.setSeed(42L);
-                                    quads.addAll(bakedModel.getQuads(blockState, null, this.random));
+                                    quads.addAll(bakedModel.getQuads(blockState, EnumFacing.UP, 42L));
+                                    quads.addAll(bakedModel.getQuads(blockState, null, 42L));
                                     BlockModel model = new BlockModel(quads, this.failedToLoadX, this.failedToLoadY);
                                     if (model.numberOfFaces() > 0) {
                                         ArrayList<BlockModel.BlockFace> blockFaces = model.getFaces();
@@ -823,7 +816,7 @@ public class ColorManager implements IReloadListener {
                                             float maxU = face.getMaxU();
                                             float minV = face.getMinV();
                                             float maxV = face.getMaxV();
-                                            if (this.similarEnough(minU, maxU, minV, maxV, compareIcon.getU0(), compareIcon.getU1(), compareIcon.getV0(), compareIcon.getV1())) {
+                                            if (this.similarEnough(minU, maxU, minV, maxV, compareIcon.getMinU(), compareIcon.getMaxU(), compareIcon.getMinV(), compareIcon.getMaxV())) {
                                                 tmpList.add(blockState);
                                             }
                                         }
@@ -860,7 +853,7 @@ public class ColorManager implements IReloadListener {
                             return;
                         }
 
-                        for (BlockState blockState : blockStates) {
+                        for (IBlockState blockState : blockStates) {
                             topRGB = topBuff.getRGB(0, 0);
                             if (blockState.getBlock() == BlockRepository.cobweb) {
                                 topRGB |= 0xFF000000;
@@ -894,7 +887,7 @@ public class ColorManager implements IReloadListener {
                             }
                         }
                     } catch (IOException var40) {
-                        VoxelConstants.getLogger().error("error getting CTM block from " + propertiesFile.getPath() + ": " + filePath + " " + Registry.BLOCK.getKey(blockStates.iterator().next().getBlock()) + " " + tilePath, var40);
+                        VoxelConstants.getLogger().error("error getting CTM block from " + propertiesFile.getPath() + ": " + filePath + " " + blockStates.iterator().next().getBlock().getRegistryName() + " " + tilePath, var40);
                     }
                 }
 
@@ -953,8 +946,8 @@ public class ColorManager implements IReloadListener {
         return tmpList.toArray(new String[0]);
     }
 
-    private Set<BlockState> parseBlocksList(String blocks, String metadataLine) {
-        Set<BlockState> blockStates = new HashSet<>();
+    private Set<IBlockState> parseBlocksList(String blocks, String metadataLine) {
+        Set<IBlockState> blockStates = new HashSet<>();
 
         for (String blockString : blocks.split("\\s+")) {
             StringBuilder metadata = new StringBuilder(metadataLine);
@@ -988,22 +981,22 @@ public class ColorManager implements IReloadListener {
         return blockStates;
     }
 
-    private Set<BlockState> parseBlockMetadata(Block block, String metadataList) {
-        Set<BlockState> blockStates = new HashSet<>();
+    private Set<IBlockState> parseBlockMetadata(Block block, String metadataList) {
+        Set<IBlockState> blockStates = new HashSet<>();
         if (metadataList.isEmpty()) {
-            blockStates.addAll(block.getStateDefinition().getPossibleStates());
+            blockStates.addAll(block.getBlockState().getValidStates());
         } else {
             Set<String> valuePairs = Arrays.stream(metadataList.split(":")).map(String::trim).filter(metadata -> metadata.contains("=")).collect(Collectors.toSet());
 
             if (!valuePairs.isEmpty()) {
 
-                for (BlockState blockState : block.getStateDefinition().getPossibleStates()) {
+                for (IBlockState blockState : block.getBlockState().getValidStates()) {
                     boolean matches = true;
 
                     for (String pair : valuePairs) {
                         String[] propertyAndValues = pair.split("\\s*=\\s*", 5);
                         if (propertyAndValues.length == 2) {
-                            Property<?> property = block.getStateDefinition().getProperty(propertyAndValues[0]);
+                            IProperty<?> property = block.getBlockState().getProperty(propertyAndValues[0]);
                             if (property != null) {
                                 boolean valueIncluded = false;
                                 String[] values = propertyAndValues[1].split(",");
@@ -1017,7 +1010,7 @@ public class ColorManager implements IReloadListener {
                                         if (intValue >= min && intValue <= max) {
                                             valueIncluded = true;
                                         }
-                                    } else if (!blockState.getValue(property).equals(property.getValue(value).orElse(null))) {
+                                    } else if (!blockState.getValue(property).equals(property.parseValue(value).orNull())) {
                                         valueIncluded = true;
                                     }
                                 }
@@ -1038,8 +1031,8 @@ public class ColorManager implements IReloadListener {
     }
 
     private int parseBiomeName(String name) {
-        Biome biome = this.world.registryAccess().registryOrThrow(Registry.BIOME_REGISTRY).getOptional(new ResourceLocation(name)).get();
-        return biome != null ? this.world.registryAccess().registryOrThrow(Registry.BIOME_REGISTRY).getId(biome) : -1;
+        Biome biome = Biome.REGISTRY.getObject(new ResourceLocation(name));
+        return biome != null ? Biome.getIdForBiome(biome) : -1;
     }
 
     private List<ResourceLocation> findResources(String namespace, String startingPath, String suffixMaybeNull, boolean recursive, boolean directories, boolean sortByFilename) {
@@ -1054,7 +1047,7 @@ public class ColorManager implements IReloadListener {
         String suffix = suffixMaybeNull == null ? "" : suffixMaybeNull;
         ArrayList<ResourceLocation> resources;
 
-        Collection<ResourceLocation> resourceMap = VoxelConstants.getMinecraft().getResourceManager().listResources(startingPath, name -> name.endsWith(suffix));
+        Collection<ResourceLocation> resourceMap = this.listResources(namespace, startingPath, suffix);
         resources = resourceMap.stream().filter(candidate -> candidate.getNamespace().equals(namespace)).collect(Collectors.toCollection(ArrayList::new));
 
         if (sortByFilename) {
@@ -1085,7 +1078,7 @@ public class ColorManager implements IReloadListener {
             VoxelConstants.getLogger().error(exception);
         }
 
-        BlockState blockState = BlockRepository.lilypad.defaultBlockState();
+        IBlockState blockState = BlockRepository.lilypad.getDefaultState();
         int blockStateID = BlockRepository.getStateId(blockState);
         int lilyRGB = this.getBlockColor(blockStateID);
         int lilypadMultiplier = 2129968;
@@ -1094,8 +1087,8 @@ public class ColorManager implements IReloadListener {
             lilypadMultiplier = Integer.parseInt(lilypadMultiplierString, 16);
         }
 
-        for (UnmodifiableIterator<BlockState> defaultFormat = BlockRepository.lilypad.getStateDefinition().getPossibleStates().iterator(); defaultFormat.hasNext(); this.blockColorsWithDefaultTint[blockStateID] = this.blockColors[blockStateID]) {
-            BlockState padBlockState = defaultFormat.next();
+        for (UnmodifiableIterator<IBlockState> defaultFormat = BlockRepository.lilypad.getBlockState().getValidStates().iterator(); defaultFormat.hasNext(); this.blockColorsWithDefaultTint[blockStateID] = this.blockColors[blockStateID]) {
+            IBlockState padBlockState = defaultFormat.next();
             blockStateID = BlockRepository.getStateId(padBlockState);
             this.blockColors[blockStateID] = ColorUtils.colorMultiplier(lilyRGB, lilypadMultiplier | 0xFF000000);
         }
@@ -1162,14 +1155,14 @@ public class ColorManager implements IReloadListener {
 
         this.processColorPropertyHelper(new ResourceLocation("optifine/colormap/water.png"), "water", globalGrid);
         this.processColorPropertyHelper(new ResourceLocation("optifine/colormap/watercolorx.png"), "water", globalGrid);
-        this.processColorPropertyHelper(new ResourceLocation("optifine/colormap/swampgrass.png"), "grass_block grass fern tall_grass large_fern", globalGrid);
-        this.processColorPropertyHelper(new ResourceLocation("optifine/colormap/swampgrasscolor.png"), "grass_block grass fern tall_grass large_fern", globalGrid);
-        this.processColorPropertyHelper(new ResourceLocation("optifine/colormap/swampfoliage.png"), "oak_leaves vine", globalGrid);
-        this.processColorPropertyHelper(new ResourceLocation("optifine/colormap/swampfoliagecolor.png"), "oak_leaves vine", globalGrid);
-        this.processColorPropertyHelper(new ResourceLocation("optifine/colormap/pine.png"), "spruce_leaves", globalGrid);
-        this.processColorPropertyHelper(new ResourceLocation("optifine/colormap/pinecolor.png"), "spruce_leaves", globalGrid);
-        this.processColorPropertyHelper(new ResourceLocation("optifine/colormap/birch.png"), "birch_leaves", globalGrid);
-        this.processColorPropertyHelper(new ResourceLocation("optifine/colormap/birchcolor.png"), "birch_leaves", globalGrid);
+        this.processColorPropertyHelper(new ResourceLocation("optifine/colormap/swampgrass.png"), "grass tallgrass double_plant", globalGrid);
+        this.processColorPropertyHelper(new ResourceLocation("optifine/colormap/swampgrasscolor.png"), "grass tallgrass double_plant", globalGrid);
+        this.processColorPropertyHelper(new ResourceLocation("optifine/colormap/swampfoliage.png"), "leaves leaves2 vine", globalGrid);
+        this.processColorPropertyHelper(new ResourceLocation("optifine/colormap/swampfoliagecolor.png"), "leaves leaves2 vine", globalGrid);
+        this.processColorPropertyHelper(new ResourceLocation("optifine/colormap/pine.png"), "leaves:variant=spruce", globalGrid);
+        this.processColorPropertyHelper(new ResourceLocation("optifine/colormap/pinecolor.png"), "leaves:variant=spruce", globalGrid);
+        this.processColorPropertyHelper(new ResourceLocation("optifine/colormap/birch.png"), "leaves:variant=birch", globalGrid);
+        this.processColorPropertyHelper(new ResourceLocation("optifine/colormap/birchcolor.png"), "leaves:variant=birch", globalGrid);
     }
 
     private void processColorPropertyHelper(ResourceLocation resource, String list, boolean grid) {
@@ -1229,7 +1222,7 @@ public class ColorManager implements IReloadListener {
         int numBiomesToCheck = grid ? Math.min(tintColorsBuff.getWidth(), this.sizeOfBiomeArray) : this.sizeOfBiomeArray;
 
         for (int t = 0; t < numBiomesToCheck; ++t) {
-            Biome biome = this.world.registryAccess().registryOrThrow(Registry.BIOME_REGISTRY).byId(t);
+            Biome biome = Biome.getBiome(t);
             if (biome != null) {
                 int tintMult;
                 int heightMultiplier = tintColorsBuff.getHeight() / 32;
@@ -1238,8 +1231,8 @@ public class ColorManager implements IReloadListener {
                     if (grid) {
                         tintMult = tintColorsBuff.getRGB(t, Math.max(0, s * heightMultiplier - yOffset)) & 16777215;
                     } else {
-                        double var1 = Mth.clamp(biome.getBaseTemperature(), 0.0F, 1.0F);
-                        double var2 = Mth.clamp(MultiLoaderManager.getModApiBridge().getBiomeClimateSettings(biome).downfall, 0.0F, 1.0F);
+                        double var1 = MathHelper.clamp(biome.getDefaultTemperature(), 0.0F, 1.0F);
+                        double var2 = MathHelper.clamp(biome.getRainfall(), 0.0F, 1.0F);
 
                         var2 *= var1;
                         var1 = 1.0 - var1;
@@ -1254,9 +1247,9 @@ public class ColorManager implements IReloadListener {
             }
         }
 
-        Set<BlockState> blockStates = new HashSet<>(this.parseBlocksList(list, ""));
+        Set<IBlockState> blockStates = new HashSet<>(this.parseBlocksList(list, ""));
 
-        for (BlockState blockState : blockStates) {
+        for (IBlockState blockState : blockStates) {
             int blockStateID = BlockRepository.getStateId(blockState);
             int[][] previousTints = this.blockTintTables.get(blockStateID);
             if (swamp && previousTints == null) {
@@ -1298,14 +1291,69 @@ public class ColorManager implements IReloadListener {
     private Block getBlockFromName(String name) {
         try {
             ResourceLocation identifier = new ResourceLocation(name);
-            return Registry.BLOCK.containsKey(identifier) ? Registry.BLOCK.get(identifier) : null;
-        } catch (ResourceLocationException | NumberFormatException var3) {
+            return Block.REGISTRY.containsKey(identifier) ? Block.REGISTRY.getObject(identifier) : null;
+        } catch (RuntimeException var3) {
             return null;
+        }
+    }
+
+    private static boolean biomeBlock(IBlockState state) {
+        Block block = state.getBlock();
+        if (block == Blocks.DOUBLE_PLANT) {
+            BlockDoublePlant.EnumPlantType type = state.getValue(BlockDoublePlant.VARIANT);
+            return type == BlockDoublePlant.EnumPlantType.GRASS || type == BlockDoublePlant.EnumPlantType.FERN;
+        }
+        return BlockRepository.biomeBlocks.contains(block);
+    }
+
+    private static boolean leaves(IBlockState state, BlockPlanks.EnumType type) {
+        return state.getBlock() == Blocks.LEAVES && state.getValue(BlockOldLeaf.VARIANT) == type;
+    }
+
+    private List<ResourceLocation> listResources(String namespace, String startingPath, String suffix) {
+        List<ResourceLocation> found = new ArrayList<>();
+        String prefix = "assets/" + namespace + "/" + startingPath;
+        ResourcePackRepository repository = VoxelConstants.getMinecraft().getResourcePackRepository();
+        for (ResourcePackRepository.Entry entry : repository.getRepositoryEntries()) {
+            File file = new File(repository.getDirResourcepacks(), entry.getResourcePackName());
+            if (file.isDirectory()) {
+                File start = new File(file, prefix);
+                if (start.isDirectory()) {
+                    this.listFolder(file.toPath(), start, namespace, suffix, found);
+                }
+            } else if (file.isFile()) {
+                try (ZipFile zip = new ZipFile(file)) {
+                    Enumeration<? extends ZipEntry> entries = zip.entries();
+                    while (entries.hasMoreElements()) {
+                        String name = entries.nextElement().getName();
+                        if (name.startsWith(prefix) && name.endsWith(suffix)) {
+                            found.add(new ResourceLocation(namespace, name.substring(("assets/" + namespace + "/").length())));
+                        }
+                    }
+                } catch (IOException ignored) {
+                }
+            }
+        }
+        return found;
+    }
+
+    private void listFolder(java.nio.file.Path root, File dir, String namespace, String suffix, List<ResourceLocation> found) {
+        File[] files = dir.listFiles();
+        if (files == null) {
+            return;
+        }
+        for (File child : files) {
+            if (child.isDirectory()) {
+                this.listFolder(root, child, namespace, suffix, found);
+            } else if (child.getName().endsWith(suffix)) {
+                String relative = root.relativize(child.toPath()).toString().replace(File.separatorChar, '/');
+                found.add(new ResourceLocation(namespace, relative.substring(("assets/" + namespace + "/").length())));
+            }
         }
     }
 
     @FunctionalInterface
     private interface ColorResolver {
-        int getColorAtPos(BlockState state, Biome biome, BlockPos pos);
+        int getColorAtPos(IBlockState state, Biome biome, BlockPos pos);
     }
 }

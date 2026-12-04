@@ -2,7 +2,7 @@ package com.mamiyaotaru.voxelmap.persistent;
 
 import com.github.bsideup.jabel.Desugar;
 import com.mamiyaotaru.voxelmap.MapSettingsManager;
-import net.minecraft.util.Mth;
+import net.minecraft.util.math.MathHelper;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.WaypointManager;
 import com.mamiyaotaru.voxelmap.map3d.ObliqueMapView;
@@ -14,10 +14,10 @@ import com.mamiyaotaru.voxelmap.overlay.OverlayRegion;
 import com.mamiyaotaru.voxelmap.rendering.VoxelMapGuiGraphics;
 import com.mamiyaotaru.voxelmap.textures.Sprite;
 import com.mamiyaotaru.voxelmap.textures.TextureAtlas;
-import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.FontRenderer;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
 import com.mamiyaotaru.voxelmap.rendering.RenderPipelines;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ResourceLocation;
 import org.joml.Vector2d;
 
 final class WorldMapOverlays {
@@ -137,7 +137,7 @@ final class WorldMapOverlays {
         for (int i = 0; i + 5 < t.length; i += 6) {
             longest = Math.max(longest, Math.max(Math.hypot(t[i + 2] - t[i], t[i + 3] - t[i + 1]), Math.max(Math.hypot(t[i + 4] - t[i + 2], t[i + 5] - t[i + 3]), Math.hypot(t[i] - t[i + 4], t[i + 1] - t[i + 5]))));
         }
-        return Mth.clamp((int) Math.ceil(Math.log(Math.max(1.0, longest / step)) / Math.log(2.0)), 0, 7);
+        return MathHelper.clamp((int) Math.ceil(Math.log(Math.max(1.0, longest / step)) / Math.log(2.0)), 0, 7);
     }
 
     private static void drapedLine(GuiGraphics graphics, View view, float x0, float z0, float x1, float z1, int segments, float width, int color) {
@@ -196,7 +196,7 @@ final class WorldMapOverlays {
         return hovered;
     }
 
-    static void drawRegionLabels(GuiGraphics graphics, Font font, View view, MapSettingsManager options) {
+    static void drawRegionLabels(GuiGraphics graphics, FontRenderer font, View view, MapSettingsManager options) {
         if (!options.regionsShown()) {
             return;
         }
@@ -206,7 +206,7 @@ final class WorldMapOverlays {
             }
             float sizeX = (region.maxX() - region.minX()) * view.mapToGui();
             float sizeZ = (region.maxZ() - region.minZ()) * view.mapToGui();
-            int textWidth = font.width(region.label());
+            int textWidth = font.getStringWidth(region.label());
             if (Math.max(sizeX, sizeZ) < textWidth + 8 || Math.min(sizeX, sizeZ) < 12) {
                 continue;
             }
@@ -220,7 +220,7 @@ final class WorldMapOverlays {
         }
     }
 
-    static OverlayMarker drawMarkers(GuiGraphics graphics, Font font, View view, MapSettingsManager options, boolean showNames, int mouseX, int mouseY) {
+    static OverlayMarker drawMarkers(GuiGraphics graphics, FontRenderer font, View view, MapSettingsManager options, boolean showNames, int mouseX, int mouseY) {
         if (!options.markersShown()) {
             return null;
         }
@@ -244,7 +244,7 @@ final class WorldMapOverlays {
                 fallback.blit(graphics, RenderPipelines.GUI_TEXTURED, x - ICON_SIZE / 2.0F, y - ICON_SIZE / 2.0F, ICON_SIZE, ICON_SIZE, marker.color() | 0xFF000000);
             }
             if (showNames && !marker.label().isEmpty() && y + ICON_SIZE < view.bottom()) {
-                int textWidth = font.width(marker.label());
+                int textWidth = font.getStringWidth(marker.label());
                 graphics.drawString(font, marker.label(), (int) (x - textWidth / 2.0F), (int) (y + ICON_SIZE / 2.0F), 0xFFFFFFFF, true);
             }
             if (Math.abs(mouseX - x) <= ICON_SIZE / 2.0F && Math.abs(mouseY - y) <= ICON_SIZE / 2.0F) {

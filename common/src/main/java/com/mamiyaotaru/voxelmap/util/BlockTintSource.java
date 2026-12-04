@@ -1,36 +1,55 @@
 package com.mamiyaotaru.voxelmap.util;
 
 import com.github.bsideup.jabel.Desugar;
+import java.lang.reflect.Field;
+import java.util.Collections;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import net.minecraft.client.color.block.BlockColor;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.BlockAndTintGetter;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.block.Block;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.color.BlockColors;
+import net.minecraft.client.renderer.color.IBlockColor;
+import net.minecraft.init.Blocks;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.IBlockAccess;
 
 @Desugar
-public record BlockTintSource(BlockColor blockColor, int tintIndex) {
-    private static final Map<Block, BlockColor> BLOCK_COLORS = new ConcurrentHashMap<>();
-    private static final BlockColor TERRAIN_PARTICLES_ONLY = (state, level, pos, tintIndex) -> -1;
+public record BlockTintSource(IBlockColor blockColor, int tintIndex) {
+    private static final IBlockColor TERRAIN_PARTICLES_ONLY = (state, level, pos, tintIndex) -> -1;
+    private static Field colorMapField;
 
-    public static void register(BlockColor blockColor, Block... blocks) {
-        for (Block block : blocks) {
-            BLOCK_COLORS.put(block, block == Blocks.WATER || block == Blocks.BUBBLE_COLUMN ? TERRAIN_PARTICLES_ONLY : blockColor);
+    @SuppressWarnings("unchecked")
+    private static Map<Object, IBlockColor> blockColorMap() {
+        BlockColors blockColors = Minecraft.getMinecraft().getBlockColors();
+        try {
+            if (colorMapField == null) {
+                Field field = BlockColors.class.getDeclaredField("blockColorMap");
+                field.setAccessible(true);
+                colorMapField = field;
+            }
+            return (Map<Object, IBlockColor>) colorMapField.get(blockColors);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return Collections.emptyMap();
         }
     }
 
-    public static BlockTintSource get(BlockState state, int tintIndex) {
-        BlockColor blockColor = BLOCK_COLORS.get(state.getBlock());
-        return blockColor == null ? null : new BlockTintSource(blockColor, tintIndex);
+    public static BlockTintSource get(IBlockState state, int tintIndex) {
+        Block block = state.getBlock();
+        IBlockColor blockColor = blockColorMap().get(block.delegate);
+        if (blockColor == null) {
+            return null;
+        }
+        if (block == Blocks.WATER || block == Blocks.FLOWING_WATER) {
+            blockColor = TERRAIN_PARTICLES_ONLY;
+        }
+        return new BlockTintSource(blockColor, tintIndex);
     }
 
-    public int color(BlockState state) {
-        return this.blockColor.getColor(state, null, null, this.tintIndex);
+    public int color(IBlockState state) {
+        return this.blockColor.colorMultiplier(state, null, null, this.tintIndex);
     }
 
-    public int colorInWorld(BlockState state, BlockAndTintGetter level, BlockPos pos) {
-        return this.blockColor.getColor(state, level, pos, this.tintIndex);
+    public int colorInWorld(IBlockState state, IBlockAccess level, BlockPos pos) {
+        return this.blockColor.colorMultiplier(state, level, pos, this.tintIndex);
     }
 }

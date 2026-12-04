@@ -18,9 +18,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import net.minecraft.Util;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.world.chunk.Chunk;
 
 public final class ColumnStore {
     private static final long SAVE_INTERVAL = 30000L;
@@ -34,7 +33,7 @@ public final class ColumnStore {
     private volatile int generation;
     private static final long IDLE_EVICT = 120000L;
     private final Set<Long> pendingCaptures = ConcurrentHashMap.newKeySet();
-    private volatile ClientLevel level;
+    private volatile WorldClient level;
     private volatile File directory;
     private long lastSave = System.currentTimeMillis();
     private final Map<Long, Integer> visitTicks = new ConcurrentHashMap<>();
@@ -43,7 +42,7 @@ public final class ColumnStore {
     private boolean visitsDirty;
     private long lastVisit;
 
-    public synchronized void newWorld(ClientLevel level) {
+    public synchronized void newWorld(WorldClient level) {
         File oldDir = this.directory;
         Map<String, ColumnRegion> toSave = new java.util.HashMap<>();
         for (String key : this.dirty) {
@@ -177,8 +176,8 @@ public final class ColumnStore {
         return options.map3dAllowed && options.map3dCapture != 0;
     }
 
-    public void capture(LevelChunk chunk, MapSettingsManager options) {
-        ClientLevel currentLevel = this.level;
+    public void capture(Chunk chunk, MapSettingsManager options) {
+        WorldClient currentLevel = this.level;
         if (currentLevel == null || chunk == null || chunk.isEmpty() || !this.captureEnabled(options)) {
             return;
         }
@@ -205,13 +204,13 @@ public final class ColumnStore {
                 if (region == null) {
                     return;
                 }
-                ColumnChunk encoded = LevelChunkColumnSource.encode(currentLevel, chunk, currentLevel.getChunkSource()::getChunkNow, region);
+                ColumnChunk encoded = LevelChunkColumnSource.encode(currentLevel, chunk, currentLevel.getChunkProvider()::getLoadedChunk, region);
                 synchronized (this) {
                     if (captureGeneration != this.generation) {
                         return;
                     }
                     if (region.putChunk(chunkX, chunkZ, encoded)) {
-                        this.changes.put(key, Util.getMillis());
+                        this.changes.put(key, (System.nanoTime() / 1000000L));
                     }
                     this.dirty.add(key(chunkX >> 4, chunkZ >> 4));
                 }
@@ -338,7 +337,7 @@ public final class ColumnStore {
     private File directory() {
         int resolvedGeneration = this.generation;
         File dir = this.directory;
-        ClientLevel currentLevel = this.level;
+        WorldClient currentLevel = this.level;
         if (dir != null || currentLevel == null || VoxelConstants.getVoxelMapInstance().getPersistentMap().subworldPending()) {
             return dir;
         }

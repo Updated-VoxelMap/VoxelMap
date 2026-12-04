@@ -2,7 +2,7 @@ package com.mamiyaotaru.voxelmap.persistent;
 
 import com.github.bsideup.jabel.Desugar;
 import java.util.Arrays;
-import net.minecraft.util.Mth;
+import net.minecraft.util.math.MathHelper;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.persistent.columns.ColumnChunk;
@@ -11,21 +11,21 @@ import com.mamiyaotaru.voxelmap.textures.ConfiguredDynamicTexture;
 import com.mamiyaotaru.voxelmap.util.BlockRepository;
 import com.mamiyaotaru.voxelmap.util.BlockTintSource;
 import com.mamiyaotaru.voxelmap.util.MutableBlockPos;
-import com.mojang.blaze3d.platform.NativeImage;
+import com.mamiyaotaru.voxelmap.legacy.NativeImage;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ResourceLocation;
 import com.mamiyaotaru.voxelmap.util.ARGB;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.block.state.IBlockState;
 
 final class CaveSlice {
     private final Map<Long, Entry> textures = new HashMap<>();
     private final Set<Long> pending = new HashSet<>();
-    private final Map<BlockState, Integer> colors = new IdentityHashMap<>();
+    private final Map<IBlockState, Integer> colors = new IdentityHashMap<>();
     private final MutableBlockPos colorPos = new MutableBlockPos(0, 64, 0);
     private final Map<Long, ResourceLocation> registered = new HashMap<>();
     private volatile boolean closed;
@@ -60,7 +60,7 @@ final class CaveSlice {
         }
         NativeImage result = image;
         NativeImage fogMask = mask;
-        Minecraft.getInstance().execute(() -> {
+        Minecraft.getMinecraft().addScheduledTask(() -> {
             this.pending.remove(key);
             if (result == null) {
                 this.textures.put(key, new Entry(y, null, null, true));
@@ -75,7 +75,8 @@ final class CaveSlice {
             }
             ResourceLocation id = new ResourceLocation(VoxelConstants.MOD_ID, "cave_slice/" + regionX + "_" + regionZ);
             ConfiguredDynamicTexture texture = new ConfiguredDynamicTexture(() -> "VoxelMap cave slice", result);
-            Minecraft.getInstance().getTextureManager().register(id, texture);
+            Minecraft.getMinecraft().getTextureManager().deleteTexture(id);
+            Minecraft.getMinecraft().getTextureManager().loadTexture(id, texture);
             this.registered.put(key, id);
             ResourceLocation fogId = new ResourceLocation(VoxelConstants.MOD_ID, "cave_slice_fog/" + regionX + "_" + regionZ);
             this.textures.put(key, new Entry(y, id, FogMask.register(fogId, fogMask), false));
@@ -116,8 +117,8 @@ final class CaveSlice {
                         int solid = chunk.firstSolidAtOrBelow(x, Math.min(y, chunk.maxY()), z);
                         int color = 0xFF101010;
                         if (solid != ColumnChunk.NONE) {
-                            BlockState state = region.blockState(chunk.stateAt(x, solid, z));
-                            float shade = Mth.clamp(1.0F - (y - solid) / 40.0F, 0.3F, 1.0F);
+                            IBlockState state = region.blockState(chunk.stateAt(x, solid, z));
+                            float shade = MathHelper.clamp(1.0F - (y - solid) / 40.0F, 0.3F, 1.0F);
                             color = ARGB.scaleRGB(this.color(state), shade) | 0xFF000000;
                         }
                         image.setPixelRGBA(chunkX * 16 + x, chunkZ * 16 + z, ARGB.toABGR(color));
@@ -128,7 +129,7 @@ final class CaveSlice {
         return any;
     }
 
-    private synchronized int color(BlockState state) {
+    private synchronized int color(IBlockState state) {
         Integer cached = this.colors.get(state);
         if (cached != null) {
             return cached;
@@ -151,11 +152,11 @@ final class CaveSlice {
         this.closed = true;
         for (Entry entry : this.textures.values()) {
             if (entry.fog != null) {
-                Minecraft.getInstance().getTextureManager().release(entry.fog);
+                Minecraft.getMinecraft().getTextureManager().deleteTexture(entry.fog);
             }
         }
         for (ResourceLocation id : this.registered.values()) {
-            Minecraft.getInstance().getTextureManager().release(id);
+            Minecraft.getMinecraft().getTextureManager().deleteTexture(id);
         }
         this.registered.clear();
         this.textures.clear();

@@ -4,10 +4,10 @@ import com.mamiyaotaru.voxelmap.util.ARGB;
 
 import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
 import com.mamiyaotaru.voxelmap.textures.ConfiguredDynamicTexture;
-import com.mojang.blaze3d.platform.NativeImage;
+import com.mamiyaotaru.voxelmap.legacy.NativeImage;
 import java.util.Arrays;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ResourceLocation;
 
 final class FogMask {
     static final int SIZE = 128;
@@ -88,12 +88,13 @@ final class FogMask {
 
     static ResourceLocation register(ResourceLocation id, NativeImage mask) {
         if (mask == null) {
-            Minecraft.getInstance().getTextureManager().release(id);
+            Minecraft.getMinecraft().getTextureManager().deleteTexture(id);
             return null;
         }
         ConfiguredDynamicTexture texture = new ConfiguredDynamicTexture(() -> "VoxelMap fog mask", mask);
         texture.setSampler(RenderUtils.getSampler(true, false));
-        Minecraft.getInstance().getTextureManager().register(id, texture);
+        Minecraft.getMinecraft().getTextureManager().deleteTexture(id);
+        Minecraft.getMinecraft().getTextureManager().loadTexture(id, texture);
         return id;
     }
 }

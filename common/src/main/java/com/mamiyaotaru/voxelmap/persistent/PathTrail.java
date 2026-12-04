@@ -5,7 +5,7 @@ import com.mamiyaotaru.voxelmap.rendering.VoxelMapGuiGraphics;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
-import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.WorldClient;
 import org.joml.Vector2d;
 
 public final class PathTrail {
@@ -13,12 +13,12 @@ public final class PathTrail {
     private static final double MIN_STEP = 3.0;
     private static final double MAX_JUMP = 96.0;
     private static final Deque<float[]> points = new ArrayDeque<>();
-    private static ClientLevel level;
+    private static WorldClient level;
 
     private PathTrail() {
     }
 
-    public static void record(ClientLevel currentLevel, double x, double z) {
+    public static void record(WorldClient currentLevel, double x, double z) {
         if (currentLevel != level) {
             level = currentLevel;
             points.clear();

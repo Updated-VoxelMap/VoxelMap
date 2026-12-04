@@ -7,11 +7,12 @@ import com.mamiyaotaru.voxelmap.util.CompressionUtils;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.zip.DataFormatException;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.core.Registry;
-import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.Biomes;
-import net.minecraft.world.level.block.state.BlockState;
+import com.mamiyaotaru.voxelmap.util.BiomeParser;
+import com.mamiyaotaru.voxelmap.util.BlockStateParser;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.init.Biomes;
+import net.minecraft.world.biome.Biome;
 
 public class CompressibleMapData extends AbstractMapData {
     public final static int DATA_VERSION = 4;
@@ -40,15 +41,15 @@ public class CompressibleMapData extends AbstractMapData {
 
     private byte[] data;
     private boolean isCompressed;
-    private BiMap<BlockState, Integer> blockStateToInt;
+    private BiMap<IBlockState, Integer> blockStateToInt;
     int blockStateCount = 1;
     private BiMap<Biome, Integer> biomeToInt;
     int biomeCount = 1;
-    private final ClientLevel world;
+    private final WorldClient world;
     private Surface surface;
     private boolean changed;
 
-    public CompressibleMapData(ClientLevel world) {
+    public CompressibleMapData(WorldClient world) {
         this.width = REGION_SIZE;
         this.height = REGION_SIZE;
         this.data = compressedEmptyData;
@@ -73,7 +74,7 @@ public class CompressibleMapData extends AbstractMapData {
     }
 
     @Override
-    public BlockState getBlockstate(int x, int z) {
+    public IBlockState getBlockstate(int x, int z) {
         int id = this.getDataUnsignedShort(x, z, BLOCKSTATEPOS);
         return this.getStateFromID(id);
     }
@@ -94,7 +95,7 @@ public class CompressibleMapData extends AbstractMapData {
     }
 
     @Override
-    public BlockState getOceanFloorBlockstate(int x, int z) {
+    public IBlockState getOceanFloorBlockstate(int x, int z) {
         int id = this.getDataUnsignedShort(x, z, OCEANFLOORBLOCKSTATEPOS);
         return this.getStateFromID(id);
     }
@@ -115,7 +116,7 @@ public class CompressibleMapData extends AbstractMapData {
     }
 
     @Override
-    public BlockState getTransparentBlockstate(int x, int z) {
+    public IBlockState getTransparentBlockstate(int x, int z) {
         int id = this.getDataUnsignedShort(x, z, TRANSPARENTBLOCKSTATEPOS);
         return this.getStateFromID(id);
     }
@@ -136,7 +137,7 @@ public class CompressibleMapData extends AbstractMapData {
     }
 
     @Override
-    public BlockState getFoliageBlockstate(int x, int z) {
+    public IBlockState getFoliageBlockstate(int x, int z) {
         int id = this.getDataUnsignedShort(x, z, FOLIAGEBLOCKSTATEPOS);
         return this.getStateFromID(id);
     }
@@ -155,7 +156,7 @@ public class CompressibleMapData extends AbstractMapData {
     public Biome getBiome(int x, int z) {
         int biomeId = getBiomeId(x, z);
         if (biomeId == 0 && getHeight(x, z) != Short.MIN_VALUE) {
-            return world.registryAccess().registryOrThrow(Registry.BIOME_REGISTRY).getOrThrow(Biomes.PLAINS);
+            return Biomes.PLAINS;
         }
         return this.getBiomeFromID(biomeId);
     }
@@ -190,7 +191,7 @@ public class CompressibleMapData extends AbstractMapData {
     }
 
     @Override
-    public void setBlockstate(int x, int z, BlockState state) {
+    public void setBlockstate(int x, int z, IBlockState state) {
         int id = this.getIDFromState(state);
         this.setDataShort(x, z, BLOCKSTATEPOS, id);
     }
@@ -210,7 +211,7 @@ public class CompressibleMapData extends AbstractMapData {
     }
 
     @Override
-    public void setOceanFloorBlockstate(int x, int z, BlockState state) {
+    public void setOceanFloorBlockstate(int x, int z, IBlockState state) {
         int id = this.getIDFromState(state);
         this.setDataShort(x, z, OCEANFLOORBLOCKSTATEPOS, id);
     }
@@ -230,7 +231,7 @@ public class CompressibleMapData extends AbstractMapData {
     }
 
     @Override
-    public void setTransparentBlockstate(int x, int z, BlockState state) {
+    public void setTransparentBlockstate(int x, int z, IBlockState state) {
         int id = this.getIDFromState(state);
         this.setDataShort(x, z, TRANSPARENTBLOCKSTATEPOS, id);
     }
@@ -250,7 +251,7 @@ public class CompressibleMapData extends AbstractMapData {
     }
 
     @Override
-    public void setFoliageBlockstate(int x, int z, BlockState state) {
+    public void setFoliageBlockstate(int x, int z, IBlockState state) {
         int id = this.getIDFromState(state);
         this.setDataShort(x, z, FOLIAGEBLOCKSTATEPOS, id);
     }
@@ -333,7 +334,31 @@ public class CompressibleMapData extends AbstractMapData {
         }
     }
 
-    public synchronized void setData(byte[] is, BiMap<BlockState, Integer> newStateToInt, BiMap<Biome, Integer> newBiomeToInt, int version) {
+    public static void remapIds(byte[] data, Map<Integer, Integer> blockAliases, Map<Integer, Integer> biomeAliases) {
+        int plane = REGION_SIZE * REGION_SIZE;
+        int[] blockLayers = {BLOCKSTATEPOS, OCEANFLOORBLOCKSTATEPOS, TRANSPARENTBLOCKSTATEPOS, FOLIAGEBLOCKSTATEPOS};
+        for (int layer : blockLayers) {
+            remapLayer(data, plane, layer, blockAliases);
+        }
+        remapLayer(data, plane, BIOMEIDPOS, biomeAliases);
+    }
+
+    private static void remapLayer(byte[] data, int plane, int layer, Map<Integer, Integer> aliases) {
+        if (aliases.isEmpty()) {
+            return;
+        }
+        int high = plane * layer;
+        int low = plane * (layer + 1);
+        for (int i = 0; i < plane; i++) {
+            Integer target = aliases.get((data[high + i] & 0xFF) << 8 | data[low + i] & 0xFF);
+            if (target != null) {
+                data[high + i] = (byte) (target >> 8);
+                data[low + i] = (byte) (int) target;
+            }
+        }
+    }
+
+    public synchronized void setData(byte[] is, BiMap<IBlockState, Integer> newStateToInt, BiMap<Biome, Integer> newBiomeToInt, int version) {
         this.data = is;
         this.isCompressed = false;
         this.surface = null;
@@ -463,8 +488,8 @@ public class CompressibleMapData extends AbstractMapData {
             byte[] layers = new byte[plane * 7];
             System.arraycopy(this.data, 0, layers, 0, plane * 5);
             System.arraycopy(this.data, plane * BIOMEIDPOS, layers, plane * 5, plane * 2);
-            Biome plains = this.world == null ? null : this.world.registryAccess().registryOrThrow(Registry.BIOME_REGISTRY).getOrThrow(Biomes.PLAINS);
-            this.surface = new Surface(layers, this.width, plane, palette(this.blockStateToInt, new BlockState[0]), palette(this.biomeToInt, new Biome[0]), plains);
+            Biome plains = this.world == null ? null : Biomes.PLAINS;
+            this.surface = new Surface(layers, this.width, plane, palette(this.blockStateToInt, new IBlockState[0]), palette(this.biomeToInt, new Biome[0]), plains);
         }
         return this.surface;
     }
@@ -485,11 +510,11 @@ public class CompressibleMapData extends AbstractMapData {
         private final byte[] layers;
         private final int width;
         private final int plane;
-        private final BlockState[] states;
+        private final IBlockState[] states;
         private final Biome[] biomes;
         private final Biome plains;
 
-        Surface(byte[] layers, int width, int plane, BlockState[] states, Biome[] biomes, Biome plains) {
+        Surface(byte[] layers, int width, int plane, IBlockState[] states, Biome[] biomes, Biome plains) {
             this.layers = layers;
             this.width = width;
             this.plane = plane;
@@ -507,7 +532,7 @@ public class CompressibleMapData extends AbstractMapData {
             return this.layers[index] << 8 | this.layers[index + this.plane] & 0xFF;
         }
 
-        public BlockState state(int x, int z) {
+        public IBlockState state(int x, int z) {
             int id = this.unsigned(x + z * this.width, BLOCKSTATEPOS);
             return id < this.states.length ? this.states[id] : null;
         }
@@ -547,7 +572,10 @@ public class CompressibleMapData extends AbstractMapData {
         return this.isCompressed;
     }
 
-    private synchronized int getIDFromState(BlockState blockState) {
+    private synchronized int getIDFromState(IBlockState blockState) {
+        if (blockState != null) {
+            blockState = BlockStateParser.canonical(blockState);
+        }
         Integer id = this.blockStateToInt.get(blockState);
         if (id == null && blockState != null) {
             while (this.blockStateToInt.inverse().containsKey(this.blockStateCount)) {
@@ -561,25 +589,25 @@ public class CompressibleMapData extends AbstractMapData {
         return id;
     }
 
-    private BlockState getStateFromID(int id) {
+    private IBlockState getStateFromID(int id) {
         return this.blockStateToInt.inverse().get(id);
     }
 
-    public synchronized BiMap<BlockState, Integer> getStateToInt() {
+    public synchronized BiMap<IBlockState, Integer> getStateToInt() {
         this.blockStateToInt = this.createKeyFromCurrentBlocks(this.blockStateToInt);
         this.surface = null;
         return this.blockStateToInt;
     }
 
-    private BiMap<BlockState, Integer> createKeyFromCurrentBlocks(BiMap<BlockState, Integer> oldMap) {
+    private BiMap<IBlockState, Integer> createKeyFromCurrentBlocks(BiMap<IBlockState, Integer> oldMap) {
         this.blockStateCount = 1;
-        BiMap<BlockState, Integer> newMap = HashBiMap.create();
+        BiMap<IBlockState, Integer> newMap = HashBiMap.create();
 
         for (int x = 0; x < this.width; ++x) {
             for (int z = 0; z < this.height; ++z) {
                 int oldID = (this.getData(x, z, BLOCKSTATEPOS) & 255) << 8 | this.getData(x, z, BLOCKSTATEPOS + 1) & 255;
                 if (oldID != 0) {
-                    BlockState blockState = oldMap.inverse().get(oldID);
+                    IBlockState blockState = oldMap.inverse().get(oldID);
                     Integer id = newMap.get(blockState);
                     if (id == null && blockState != null) {
                         while (newMap.inverse().containsKey(this.blockStateCount)) {
@@ -599,7 +627,7 @@ public class CompressibleMapData extends AbstractMapData {
 
                 oldID = (this.getData(x, z, OCEANFLOORBLOCKSTATEPOS) & 255) << 8 | this.getData(x, z, OCEANFLOORBLOCKSTATEPOS + 1) & 255;
                 if (oldID != 0) {
-                    BlockState blockState = oldMap.inverse().get(oldID);
+                    IBlockState blockState = oldMap.inverse().get(oldID);
                     Integer id = newMap.get(blockState);
                     if (id == null && blockState != null) {
                         while (newMap.inverse().containsKey(this.blockStateCount)) {
@@ -619,7 +647,7 @@ public class CompressibleMapData extends AbstractMapData {
 
                 oldID = (this.getData(x, z, TRANSPARENTBLOCKSTATEPOS) & 255) << 8 | this.getData(x, z, TRANSPARENTBLOCKSTATEPOS + 1) & 255;
                 if (oldID != 0) {
-                    BlockState blockState = oldMap.inverse().get(oldID);
+                    IBlockState blockState = oldMap.inverse().get(oldID);
                     Integer id = newMap.get(blockState);
                     if (id == null && blockState != null) {
                         while (newMap.inverse().containsKey(this.blockStateCount)) {
@@ -639,7 +667,7 @@ public class CompressibleMapData extends AbstractMapData {
 
                 oldID = (this.getData(x, z, FOLIAGEBLOCKSTATEPOS) & 255) << 8 | this.getData(x, z, FOLIAGEBLOCKSTATEPOS + 1) & 255;
                 if (oldID != 0) {
-                    BlockState blockState = oldMap.inverse().get(oldID);
+                    IBlockState blockState = oldMap.inverse().get(oldID);
                     Integer id = newMap.get(blockState);
                     if (id == null && blockState != null) {
                         while (newMap.inverse().containsKey(this.blockStateCount)) {
@@ -666,6 +694,7 @@ public class CompressibleMapData extends AbstractMapData {
         if (biome == null) {
             return 0;
         }
+        biome = BiomeParser.canonical(biome);
         Integer id = this.biomeToInt.get(biome);
         if (id == null) {
             while (this.biomeToInt.inverse().containsKey(this.biomeCount)) {
@@ -687,7 +716,7 @@ public class CompressibleMapData extends AbstractMapData {
         if (biome != null) {
             return biome;
         }
-        return world.registryAccess().registryOrThrow(Registry.BIOME_REGISTRY).getOrThrow(Biomes.PLAINS);
+        return Biomes.PLAINS;
     }
 
     public synchronized BiMap<Biome, Integer> getBiomeToInt() {
@@ -706,7 +735,7 @@ public class CompressibleMapData extends AbstractMapData {
                 if (oldID != 0) {
                     Biome biome = oldMap.inverse().get(oldID);
                     if (biome == null) {
-                        biome = world.registryAccess().registryOrThrow(Registry.BIOME_REGISTRY).getOrThrow(Biomes.PLAINS);
+                        biome = Biomes.PLAINS;
                     }
                     Integer id = newMap.get(biome);
                     if (id == null && biome != null) {

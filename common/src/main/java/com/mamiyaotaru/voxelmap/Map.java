@@ -1,20 +1,8 @@
 package com.mamiyaotaru.voxelmap;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-
-import org.lwjgl.opengl.GL11;
-
-import net.minecraft.client.AmbientOcclusionStatus;
-import net.minecraft.client.renderer.FogRenderer;
-
-import net.minecraft.client.renderer.DimensionSpecialEffects;
-
-import net.minecraft.core.BlockPos;
-
-import net.minecraft.world.level.EmptyBlockGetter;
-
 import com.mamiyaotaru.voxelmap.util.DimensionScale;
 import com.mamiyaotaru.voxelmap.gui.GuiAddWaypoint;
+import com.mamiyaotaru.voxelmap.gui.GuiSubworldsSelect;
 import com.mamiyaotaru.voxelmap.gui.GuiWaypoints;
 import com.mamiyaotaru.voxelmap.gui.overridden.EnumOptionsMinimap;
 import com.mamiyaotaru.voxelmap.interfaces.AbstractMapData;
@@ -39,6 +27,7 @@ import com.mamiyaotaru.voxelmap.util.CPULightmap;
 import com.mamiyaotaru.voxelmap.util.ColorUtils;
 import com.mamiyaotaru.voxelmap.util.Contact;
 import com.mamiyaotaru.voxelmap.util.DimensionContainer;
+import com.mamiyaotaru.voxelmap.util.DimensionManager;
 import com.mamiyaotaru.voxelmap.util.FullMapData;
 import com.mamiyaotaru.voxelmap.util.GameVariableAccessShim;
 import com.mamiyaotaru.voxelmap.util.MapChunkCache;
@@ -54,44 +43,47 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Random;
 import java.util.TreeSet;
-import net.minecraft.client.KeyMapping;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockAir;
+import net.minecraft.block.BlockLeaves;
+import net.minecraft.block.BlockLiquid;
+import net.minecraft.block.BlockStainedGlass;
+import net.minecraft.block.state.BlockFaceShape;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
-import net.minecraft.client.gui.screens.DeathScreen;
-import net.minecraft.client.gui.screens.OutOfMemoryScreen;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.gui.GuiGameOver;
+import net.minecraft.client.gui.GuiMemoryErrorScreen;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.client.renderer.EntityRenderer;
+import net.minecraft.client.renderer.GlStateManager;
 import com.mamiyaotaru.voxelmap.util.TextureContents;
 import net.minecraft.client.renderer.texture.TextureManager;
-import net.minecraft.client.resources.language.I18n;
-import net.minecraft.core.Direction;
-import net.minecraft.core.Registry;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.client.resources.I18n;
+import net.minecraft.client.resources.IResourceManager;
+import net.minecraft.client.settings.KeyBinding;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.MobEffects;
+import net.minecraft.potion.PotionEffect;
+import net.minecraft.util.EnumFacing;
+import net.minecraft.util.ResourceLocation;
 import com.mamiyaotaru.voxelmap.util.ARGB;
-import net.minecraft.util.Mth;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LightLayer;
-import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.block.AirBlock;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LeavesBlock;
-import net.minecraft.world.level.block.StainedGlassBlock;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.level.material.Fluids;
-import net.minecraft.world.phys.shapes.Shapes;
-import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.world.DimensionType;
+import net.minecraft.world.EnumSkyBlock;
+import net.minecraft.world.World;
+import net.minecraft.world.biome.Biome;
+import net.minecraft.world.chunk.Chunk;
+import net.minecraftforge.client.event.EntityViewRenderEvent;
+import net.minecraftforge.fml.common.ObfuscationReflectionHelper;
 import org.joml.Matrix4fStack;
 import org.joml.Vector4f;
 
 public class Map implements Runnable, IChangeObserver, IReloadListener {
-    private final Minecraft minecraft = Minecraft.getInstance();
+    private final Minecraft minecraft = Minecraft.getMinecraft();
     private final MapSettingsManager options;
     private final ColorManager colorManager;
     private final WaypointManager waypointManager;
@@ -113,6 +105,8 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
     private long messageTime;
     private static double minTablistOffset;
     private static float statusIconOffset = 0.0F;
+    private static float cameraYaw;
+    private static long lastCameraSetupNanos;
 
     // Map Data
     private final int mapDataCount = 5;
@@ -134,7 +128,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
     private Thread zCalc = createZCalcThread();
     private int zCalcTicker;
     private final Object coordinateLock = new Object();
-    private ClientLevel world;
+    private WorldClient world;
     private int updateTimer;
     private volatile boolean doFullRender = true;
     private volatile boolean imageChanged = true;
@@ -144,8 +138,8 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
     private final int heightMapResetTime = this.multicore ? 300 : 3000;
     private int heightMapFudge;
     private boolean lastBeneathRendering;
-    private BlockState transparentBlockState;
-    private BlockState surfaceBlockState;
+    private IBlockState transparentBlockState;
+    private IBlockState surfaceBlockState;
 
     // Map Player Calculation
     private volatile boolean zoomChanged;
@@ -161,7 +155,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
     private int rotationFactor;
     private boolean fullscreenMap;
     private boolean lastFullscreen;
-    private Screen lastGuiScreen;
+    private GuiScreen lastGuiScreen;
 
     // Map Light Calculation
     private boolean needLightmapRefresh = true;
@@ -191,10 +185,10 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         this.colorManager = VoxelConstants.getVoxelMapInstance().getColorManager();
         this.waypointManager = VoxelConstants.getVoxelMapInstance().getWaypointManager();
         this.minimapContext = new MinimapContext();
-        ArrayList<KeyMapping> tempBindings = new ArrayList<>();
-        tempBindings.addAll(Arrays.asList(minecraft.options.keyMappings));
+        ArrayList<KeyBinding> tempBindings = new ArrayList<>();
+        tempBindings.addAll(Arrays.asList(minecraft.gameSettings.keyBindings));
         tempBindings.addAll(Arrays.asList(this.options.keyBindings));
-        minecraft.options.keyMappings = tempBindings.toArray(new KeyMapping[0]);
+        minecraft.gameSettings.keyBindings = tempBindings.toArray(new KeyBinding[0]);
 
         this.zCalc.start();
 
@@ -210,11 +204,11 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
 
             this.mapImagesFiltered[i] = new DynamicMutableTexture(String.format("voxelmap-map-%s", resolution), resolution, resolution, true);
             this.mapImagesFiltered[i].setSampler(RenderUtils.getSampler(true, false));
-            minecraft.getTextureManager().register(resourceMapImageFiltered[i], this.mapImagesFiltered[i]);
+            minecraft.getTextureManager().loadTexture(resourceMapImageFiltered[i], this.mapImagesFiltered[i]);
 
             this.mapImagesUnfiltered[i] = new ScaledDynamicMutableTexture(String.format("voxelmap-map-unfiltered-%s", resolution), resolution, resolution, true);
             this.mapImagesUnfiltered[i].setSampler(RenderUtils.getSampler(true, false));
-            minecraft.getTextureManager().register(resourceMapImageUnfiltered[i], this.mapImagesUnfiltered[i]);
+            minecraft.getTextureManager().loadTexture(resourceMapImageUnfiltered[i], this.mapImagesUnfiltered[i]);
 
         }
 
@@ -248,12 +242,12 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
     }
 
     @Override
-    public void onResourceManagerReload(ResourceManager resourceManager) {
+    public void onResourceManagerReload(IResourceManager resourceManager) {
         this.loadMapTextures();
     }
 
     private void loadMapTextures() {
-        ResourceManager resourceManager = minecraft.getResourceManager();
+        IResourceManager resourceManager = minecraft.getResourceManager();
         TextureManager textureManager = minecraft.getTextureManager();
 
         try {
@@ -271,9 +265,9 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
             squareMapTexture.setSampler(frameSampler);
             roundMapTexture.setSampler(frameSampler);
 
-            textureManager.register(resourceArrow, arrowTexture);
-            textureManager.register(resourceSquareMapFrame, squareMapTexture);
-            textureManager.register(resourceRoundMapFrame, roundMapTexture);
+            textureManager.loadTexture(resourceArrow, arrowTexture);
+            textureManager.loadTexture(resourceSquareMapFrame, squareMapTexture);
+            textureManager.loadTexture(resourceRoundMapFrame, roundMapTexture);
 
         } catch (Exception exception) {
             VoxelConstants.getLogger().error("Failed getting map images " + exception.getLocalizedMessage(), exception);
@@ -342,9 +336,9 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         }
     }
 
-    public void newWorld(ClientLevel world) {
+    public void newWorld(WorldClient world) {
         this.world = world;
-        this.worldIsEther = world != null && world.dimension().location().toString().toLowerCase().contains("ether");
+        this.worldIsEther = world != null && DimensionManager.identifier(world).toString().toLowerCase().contains("ether");
         this.mapData[this.zoom].blank();
         this.doFullRender = true;
         this.calculateCurrentLightAndSkyColor(true);
@@ -353,7 +347,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
 
     public void newWorldName() {
         String subworldName = this.waypointManager.getCurrentSubworldDescriptor(true);
-        StringBuilder subworldNameBuilder = (new StringBuilder("§r")).append(I18n.get("worldmap.multiworld.newWorld")).append(":").append(" ");
+        StringBuilder subworldNameBuilder = (new StringBuilder("§r")).append(I18n.format("worldmap.multiworld.newWorld")).append(":").append(" ");
         if (subworldName.isEmpty() && this.waypointManager.isMultiworld()) {
             subworldNameBuilder.append("???");
         } else if (!subworldName.isEmpty()) {
@@ -365,28 +359,28 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
 
     public void onTickInGame(GuiGraphics graphics) {
         this.rotationFactor = this.options.oldNorth ? 90 : 0;
-        if (this.options.map3dCapture == 3 && minecraft.level != null && minecraft.player != null && minecraft.screen == null) {
-            VoxelConstants.getVoxelMapInstance().getPersistentMap().getColumnStore().recordVisit(Mth.floor(minecraft.player.getX()), Mth.floor(minecraft.player.getZ()));
+        if (this.options.map3dCapture == 3 && minecraft.world != null && minecraft.player != null && minecraft.currentScreen == null) {
+            VoxelConstants.getVoxelMapInstance().getPersistentMap().getColumnStore().recordVisit(MathHelper.floor(minecraft.player.posX), MathHelper.floor(minecraft.player.posZ));
         }
-        if (this.options.pathTrail && minecraft.level != null && minecraft.player != null) {
-            PathTrail.record(minecraft.level, minecraft.player.getX(), minecraft.player.getZ());
+        if (this.options.pathTrail && minecraft.world != null && minecraft.player != null) {
+            PathTrail.record(minecraft.world, minecraft.player.posX, minecraft.player.posZ);
         }
         if (this.options.minimapCacheShown() && VoxelConstants.getVoxelMapInstance().getPersistentMap().takeCacheMiss()) {
             this.forceFullRender(true);
         }
 
-        if (minecraft.screen == null && this.options.keyBindMenu.consumeClick()) {
-            minecraft.setScreen(new GuiPersistentMap(null));
+        if (minecraft.currentScreen == null && this.options.keyBindMenu.isPressed()) {
+            minecraft.displayGuiScreen(new GuiPersistentMap(null));
             ModTutorialSignals.menuOpened();
         }
 
-        if (minecraft.screen == null && this.options.keyBindWaypointMenu.consumeClick()) {
+        if (minecraft.currentScreen == null && this.options.keyBindWaypointMenu.isPressed()) {
             if (options.waypointsAllowed) {
-                minecraft.setScreen(new GuiWaypoints(null));
+                minecraft.displayGuiScreen(new GuiWaypoints(null));
             }
         }
 
-        if (minecraft.screen == null && this.options.keyBindWaypoint.consumeClick()) {
+        if (minecraft.currentScreen == null && this.options.keyBindWaypoint.isPressed()) {
             if (options.waypointsAllowed) {
                 float r;
                 float g;
@@ -402,42 +396,42 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
                 }
 
                 TreeSet<DimensionContainer> dimensions = new TreeSet<>();
-                dimensions.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().level));
-                double dimensionScale = DimensionScale.of(VoxelConstants.getPlayer().level.dimensionType());
+                dimensions.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().world));
+                double dimensionScale = DimensionScale.of(VoxelConstants.getPlayer().world.provider.getDimensionType());
                 Waypoint newWaypoint = new Waypoint("", (int) (GameVariableAccessShim.xCoord() * dimensionScale), (int) (GameVariableAccessShim.zCoord() * dimensionScale), GameVariableAccessShim.yCoord(), true, r, g, b, "",
                         VoxelConstants.getVoxelMapInstance().getWaypointManager().getCurrentSubworldDescriptor(false), dimensions);
-                minecraft.setScreen(new GuiAddWaypoint(null, newWaypoint, false));
+                minecraft.displayGuiScreen(new GuiAddWaypoint(null, newWaypoint, false));
             }
         }
 
-        if (minecraft.screen == null && this.options.keyBindMobToggle.consumeClick()) {
+        if (minecraft.currentScreen == null && this.options.keyBindMobToggle.isPressed()) {
             VoxelConstants.getVoxelMapInstance().getRadarOptions().toggleBooleanValue(EnumOptionsMinimap.SHOW_RADAR);
             this.options.saveAll();
         }
 
-        if (minecraft.screen == null && this.options.keyBindWaypointToggle.consumeClick()) {
+        if (minecraft.currentScreen == null && this.options.keyBindWaypointToggle.isPressed()) {
             this.options.toggleIngameWaypoints();
         }
 
-        if (minecraft.screen == null && this.options.keyBindZoom.consumeClick()) {
+        if (minecraft.currentScreen == null && this.options.keyBindZoom.isPressed()) {
             this.cycleZoomLevel();
         }
 
-        if (minecraft.screen == null && this.options.keyBindFullscreen.consumeClick()) {
+        if (minecraft.currentScreen == null && this.options.keyBindFullscreen.isPressed()) {
             this.fullscreenMap = !this.fullscreenMap;
-            this.showMessage(I18n.get("minimap.ui.zoomLevel", 2.0 / this.zoomScale));
+            this.showMessage(I18n.format("minimap.ui.zoomLevel", 2.0 / this.zoomScale));
         }
 
-        if (minecraft.screen == null && this.options.keyBindMinimapToggle.consumeClick()) {
+        if (minecraft.currentScreen == null && this.options.keyBindMinimapToggle.isPressed()) {
             this.options.toggleBooleanValue(EnumOptionsMinimap.HIDE_MINIMAP);
         }
 
         this.checkForChanges();
-        if (options.deathWaypointAllowed && minecraft.screen instanceof DeathScreen && !(this.lastGuiScreen instanceof DeathScreen)) {
+        if (options.deathWaypointAllowed && minecraft.currentScreen instanceof GuiGameOver && !(this.lastGuiScreen instanceof GuiGameOver)) {
             this.waypointManager.handleDeath();
         }
 
-        this.lastGuiScreen = minecraft.screen;
+        this.lastGuiScreen = minecraft.currentScreen;
         this.calculateCurrentLightAndSkyColor(false);
         if (this.threading) {
             if (this.zCalcRunning && !this.zCalc.isAlive()) {
@@ -446,7 +440,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
                 this.zCalcTicker = 0;
             }
 
-            if (this.zCalcRunning && !(minecraft.screen instanceof DeathScreen) && !(minecraft.screen instanceof OutOfMemoryScreen)) {
+            if (this.zCalcRunning && !(minecraft.currentScreen instanceof GuiGameOver) && !(minecraft.currentScreen instanceof GuiMemoryErrorScreen)) {
                 ++this.zCalcTicker;
                 if (this.zCalcTicker > 2000) {
                     this.zCalcTicker = 0;
@@ -473,7 +467,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
             this.doFullRender = false;
         }
 
-        boolean enabled = !minecraft.options.hideGui && (this.options.showUnderMenus || minecraft.screen == null) && !minecraft.options.renderDebug;
+        boolean enabled = !minecraft.gameSettings.hideGUI && (this.options.showUnderMenus || minecraft.currentScreen == null) && !minecraft.gameSettings.showDebugInfo;
 
         this.direction = GameVariableAccessShim.rotationYaw() + 180.0F;
 
@@ -505,7 +499,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         this.zoomChanged = true;
         this.setZoomScale();
         this.doFullRender = true;
-        this.showMessage(I18n.get("minimap.ui.zoomLevel", 2.0 / this.zoomScale));
+        this.showMessage(I18n.format("minimap.ui.zoomLevel", 2.0 / this.zoomScale));
 
     }
 
@@ -522,7 +516,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
     public void calculateCurrentLightAndSkyColor(boolean force) {
         try {
             if (this.world != null) {
-                if (force || (this.needLightmapRefresh && VoxelConstants.getElapsedTicks() != this.tickWithLightChange && !minecraft.isPaused() || this.options.realTimeTorches)) {
+                if (force || (this.needLightmapRefresh && VoxelConstants.getElapsedTicks() != this.tickWithLightChange && !minecraft.isGamePaused() || this.options.realTimeTorches)) {
                     this.needLightmapRefresh = false;
                     CPULightmap lightmap = CPULightmap.getInstance();
                     lightmap.setup();
@@ -534,12 +528,12 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
                 }
 
                 boolean lightChanged = false;
-                if (minecraft.options.gamma != this.lastGamma) {
+                if (minecraft.gameSettings.gammaSetting != this.lastGamma) {
                     lightChanged = true;
-                    this.lastGamma = minecraft.options.gamma;
+                    this.lastGamma = minecraft.gameSettings.gammaSetting;
                 }
 
-                float sunBrightness = 1 - (this.world.getSkyDarken() / 15f);
+                float sunBrightness = 1 - (this.world.getSkylightSubtracted() / 15f);
                 if (Math.abs(this.lastSunBrightness - sunBrightness) > 0.01 || sunBrightness == 1.0 && sunBrightness != this.lastSunBrightness || sunBrightness == 0.0 && sunBrightness != this.lastSunBrightness) {
                     lightChanged = true;
                     this.needSkyColor = true;
@@ -547,9 +541,9 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
                 }
 
                 float nightVision = 0.0F;
-                if (VoxelConstants.getPlayer().hasEffect(MobEffects.NIGHT_VISION)) {
-                    int duration = VoxelConstants.getPlayer().getEffect(MobEffects.NIGHT_VISION).getDuration();
-                    nightVision = duration > 200 ? 1.0F : 0.7F + Mth.sin((duration - 1.0F) * (float) Math.PI * 0.2F) * 0.3F;
+                if (VoxelConstants.getPlayer().isPotionActive(MobEffects.NIGHT_VISION)) {
+                    int duration = VoxelConstants.getPlayer().getActivePotionEffect(MobEffects.NIGHT_VISION).getDuration();
+                    nightVision = duration > 200 ? 1.0F : 0.7F + MathHelper.sin((duration - 1.0F) * (float) Math.PI * 0.2F) * 0.3F;
                 }
 
                 if (this.lastNightVision != nightVision) {
@@ -557,13 +551,13 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
                     lightChanged = true;
                 }
 
-                int lastLightningBolt = this.world.getSkyFlashTime();
+                int lastLightningBolt = this.world.getLastLightningBolt();
                 if (this.lastLightning != lastLightningBolt) {
                     this.lastLightning = lastLightningBolt;
                     lightChanged = true;
                 }
 
-                if (this.lastPaused != minecraft.isPaused()) {
+                if (this.lastPaused != minecraft.isGamePaused()) {
                     this.lastPaused = !this.lastPaused;
                     lightChanged = true;
                 }
@@ -574,7 +568,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
                     this.needLightmapRefresh = true;
                 }
 
-                boolean aboveHorizon = VoxelConstants.getPlayer().getEyePosition(0.0F).y >= this.world.getLevelData().getHorizonHeight();
+                boolean aboveHorizon = VoxelConstants.getPlayer().getPositionEyes(0.0F).y >= this.world.getHorizon();
                 if (this.worldIsEther) {
                     aboveHorizon = true;
                 }
@@ -585,7 +579,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
                 }
 
                 MutableBlockPos blockPos = MutableBlockPosCache.get();
-                int biomeID = this.world.registryAccess().registryOrThrow(Registry.BIOME_REGISTRY).getId(this.world.getBiome(blockPos.withXYZ(GameVariableAccessShim.xCoord(), GameVariableAccessShim.yCoord(), GameVariableAccessShim.zCoord())));
+                int biomeID = Biome.getIdForBiome(this.world.getBiome(blockPos.withXYZ(GameVariableAccessShim.xCoord(), GameVariableAccessShim.yCoord(), GameVariableAccessShim.zCoord())));
                 MutableBlockPosCache.release(blockPos);
                 if (biomeID != this.lastBiome) {
                     this.needSkyColor = true;
@@ -604,12 +598,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
     private int getSkyColor() {
         this.needSkyColor = false;
         boolean aboveHorizon = this.lastAboveHorizon;
-        float[] previousClearColor = new float[4];
-        GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, previousClearColor);
-        FogRenderer.setupColor(minecraft.gameRenderer.getMainCamera(), 0.0F, this.world, minecraft.options.renderDistance, minecraft.gameRenderer.getDarkenWorldAmount(0.0F));
-        float[] color = new float[4];
-        GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, color);
-        RenderSystem.clearColor(previousClearColor[0], previousClearColor[1], previousClearColor[2], previousClearColor[3]);
+        float[] color = new float[]{ObfuscationReflectionHelper.getPrivateValue(EntityRenderer.class, minecraft.entityRenderer, "field_175080_Q"), ObfuscationReflectionHelper.getPrivateValue(EntityRenderer.class, minecraft.entityRenderer, "field_175082_R"), ObfuscationReflectionHelper.getPrivateValue(EntityRenderer.class, minecraft.entityRenderer, "field_175081_S")};
         int r = (int) (color[0] * 255.0F);
         int g = (int) (color[1] * 255.0F);
         int b = (int) (color[2] * 255.0F);
@@ -634,16 +623,17 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
     public void drawMinimap(GuiGraphics graphics) {
         int scScaleOrig = 1;
 
-        while (minecraft.getWindow().getWidth() / (scScaleOrig + 1) >= 320 && minecraft.getWindow().getHeight() / (scScaleOrig + 1) >= 240) {
+        while (minecraft.displayWidth / (scScaleOrig + 1) >= 320 && minecraft.displayHeight / (scScaleOrig + 1) >= 240) {
             ++scScaleOrig;
         }
 
         int scScale = Math.max(1, scScaleOrig + (this.fullscreenMap ? 0 : this.options.sizeModifier));
-        double scaledWidthD = (double) minecraft.getWindow().getWidth() / scScale;
-        double scaledHeightD = (double) minecraft.getWindow().getHeight() / scScale;
-        this.scWidth = Mth.ceil(scaledWidthD);
-        this.scHeight = Mth.ceil(scaledHeightD);
-        float scaleProj = (float) (scScale / minecraft.getWindow().getGuiScale());
+        double scaledWidthD = (double) minecraft.displayWidth / scScale;
+        double scaledHeightD = (double) minecraft.displayHeight / scScale;
+        this.scWidth = MathHelper.ceil(scaledWidthD);
+        this.scHeight = MathHelper.ceil(scaledHeightD);
+        ScaledResolution scaledResolution = new ScaledResolution(minecraft);
+        float scaleProj = (float) scScale / scaledResolution.getScaleFactor();
 
         int mapX;
         if (this.options.mapCorner != 0 && this.options.mapCorner != 3) {
@@ -661,18 +651,18 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
 
         float statusIconOffset = 0.0F;
         if (options.moveMapBelowStatusEffectIcons) {
-            if (this.options.mapCorner == 1 && !VoxelConstants.getPlayer().getActiveEffects().isEmpty()) {
+            if (this.options.mapCorner == 1 && !VoxelConstants.getPlayer().getActivePotionEffects().isEmpty()) {
 
-                for (MobEffectInstance statusEffectInstance : VoxelConstants.getPlayer().getActiveEffects()) {
-                    if (statusEffectInstance.showIcon()) {
-                        if (statusEffectInstance.getEffect().isBeneficial()) {
+                for (PotionEffect statusEffectInstance : VoxelConstants.getPlayer().getActivePotionEffects()) {
+                    if (statusEffectInstance.getPotion().shouldRenderHUD(statusEffectInstance) && statusEffectInstance.doesShowParticles()) {
+                        if (statusEffectInstance.getPotion().isBeneficial()) {
                             statusIconOffset = Math.max(statusIconOffset, 24.0F);
                         } else {
                             statusIconOffset = 50.0F;
                         }
                     }
                 }
-                int scHeight = minecraft.getWindow().getGuiScaledHeight();
+                int scHeight = scaledResolution.getScaledHeight();
                 float resFactor = (float) this.scHeight / scHeight;
                 mapY += (int) (statusIconOffset * resFactor);
             }
@@ -750,7 +740,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         int offsetY = currentY - this.lastY;
         int zoom = this.zoom;
         int multi = (int) Math.pow(2.0, zoom);
-        ClientLevel world = this.world;
+        WorldClient world = this.world;
         boolean needHeightAndID;
         boolean needHeightMap = false;
         boolean needLight = false;
@@ -795,20 +785,20 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         boolean caves = false;
         boolean netherPlayerInOpen;
         MutableBlockPos blockPos = MutableBlockPosCache.get();
-        blockPos.setXYZ(this.lastX, Math.max(Math.min(GameVariableAccessShim.yCoord(), (world.getMaxBuildHeight() - 1) - 1), 0), this.lastZ);
-        if (VoxelConstants.getPlayer().level.dimensionType().hasCeiling()) {
+        blockPos.setXYZ(this.lastX, Math.max(Math.min(GameVariableAccessShim.yCoord(), (world.getHeight() - 1) - 1), 0), this.lastZ);
+        if (VoxelConstants.getPlayer().world.provider.isNether()) {
 
-            netherPlayerInOpen = world.getChunk(blockPos).getHeight(Heightmap.Types.MOTION_BLOCKING, blockPos.getX() & 15, blockPos.getZ() & 15) <= currentY;
+            netherPlayerInOpen = world.getChunk(blockPos).getPrecipitationHeight(blockPos).getY() - 1 <= currentY;
             nether = currentY < 126;
             if (this.options.cavesAllowed && this.options.showCaves && currentY >= 126 && !netherPlayerInOpen) {
                 caves = true;
             }
-        } else if (DimensionSpecialEffects.forType(world.dimensionType()).constantAmbientLight() && !VoxelConstants.getClientWorld().dimensionType().hasSkyLight()) {
-            boolean endPlayerInOpen = world.getChunk(blockPos).getHeight(Heightmap.Types.MOTION_BLOCKING, blockPos.getX() & 15, blockPos.getZ() & 15) <= currentY;
+        } else if (world.provider.getDimensionType() == DimensionType.THE_END && !VoxelConstants.getClientWorld().provider.hasSkyLight()) {
+            boolean endPlayerInOpen = world.getChunk(blockPos).getPrecipitationHeight(blockPos).getY() - 1 <= currentY;
             if (this.options.cavesAllowed && this.options.showCaves && !endPlayerInOpen) {
                 caves = true;
             }
-        } else if (this.options.cavesAllowed && this.options.showCaves && world.getBrightness(LightLayer.SKY, blockPos) <= 0) {
+        } else if (this.options.cavesAllowed && this.options.showCaves && world.getLightFor(EnumSkyBlock.SKY, blockPos) <= 0) {
             caves = true;
         }
         MutableBlockPosCache.release(blockPos);
@@ -871,7 +861,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         }
 
         if (needLight || skyColorChanged || this.worldMapLightPending) {
-            this.worldMapLightPending = minecraft.screen instanceof GuiPersistentMap;
+            this.worldMapLightPending = minecraft.currentScreen instanceof GuiPersistentMap;
             if (!this.worldMapLightPending) {
                 VoxelConstants.getVoxelMapInstance().getSettingsAndLightingChangeNotifier().notifyOfChanges();
             }
@@ -889,7 +879,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
     }
 
     @Override
-    public void processChunk(LevelChunk chunk) {
+    public void processChunk(Chunk chunk) {
         this.rectangleCalc(chunk.getPos().x * 16, chunk.getPos().z * 16, chunk.getPos().x * 16 + 15, chunk.getPos().z * 16 + 15);
     }
 
@@ -898,20 +888,20 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         boolean caves = false;
         boolean netherPlayerInOpen;
         MutableBlockPos blockPos = MutableBlockPosCache.get();
-        blockPos.setXYZ(this.lastX, Math.max(Math.min(GameVariableAccessShim.yCoord(), (world.getMaxBuildHeight() - 1)), 0), this.lastZ);
+        blockPos.setXYZ(this.lastX, Math.max(Math.min(GameVariableAccessShim.yCoord(), (world.getHeight() - 1)), 0), this.lastZ);
         int currentY = GameVariableAccessShim.yCoord();
-        if (VoxelConstants.getPlayer().level.dimensionType().hasCeiling()) {
-            netherPlayerInOpen = this.world.getChunk(blockPos).getHeight(Heightmap.Types.MOTION_BLOCKING, blockPos.getX() & 15, blockPos.getZ() & 15) <= currentY;
+        if (VoxelConstants.getPlayer().world.provider.isNether()) {
+            netherPlayerInOpen = this.world.getChunk(blockPos).getPrecipitationHeight(blockPos).getY() - 1 <= currentY;
             nether = currentY < 126;
             if (this.options.cavesAllowed && this.options.showCaves && currentY >= 126 && !netherPlayerInOpen) {
                 caves = true;
             }
-        } else if (DimensionSpecialEffects.forType(world.dimensionType()).constantAmbientLight() && !world.dimensionType().hasSkyLight()) {
-            boolean endPlayerInOpen = this.world.getChunk(blockPos).getHeight(Heightmap.Types.MOTION_BLOCKING, blockPos.getX() & 15, blockPos.getZ() & 15) <= currentY;
+        } else if (world.provider.getDimensionType() == DimensionType.THE_END && !world.provider.hasSkyLight()) {
+            boolean endPlayerInOpen = this.world.getChunk(blockPos).getPrecipitationHeight(blockPos).getY() - 1 <= currentY;
             if (this.options.cavesAllowed && this.options.showCaves && !endPlayerInOpen) {
                 caves = true;
             }
-        } else if (this.options.cavesAllowed && this.options.showCaves && this.world.getBrightness(LightLayer.SKY, blockPos) <= 0) {
+        } else if (this.options.cavesAllowed && this.options.showCaves && this.world.getLightFor(EnumSkyBlock.SKY, blockPos) <= 0) {
             caves = true;
         }
         MutableBlockPosCache.release(blockPos);
@@ -919,7 +909,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         int zoom = this.zoom;
         int startX = this.lastX;
         int startZ = this.lastZ;
-        ClientLevel world = this.world;
+        WorldClient world = this.world;
         int multi = (int) Math.pow(2.0, zoom);
         startX -= 16 * multi;
         startZ -= 16 * multi;
@@ -943,8 +933,8 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         this.imageChanged = true;
     }
 
-    private int getPixelColor(boolean needBiome, boolean needHeightAndID, boolean needTint, boolean needLight, boolean nether, boolean caves, ClientLevel world, int zoom, int multi, int startX, int startZ, int imageX, int imageY) {
-        if (!nether && !caves && this.options.minimapCacheShown() && !world.getChunkSource().hasChunk((startX + imageX) >> 4, (startZ + imageY) >> 4)) {
+    private int getPixelColor(boolean needBiome, boolean needHeightAndID, boolean needTint, boolean needLight, boolean nether, boolean caves, WorldClient world, int zoom, int multi, int startX, int startZ, int imageX, int imageY) {
+        if (!nether && !caves && this.options.minimapCacheShown() && !world.getChunkProvider().isChunkGeneratedAt((startX + imageX) >> 4, (startZ + imageY) >> 4)) {
             int cachedColor = VoxelConstants.getVoxelMapInstance().getPersistentMap().getCachedColor(world, startX + imageX, startZ + imageY);
             if (cachedColor != 0) {
                 this.mapData[zoom].setHeight(imageX, imageY, Short.MIN_VALUE);
@@ -963,9 +953,9 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         int transparentColor = 0;
         int foliageColor = 0;
         this.surfaceBlockState = null;
-        this.transparentBlockState = BlockRepository.air.defaultBlockState();
-        BlockState foliageBlockState = BlockRepository.air.defaultBlockState();
-        BlockState seafloorBlockState = BlockRepository.air.defaultBlockState();
+        this.transparentBlockState = BlockRepository.air.getDefaultState();
+        IBlockState foliageBlockState = BlockRepository.air.getDefaultState();
+        IBlockState seafloorBlockState = BlockRepository.air.getDefaultState();
         boolean surfaceBlockChangeForcedTint = false;
         boolean transparentBlockChangeForcedTint = false;
         boolean foliageBlockChangeForcedTint = false;
@@ -1004,59 +994,38 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
             boolean solid = false;
             if (needHeightAndID) {
                 if (!nether && !caves) {
-                    LevelChunk chunk = world.getChunkAt(blockPos);
-                    transparentHeight = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, blockPos.getX() & 15, blockPos.getZ() & 15) + 1;
-                    this.transparentBlockState = world.getBlockState(blockPos.withXYZ(startX + imageX, transparentHeight - 1, startZ + imageY));
-                    FluidState fluidState = this.transparentBlockState.getFluidState();
-                    if (fluidState != Fluids.EMPTY.defaultFluidState()) {
-                        this.transparentBlockState = fluidState.createLegacyBlock();
-                    }
+                    Chunk chunk = world.getChunk(blockPos);
+                    transparentHeight = chunk.getPrecipitationHeight(blockPos).getY();
+                    this.transparentBlockState = getBlockState(world, blockPos.withXYZ(startX + imageX, transparentHeight - 1, startZ + imageY));
 
                     surfaceHeight = transparentHeight;
                     this.surfaceBlockState = this.transparentBlockState;
-                    VoxelShape voxelShape;
-                    boolean hasOpacity = this.surfaceBlockState.getLightBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) > 0;
-                    if (!hasOpacity && this.surfaceBlockState.canOcclude() && this.surfaceBlockState.useShapeForLightOcclusion()) {
-                        voxelShape = this.surfaceBlockState.getFaceOcclusionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, Direction.DOWN);
-                        hasOpacity = Shapes.faceShapeOccludes(voxelShape, Shapes.empty());
-                        voxelShape = this.surfaceBlockState.getFaceOcclusionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, Direction.UP);
-                        hasOpacity = hasOpacity || Shapes.faceShapeOccludes(Shapes.empty(), voxelShape);
-                    }
+                    boolean hasOpacity = hasOpacity(world, this.surfaceBlockState);
 
                     while (!hasOpacity && surfaceHeight > 0) {
                         foliageBlockState = this.surfaceBlockState;
                         --surfaceHeight;
-                        this.surfaceBlockState = world.getBlockState(blockPos.withXYZ(startX + imageX, surfaceHeight - 1, startZ + imageY));
-                        fluidState = this.surfaceBlockState.getFluidState();
-                        if (fluidState != Fluids.EMPTY.defaultFluidState()) {
-                            this.surfaceBlockState = fluidState.createLegacyBlock();
-                        }
+                        this.surfaceBlockState = getBlockState(world, blockPos.withXYZ(startX + imageX, surfaceHeight - 1, startZ + imageY));
 
-                        hasOpacity = this.surfaceBlockState.getLightBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) > 0;
-                        if (!hasOpacity && this.surfaceBlockState.canOcclude() && this.surfaceBlockState.useShapeForLightOcclusion()) {
-                            voxelShape = this.surfaceBlockState.getFaceOcclusionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, Direction.DOWN);
-                            hasOpacity = Shapes.faceShapeOccludes(voxelShape, Shapes.empty());
-                            voxelShape = this.surfaceBlockState.getFaceOcclusionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, Direction.UP);
-                            hasOpacity = hasOpacity || Shapes.faceShapeOccludes(Shapes.empty(), voxelShape);
-                        }
+                        hasOpacity = hasOpacity(world, this.surfaceBlockState);
                     }
 
                     if (surfaceHeight == transparentHeight) {
                         transparentHeight = Short.MIN_VALUE;
-                        this.transparentBlockState = BlockRepository.air.defaultBlockState();
-                        foliageBlockState = world.getBlockState(blockPos.withXYZ(startX + imageX, surfaceHeight, startZ + imageY));
+                        this.transparentBlockState = BlockRepository.air.getDefaultState();
+                        foliageBlockState = getBlockState(world, blockPos.withXYZ(startX + imageX, surfaceHeight, startZ + imageY));
                     }
 
-                    if (foliageBlockState.getBlock() == Blocks.SNOW) {
+                    if (foliageBlockState.getBlock() == Blocks.SNOW_LAYER) {
                         this.surfaceBlockState = foliageBlockState;
-                        foliageBlockState = BlockRepository.air.defaultBlockState();
+                        foliageBlockState = BlockRepository.air.getDefaultState();
                     }
 
                     if (foliageBlockState == this.transparentBlockState) {
-                        foliageBlockState = BlockRepository.air.defaultBlockState();
+                        foliageBlockState = BlockRepository.air.getDefaultState();
                     }
 
-                    if (foliageBlockState != null && !(foliageBlockState.getBlock() instanceof AirBlock)) {
+                    if (foliageBlockState != null && !(foliageBlockState.getBlock() instanceof BlockAir)) {
                         foliageHeight = surfaceHeight + 1;
                     } else {
                         foliageHeight = Short.MIN_VALUE;
@@ -1066,15 +1035,15 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
                     if (material == Blocks.WATER || material == Blocks.ICE) {
                         seafloorHeight = surfaceHeight;
 
-                        for (seafloorBlockState = world.getBlockState(blockPos.withXYZ(startX + imageX, surfaceHeight - 1, startZ + imageY)); seafloorBlockState.getLightBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) < 5 && !(seafloorBlockState.getBlock() instanceof LeavesBlock)
-                                && seafloorHeight > 1; seafloorBlockState = world.getBlockState(blockPos.withXYZ(startX + imageX, seafloorHeight - 1, startZ + imageY))) {
+                        for (seafloorBlockState = getBlockState(world, blockPos.withXYZ(startX + imageX, surfaceHeight - 1, startZ + imageY)); seafloorBlockState.getLightOpacity() < 5 && !(seafloorBlockState.getBlock() instanceof BlockLeaves)
+                                && seafloorHeight > 1; seafloorBlockState = getBlockState(world, blockPos.withXYZ(startX + imageX, seafloorHeight - 1, startZ + imageY))) {
                             material = seafloorBlockState.getBlock();
-                            if (transparentHeight == Short.MIN_VALUE && material != Blocks.ICE && material != Blocks.WATER && Heightmap.Types.MOTION_BLOCKING.isOpaque().test(seafloorBlockState)) {
+                            if (transparentHeight == Short.MIN_VALUE && material != Blocks.ICE && material != Blocks.WATER && (seafloorBlockState.getMaterial().blocksMovement() || seafloorBlockState.getMaterial().isLiquid())) {
                                 transparentHeight = seafloorHeight;
                                 this.transparentBlockState = seafloorBlockState;
                             }
 
-                            if (foliageHeight == Short.MIN_VALUE && seafloorHeight != transparentHeight && this.transparentBlockState != seafloorBlockState && material != Blocks.ICE && material != Blocks.WATER && !(material instanceof AirBlock) && material != Blocks.BUBBLE_COLUMN) {
+                            if (foliageHeight == Short.MIN_VALUE && seafloorHeight != transparentHeight && this.transparentBlockState != seafloorBlockState && material != Blocks.ICE && material != Blocks.WATER && !(material instanceof BlockAir)) {
                                 foliageHeight = seafloorHeight;
                                 foliageBlockState = seafloorBlockState;
                             }
@@ -1083,18 +1052,18 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
                         }
 
                         if (seafloorBlockState.getBlock() == Blocks.WATER) {
-                            seafloorBlockState = BlockRepository.air.defaultBlockState();
+                            seafloorBlockState = BlockRepository.air.getDefaultState();
                         }
                     }
                 } else {
                     surfaceHeight = this.getNetherHeight(startX + imageX, startZ + imageY);
-                    this.surfaceBlockState = world.getBlockState(blockPos.withXYZ(startX + imageX, surfaceHeight - 1, startZ + imageY));
+                    this.surfaceBlockState = getBlockState(world, blockPos.withXYZ(startX + imageX, surfaceHeight - 1, startZ + imageY));
                     surfaceBlockStateID = BlockRepository.getStateId(this.surfaceBlockState);
                     foliageHeight = surfaceHeight + 1;
                     blockPos.setXYZ(startX + imageX, foliageHeight - 1, startZ + imageY);
-                    foliageBlockState = world.getBlockState(blockPos);
+                    foliageBlockState = getBlockState(world, blockPos);
                     Block material = foliageBlockState.getBlock();
-                    if (material != Blocks.SNOW && !(material instanceof AirBlock) && material != Blocks.LAVA && material != Blocks.WATER) {
+                    if (material != Blocks.SNOW_LAYER && !(material instanceof BlockAir) && material != Blocks.LAVA && material != Blocks.WATER) {
                         foliageBlockStateID = BlockRepository.getStateId(foliageBlockState);
                     } else {
                         foliageHeight = Short.MIN_VALUE;
@@ -1208,10 +1177,10 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
                 if (needLight) {
                     seafloorLight = this.getLight(seafloorColor, seafloorBlockState, world, startX + imageX, startZ + imageY, seafloorHeight, solid);
                     blockPos.setXYZ(startX + imageX, seafloorHeight, startZ + imageY);
-                    BlockState blockStateAbove = world.getBlockState(blockPos);
+                    IBlockState blockStateAbove = getBlockState(world, blockPos);
                     Block materialAbove = blockStateAbove.getBlock();
                     if (this.options.dynamicLighting && materialAbove == Blocks.ICE) {
-                        int multiplier = minecraft.options.ambientOcclusion != AmbientOcclusionStatus.OFF ? 200 : 120;
+                        int multiplier = minecraft.gameSettings.ambientOcclusion != 0 ? 200 : 120;
                         seafloorLight = ColorUtils.colorMultiplier(seafloorLight, 0xFF000000 | multiplier << 16 | multiplier << 8 | multiplier);
                     }
 
@@ -1228,7 +1197,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
             }
 
             if (this.options.blockTransparency) {
-                if (transparentHeight != Short.MIN_VALUE && this.transparentBlockState != null && this.transparentBlockState != BlockRepository.air.defaultBlockState()) {
+                if (transparentHeight != Short.MIN_VALUE && this.transparentBlockState != null && this.transparentBlockState != BlockRepository.air.getDefaultState()) {
                     if (this.options.biomes) {
                         transparentColor = this.colorManager.getBlockColor(blockPos, transparentBlockStateID, biome);
                         int tint;
@@ -1262,7 +1231,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
                     }
                 }
 
-                if (foliageHeight != Short.MIN_VALUE && foliageBlockState != null && foliageBlockState != BlockRepository.air.defaultBlockState()) {
+                if (foliageHeight != Short.MIN_VALUE && foliageBlockState != null && foliageBlockState != BlockRepository.air.getDefaultState()) {
                     if (!this.options.biomes) {
                         foliageColor = this.colorManager.getBlockColorWithDefaultTint(blockPos, foliageBlockStateID);
                     } else {
@@ -1336,25 +1305,17 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         return MapUtils.doSlimeAndGrid(color24, world, startX + imageX, startZ + imageY);
     }
 
-    private int getBlockHeight(boolean nether, boolean caves, Level world, int x, int z) {
+    private int getBlockHeight(boolean nether, boolean caves, World world, int x, int z) {
         MutableBlockPos blockPos = MutableBlockPosCache.get();
         int playerHeight = GameVariableAccessShim.yCoord();
         blockPos.setXYZ(x, playerHeight, z);
-        LevelChunk chunk = (LevelChunk) world.getChunk(blockPos);
-        int height = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, blockPos.getX() & 15, blockPos.getZ() & 15) + 1;
-        BlockState blockState = world.getBlockState(blockPos.withXYZ(x, height - 1, z));
-        FluidState fluidState = blockState.getFluidState();
-        if (fluidState != Fluids.EMPTY.defaultFluidState()) {
-            blockState = fluidState.createLegacyBlock();
-        }
+        Chunk chunk = world.getChunk(blockPos);
+        int height = chunk.getPrecipitationHeight(blockPos).getY();
+        IBlockState blockState = getBlockState(world, blockPos.withXYZ(x, height - 1, z));
 
-        while (blockState.getLightBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) == 0 && height > 0) {
+        while (blockState.getLightOpacity() == 0 && height > 0) {
             --height;
-            blockState = world.getBlockState(blockPos.withXYZ(x, height - 1, z));
-            fluidState = blockState.getFluidState();
-            if (fluidState != Fluids.EMPTY.defaultFluidState()) {
-                blockState = fluidState.createLegacyBlock();
-            }
+            blockState = getBlockState(world, blockPos.withXYZ(x, height - 1, z));
         }
         MutableBlockPosCache.release(blockPos);
         return (nether || caves) && height > playerHeight ? this.getNetherHeight(x, z) : height;
@@ -1364,13 +1325,13 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         MutableBlockPos blockPos = MutableBlockPosCache.get();
         int y = this.lastY;
         blockPos.setXYZ(x, y, z);
-        BlockState blockState = this.world.getBlockState(blockPos);
-        if (blockState.getLightBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) == 0 && blockState.getBlock() != Blocks.LAVA) {
+        IBlockState blockState = getBlockState(this.world, blockPos);
+        if (blockState.getLightOpacity() == 0 && blockState.getBlock() != Blocks.LAVA) {
             while (y > 0) {
                 --y;
                 blockPos.setXYZ(x, y, z);
-                blockState = this.world.getBlockState(blockPos);
-                if (blockState.getLightBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) > 0 || blockState.getBlock() == Blocks.LAVA) {
+                blockState = getBlockState(this.world, blockPos);
+                if (blockState.getLightOpacity() > 0 || blockState.getBlock() == Blocks.LAVA) {
                     MutableBlockPosCache.release(blockPos);
                     return y + 1;
                 }
@@ -1378,11 +1339,11 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
             MutableBlockPosCache.release(blockPos);
             return y;
         } else {
-            while (y <= this.lastY + 10 && y < (world.getMaxBuildHeight() - 1)) {
+            while (y <= this.lastY + 10 && y < (world.getHeight() - 1)) {
                 ++y;
                 blockPos.setXYZ(x, y, z);
-                blockState = this.world.getBlockState(blockPos);
-                if (blockState.getLightBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) == 0 && blockState.getBlock() != Blocks.LAVA) {
+                blockState = getBlockState(this.world, blockPos);
+                if (blockState.getLightOpacity() == 0 && blockState.getBlock() != Blocks.LAVA) {
                     MutableBlockPosCache.release(blockPos);
                     return y;
                 }
@@ -1392,20 +1353,20 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         }
     }
 
-    private int getSeafloorHeight(Level world, int x, int z, int height) {
+    private int getSeafloorHeight(World world, int x, int z, int height) {
         MutableBlockPos blockPos = MutableBlockPosCache.get();
-        for (BlockState blockState = world.getBlockState(blockPos.withXYZ(x, height - 1, z)); blockState.getLightBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) < 5 && !(blockState.getBlock() instanceof LeavesBlock) && height > 1; blockState = world.getBlockState(blockPos.withXYZ(x, height - 1, z))) {
+        for (IBlockState blockState = getBlockState(world, blockPos.withXYZ(x, height - 1, z)); blockState.getLightOpacity() < 5 && !(blockState.getBlock() instanceof BlockLeaves) && height > 1; blockState = getBlockState(world, blockPos.withXYZ(x, height - 1, z))) {
             --height;
         }
         MutableBlockPosCache.release(blockPos);
         return height;
     }
 
-    private int getTransparentHeight(boolean nether, boolean caves, Level world, int x, int z, int height) {
+    private int getTransparentHeight(boolean nether, boolean caves, World world, int x, int z, int height) {
         MutableBlockPos blockPos = MutableBlockPosCache.get();
         int transHeight;
         if (!caves && !nether) {
-            transHeight = world.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, blockPos.withXYZ(x, height, z)).getY();
+            transHeight = world.getPrecipitationHeight(blockPos.withXYZ(x, height, z)).getY();
             if (transHeight <= height) {
                 transHeight = Short.MIN_VALUE;
             }
@@ -1413,17 +1374,17 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
             transHeight = Short.MIN_VALUE;
         }
 
-        BlockState blockState = world.getBlockState(blockPos.withXYZ(x, transHeight - 1, z));
+        IBlockState blockState = getBlockState(world, blockPos.withXYZ(x, transHeight - 1, z));
         Block material = blockState.getBlock();
-        if (transHeight == height + 1 && material == Blocks.SNOW) {
+        if (transHeight == height + 1 && material == Blocks.SNOW_LAYER) {
             transHeight = Short.MIN_VALUE;
         }
 
         if (material == Blocks.BARRIER) {
             ++transHeight;
-            blockState = world.getBlockState(blockPos.withXYZ(x, transHeight - 1, z));
+            blockState = getBlockState(world, blockPos.withXYZ(x, transHeight - 1, z));
             material = blockState.getBlock();
-            if (material instanceof AirBlock) {
+            if (material instanceof BlockAir) {
                 transHeight = Short.MIN_VALUE;
             }
         }
@@ -1431,7 +1392,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         return transHeight;
     }
 
-    private int applyHeight(int color24, boolean nether, boolean caves, Level world, int zoom, int multi, int startX, int startZ, int imageX, int imageY, int height, boolean solid, int layer) {
+    private int applyHeight(int color24, boolean nether, boolean caves, World world, int zoom, int multi, int startX, int startZ, int imageX, int imageY, int height, boolean solid, int layer) {
         if (color24 != this.colorManager.getAirColor() && color24 != 0 && (this.options.heightmap || this.options.slopemap) && !solid) {
             int heightComp = -1;
             int diff;
@@ -1460,7 +1421,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
                         heightComp = this.mapData[zoom].getTransparentHeight(imageX - 1, imageY + 1);
                         if (heightComp == Short.MIN_VALUE) {
                             Block block = BlockRepository.getStateById(this.mapData[zoom].getTransparentBlockstateID(imageX, imageY)).getBlock();
-                            if (block == Blocks.GLASS || block instanceof StainedGlassBlock) {
+                            if (block == Blocks.GLASS || block instanceof BlockStainedGlass) {
                                 heightComp = this.mapData[zoom].getHeight(imageX - 1, imageY + 1);
                             }
                         }
@@ -1484,10 +1445,10 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
                         heightComp = this.getTransparentHeight(nether, caves, world, startX + imageX - 1, startZ + imageY + 1, baseHeight);
                         if (heightComp == Short.MIN_VALUE) {
                             MutableBlockPos blockPos = MutableBlockPosCache.get();
-                            BlockState blockState = world.getBlockState(blockPos.withXYZ(startX + imageX, height - 1, startZ + imageY));
+                            IBlockState blockState = getBlockState(world, blockPos.withXYZ(startX + imageX, height - 1, startZ + imageY));
                             MutableBlockPosCache.release(blockPos);
                             Block block = blockState.getBlock();
-                            if (block == Blocks.GLASS || block instanceof StainedGlassBlock) {
+                            if (block == Blocks.GLASS || block instanceof BlockStainedGlass) {
                                 heightComp = baseHeight;
                             }
                         }
@@ -1532,16 +1493,16 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         return color24;
     }
 
-    private int getLight(int color24, BlockState blockState, Level world, int x, int z, int height, boolean solid) {
+    private int getLight(int color24, IBlockState blockState, World world, int x, int z, int height, boolean solid) {
         int combinedLight = 0xffffffff;
         if (solid) {
             combinedLight = 0;
         } else if (color24 != this.colorManager.getAirColor() && color24 != 0 && this.options.dynamicLighting) {
             MutableBlockPos blockPos = MutableBlockPosCache.get();
-            blockPos.setXYZ(x, Math.max(Math.min(height, (world.getMaxBuildHeight() - 1)), 0), z);
-            int blockLight = world.getBrightness(LightLayer.BLOCK, blockPos);
-            int skyLight = world.getBrightness(LightLayer.SKY, blockPos);
-            if (blockState.getBlock() == Blocks.LAVA || blockState.getBlock() == Blocks.MAGMA_BLOCK) {
+            blockPos.setXYZ(x, Math.max(Math.min(height, (world.getHeight() - 1)), 0), z);
+            int blockLight = world.getLightFor(EnumSkyBlock.BLOCK, blockPos);
+            int skyLight = world.getLightFor(EnumSkyBlock.SKY, blockPos);
+            if (blockState.getBlock() == Blocks.LAVA || blockState.getBlock() == Blocks.MAGMA) {
                 blockLight = 14;
             }
             MutableBlockPosCache.release(blockPos);
@@ -1549,6 +1510,27 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         }
 
         return ARGB.toABGR(combinedLight);
+    }
+
+    private static IBlockState getBlockState(World world, BlockPos blockPos) {
+        IBlockState blockState = world.getBlockState(blockPos);
+        Block block = blockState.getBlock();
+        if (block == Blocks.FLOWING_WATER) {
+            return Blocks.WATER.getDefaultState().withProperty(BlockLiquid.LEVEL, blockState.getValue(BlockLiquid.LEVEL));
+        } else if (block == Blocks.FLOWING_LAVA) {
+            return Blocks.LAVA.getDefaultState().withProperty(BlockLiquid.LEVEL, blockState.getValue(BlockLiquid.LEVEL));
+        }
+        return blockState;
+    }
+
+    private static boolean hasOpacity(World world, IBlockState blockState) {
+        if (blockState.getLightOpacity() > 0) {
+            return true;
+        }
+        if (blockState.isFullCube() || blockState.getMaterial().isLiquid()) {
+            return false;
+        }
+        return blockState.getBlockFaceShape(world, BlockPos.ORIGIN, EnumFacing.DOWN) == BlockFaceShape.SOLID || blockState.getBlockFaceShape(world, BlockPos.ORIGIN, EnumFacing.UP) == BlockFaceShape.SOLID;
     }
 
 
@@ -1623,7 +1605,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
             RenderUtils.restoreProjectionMatrix();
         }
 
-        double guiScale = (double) minecraft.getWindow().getWidth() / this.scWidth;
+        double guiScale = (double) minecraft.displayWidth / this.scWidth;
         minTablistOffset = guiScale * 63;
 
 
@@ -1647,7 +1629,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
             for (Waypoint waypoint : waypointManager.getWaypoints()) {
                 boolean isHighlighted = waypointManager.isHighlightedWaypoint(waypoint);
                 if (waypoint.isActive() || isHighlighted) {
-                    double distanceSq = waypoint.getDistanceSqToEntity(minecraft.getCameraEntity());
+                    double distanceSq = waypoint.getDistanceSqToEntity(minecraft.getRenderViewEntity());
                     boolean isOutOfRange = options.maxWaypointDisplayDistance >= 0 && distanceSq >= (options.maxWaypointDisplayDistance * options.maxWaypointDisplayDistance);
                     if (!isOutOfRange || isHighlighted) {
                         drawWaypoint(pass, matrixStack, x, y, waypoint, textureAtlas, null, isHighlighted, -1, lastXDouble, lastZDouble);
@@ -1834,7 +1816,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
             if (this.options.rotates) {
                 float tempdir = this.direction % 90.0F;
                 tempdir = 45.0F - Math.abs(45.0F - tempdir);
-                distance = 33.5F / scale / Mth.cos((float) Math.toRadians(tempdir));
+                distance = 33.5F / scale / MathHelper.cos((float) Math.toRadians(tempdir));
             } else {
                 distance = 33.5F / scale;
             }
@@ -1847,19 +1829,19 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         matrixStack.scale(scale, scale, 1.0F);
 
         matrixStack.pushMatrix();
-        matrixStack.translate(distance * Mth.sin(-(rotate - 90.0F) * ((float) Math.PI / 180.0F)), distance * Mth.cos(-(rotate - 90.0F) * ((float) Math.PI / 180.0F)), 0.0F);
+        matrixStack.translate(distance * MathHelper.sin(-(rotate - 90.0F) * ((float) Math.PI / 180.0F)), distance * MathHelper.cos(-(rotate - 90.0F) * ((float) Math.PI / 180.0F)), 0.0F);
         pass.submitCenteredText(matrixStack, "N", x / scale, y / scale - 4.0F, MAP_TEXT_DEPTH, 0xFFFFFFFF, true);
         matrixStack.popMatrix();
         matrixStack.pushMatrix();
-        matrixStack.translate(distance * Mth.sin(-(rotate) * ((float) Math.PI / 180.0F)), distance * Mth.cos(-(rotate) * ((float) Math.PI / 180.0F)), 0.0F);
+        matrixStack.translate(distance * MathHelper.sin(-(rotate) * ((float) Math.PI / 180.0F)), distance * MathHelper.cos(-(rotate) * ((float) Math.PI / 180.0F)), 0.0F);
         pass.submitCenteredText(matrixStack, "E", x / scale, y / scale - 4.0F, MAP_TEXT_DEPTH, 0xFFFFFFFF, true);
         matrixStack.popMatrix();
         matrixStack.pushMatrix();
-        matrixStack.translate(distance * Mth.sin(-(rotate + 90.0F) * ((float) Math.PI / 180.0F)), distance * Mth.cos(-(rotate + 90.0F) * ((float) Math.PI / 180.0F)), 0.0F);
+        matrixStack.translate(distance * MathHelper.sin(-(rotate + 90.0F) * ((float) Math.PI / 180.0F)), distance * MathHelper.cos(-(rotate + 90.0F) * ((float) Math.PI / 180.0F)), 0.0F);
         pass.submitCenteredText(matrixStack, "S", x / scale, y / scale - 4.0F, MAP_TEXT_DEPTH, 0xFFFFFFFF, true);
         matrixStack.popMatrix();
         matrixStack.pushMatrix();
-        matrixStack.translate(distance * Mth.sin(-(rotate + 180.0F) * ((float) Math.PI / 180.0F)), distance * Mth.cos(-(rotate + 180.0F) * ((float) Math.PI / 180.0F)), 0.0F);
+        matrixStack.translate(distance * MathHelper.sin(-(rotate + 180.0F) * ((float) Math.PI / 180.0F)), distance * MathHelper.cos(-(rotate + 180.0F) * ((float) Math.PI / 180.0F)), 0.0F);
         pass.submitCenteredText(matrixStack, "W", x / scale, y / scale - 4.0F, MAP_TEXT_DEPTH, 0xFFFFFFFF, true);
         matrixStack.popMatrix();
 
@@ -1932,7 +1914,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
                     ew = "west";
                 }
 
-                String direction = I18n.get("minimap.ui." + ns + ew);
+                String direction = I18n.format("minimap.ui." + ns + ew);
                 String stats = "(" + this.dCoord(GameVariableAccessShim.xCoord()) + ", " + this.dCoord(GameVariableAccessShim.yCoord()) + ", " + this.dCoord(GameVariableAccessShim.zCoord()) + ") " + heading + "' " + direction;
                 pass.submitCenteredText(matrixStack, stats, (this.scWidth * scaleProj / 2.0F), textStart + lineHeight * lineCount, MAP_TEXT_DEPTH, 0xFFFFFFFF, true);
                 lineCount++;
@@ -1955,6 +1937,24 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
     private void showMessage(String str) {
         this.message = str;
         this.messageTime = System.currentTimeMillis();
+    }
+
+    public static void onCameraSetup(EntityViewRenderEvent.CameraSetup event) {
+        Minecraft minecraft = Minecraft.getMinecraft();
+        long now = System.nanoTime();
+        float frameDelta = lastCameraSetupNanos == 0L ? 0.0F : Math.min((now - lastCameraSetupNanos) / 50000000.0F, 20.0F);
+        lastCameraSetupNanos = now;
+        if (!(minecraft.currentScreen instanceof GuiSubworldsSelect)) {
+            cameraYaw = event.getYaw() - 180.0F;
+        } else {
+            float speed = 5.0F * frameDelta;
+            cameraYaw += speed * (1.0F + 0.7F * MathHelper.cos((float) ((cameraYaw + 45.0) / 45.0 * Math.PI)));
+            event.setYaw(cameraYaw + 180.0F);
+            event.setPitch(0.0F);
+
+            float radius = 0.475F;
+            GlStateManager.translate(0.0F, 0.0F, radius);
+        }
     }
 
     public static double getMinTablistOffset() {

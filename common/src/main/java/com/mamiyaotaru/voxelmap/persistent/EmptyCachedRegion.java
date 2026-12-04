@@ -1,8 +1,8 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
 import com.mamiyaotaru.voxelmap.SettingsAndLightingChangeNotifier;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.world.chunk.Chunk;
 
 public class EmptyCachedRegion extends CachedRegion {
     @Override
@@ -14,7 +14,7 @@ public class EmptyCachedRegion extends CachedRegion {
     }
 
     @Override
-    public void handleChangedChunk(LevelChunk chunk) {
+    public void handleChangedChunk(Chunk chunk) {
     }
 
     @Override

@@ -2,38 +2,37 @@ package com.mamiyaotaru.voxelmap.persistent.columns;
 
 import com.google.common.collect.ImmutableSet;
 import com.mamiyaotaru.voxelmap.util.BlockStateParser;
-import net.minecraft.world.level.EmptyBlockGetter;
-
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Registry;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LightLayer;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.Property;
-import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.block.material.Material;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.DimensionType;
+import net.minecraft.world.EnumSkyBlock;
+import net.minecraft.world.World;
+import net.minecraft.world.chunk.Chunk;
 
 public final class LevelChunkColumnSource implements ColumnSource {
     public static final Set<String> STRIPPED_PROPERTIES = ImmutableSet.of("distance", "persistent", "power", "snowy", "note", "instrument", "powered");
 
-    private final Level level;
-    private final LevelChunk[] chunks = new LevelChunk[5];
+    private final World level;
+    private final Chunk[] chunks = new Chunk[5];
     private final int baseX;
     private final int baseZ;
     private final RegionPalette palette;
-    private final Map<BlockState, Integer> ids = new IdentityHashMap<>();
+    private final Map<IBlockState, Integer> ids = new IdentityHashMap<>();
     private final BitSet opaque = new BitSet();
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
-    public LevelChunkColumnSource(Level level, LevelChunk chunk, NeighbourLookup neighbours, RegionPalette palette) {
+    public LevelChunkColumnSource(World level, Chunk chunk, NeighbourLookup neighbours, RegionPalette palette) {
         this.level = level;
         this.palette = palette;
-        this.baseX = chunk.getPos().getMinBlockX();
-        this.baseZ = chunk.getPos().getMinBlockZ();
+        this.baseX = chunk.getPos().getXStart();
+        this.baseZ = chunk.getPos().getZStart();
         int chunkX = chunk.getPos().x;
         int chunkZ = chunk.getPos().z;
         this.chunks[0] = chunk;
@@ -43,32 +42,32 @@ public final class LevelChunkColumnSource implements ColumnSource {
         this.chunks[4] = neighbours.get(chunkX, chunkZ + 1);
     }
 
-    public static ColumnChunk encode(Level level, LevelChunk chunk, NeighbourLookup neighbours, ColumnRegion region) {
+    public static ColumnChunk encode(World level, Chunk chunk, NeighbourLookup neighbours, ColumnRegion region) {
         return ColumnEncoder.encode(new LevelChunkColumnSource(level, chunk, neighbours, region.palette()), region.palette(), dimension(level));
     }
 
-    public static ColumnDimension dimension(Level level) {
-        if (level.dimension() == Level.NETHER) {
+    public static ColumnDimension dimension(World level) {
+        if (level.provider.getDimensionType() == DimensionType.NETHER) {
             return ColumnDimension.NETHER;
         }
-        if (level.dimension() == Level.END) {
+        if (level.provider.getDimensionType() == DimensionType.THE_END) {
             return ColumnDimension.END;
         }
         return ColumnDimension.OVERWORLD;
     }
 
-    public static String stateName(BlockState state) {
-        String name = BlockStateParser.modernName(Registry.BLOCK.getKey(state.getBlock()).toString());
-        String properties = state.getValues().entrySet().stream()
-                .filter(entry -> !STRIPPED_PROPERTIES.contains(entry.getKey().getName()))
-                .map(entry -> entry.getKey().getName() + "=" + valueName(entry.getKey(), entry.getValue()))
+    public static String stateName(IBlockState state) {
+        String key = BlockStateParser.stateString(state);
+        int close = key.indexOf('}');
+        String name = BlockStateParser.modernName(key.substring(key.indexOf('{') + 1, close));
+        String values = key.substring(close + 1);
+        if (values.length() < 2) {
+            return name;
+        }
+        String properties = Arrays.stream(values.substring(1, values.length() - 1).split(","))
+                .filter(entry -> !STRIPPED_PROPERTIES.contains(entry.substring(0, Math.max(0, entry.indexOf('=')))))
                 .collect(Collectors.joining(","));
         return properties.isEmpty() ? name : name + "[" + properties + "]";
-    }
-
-    @SuppressWarnings("unchecked")
-    private static <T extends Comparable<T>> String valueName(Property<T> property, Comparable<?> value) {
-        return property.getName((T) value);
     }
 
     @Override
@@ -78,21 +77,21 @@ public final class LevelChunkColumnSource implements ColumnSource {
 
     @Override
     public int maxY() {
-        return (this.level.getMaxBuildHeight() - 1);
+        return (256 - 1);
     }
 
     @Override
     public int stateId(int localX, int y, int localZ) {
-        LevelChunk chunk = this.chunks[localX < 0 ? 1 : localX > 15 ? 2 : localZ < 0 ? 3 : localZ > 15 ? 4 : 0];
+        Chunk chunk = this.chunks[localX < 0 ? 1 : localX > 15 ? 2 : localZ < 0 ? 3 : localZ > 15 ? 4 : 0];
         if (chunk == null) {
             return MISSING;
         }
-        BlockState state = chunk.getBlockState(this.pos.set(this.baseX + localX, y, this.baseZ + localZ));
+        IBlockState state = chunk.getBlockState(this.pos.setPos(this.baseX + localX, y, this.baseZ + localZ));
         Integer id = this.ids.get(state);
         if (id == null) {
-            id = state.isAir() ? 0 : this.palette.idFor(stateName(state));
+            id = state.getMaterial() == Material.AIR ? 0 : this.palette.idFor(stateName(state));
             this.ids.put(state, id);
-            if (state.isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) {
+            if (state.isOpaqueCube()) {
                 this.opaque.set(id);
             }
         }
@@ -106,14 +105,14 @@ public final class LevelChunkColumnSource implements ColumnSource {
 
     @Override
     public int light(int localX, int y, int localZ) {
-        this.pos.set(this.baseX + localX, y, this.baseZ + localZ);
-        int sky = this.level.getBrightness(LightLayer.SKY, this.pos);
-        int block = this.level.getBrightness(LightLayer.BLOCK, this.pos);
+        this.pos.setPos(this.baseX + localX, y, this.baseZ + localZ);
+        int sky = this.level.getLightFor(EnumSkyBlock.SKY, this.pos);
+        int block = this.level.getLightFor(EnumSkyBlock.BLOCK, this.pos);
         return (sky & 0xF) << 4 | (block & 0xF);
     }
 
     @FunctionalInterface
     public interface NeighbourLookup {
-        LevelChunk get(int chunkX, int chunkZ);
+        Chunk get(int chunkX, int chunkZ);
     }
 }

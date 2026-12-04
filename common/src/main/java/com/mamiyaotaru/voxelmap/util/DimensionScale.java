@@ -1,14 +1,14 @@
 package com.mamiyaotaru.voxelmap.util;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.DimensionType;
 
 public final class DimensionScale {
     private DimensionScale() {
     }
 
     public static double of(DimensionType type) {
-        double vanilla = type.coordinateScale();
+        double vanilla = type == DimensionType.NETHER ? 8.0 : 1.0;
         if (vanilla == 1.0) {
             return vanilla;
         }

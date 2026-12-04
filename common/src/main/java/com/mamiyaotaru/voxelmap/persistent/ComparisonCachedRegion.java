@@ -1,7 +1,6 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
 import com.google.common.io.ByteStreams;
-import net.minecraft.client.renderer.DimensionSpecialEffects;
 
 import com.google.common.collect.BiMap;
 import com.google.common.collect.HashBiMap;
@@ -22,16 +21,16 @@ import java.util.Scanner;
 import java.util.stream.IntStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.world.biome.Biome;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.world.chunk.Chunk;
+import net.minecraft.world.DimensionType;
 
 public class ComparisonCachedRegion {
     private final PersistentMap persistentMap;
     private final String key;
-    private final ClientLevel world;
+    private final WorldClient world;
     private final String subworldName;
     private final String worldNamePathPart;
     private String subworldNamePathPart;
@@ -45,7 +44,7 @@ public class ComparisonCachedRegion {
     private boolean loaded;
     private boolean empty = true;
 
-    public ComparisonCachedRegion(PersistentMap persistentMap, String key, ClientLevel world, String worldName, String subworldName, int x, int z) {
+    public ComparisonCachedRegion(PersistentMap persistentMap, String key, WorldClient world, String worldName, String subworldName, int x, int z) {
         this.data = new CompressibleMapData(world);
         this.persistentMap = persistentMap;
         this.key = key;
@@ -57,7 +56,7 @@ public class ComparisonCachedRegion {
         }
         String dimensionName = VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(world).getStorageName();
         this.dimensionNamePathPart = TextUtils.scrubNameFile(dimensionName);
-        this.underground = !DimensionSpecialEffects.forType(world.dimensionType()).constantAmbientLight() && !world.dimensionType().hasSkyLight() || world.dimensionType().hasCeiling();
+        this.underground = world.provider.getDimensionType() != DimensionType.THE_END && !world.provider.hasSkyLight() || world.provider.isNether();
         this.x = x;
         this.z = z;
     }
@@ -67,8 +66,8 @@ public class ComparisonCachedRegion {
 
         for (int chunkX = 0; chunkX < 16; ++chunkX) {
             for (int chunkZ = 0; chunkZ < 16; ++chunkZ) {
-                LevelChunk chunk = this.world.getChunk(this.x * 16 + chunkX, this.z * 16 + chunkZ);
-                if (chunk != null && !chunk.isEmpty() && this.world.hasChunk(this.x * 16 + chunkX, this.z * 16 + chunkZ) && !this.isChunkEmpty(this.world, chunk)) {
+                Chunk chunk = this.world.getChunkProvider().getLoadedChunk(this.x * 16 + chunkX, this.z * 16 + chunkZ);
+                if (chunk != null && !chunk.isEmpty() && !this.isChunkEmpty(this.world, chunk)) {
                     this.loadChunkData(chunk, chunkX, chunkZ);
                     ++this.loadedChunks;
                 }
@@ -77,12 +76,12 @@ public class ComparisonCachedRegion {
 
     }
 
-    private boolean isChunkEmpty(ClientLevel world, LevelChunk chunk) {
+    private boolean isChunkEmpty(WorldClient world, Chunk chunk) {
 
-        return IntStream.range(0, 16).noneMatch(t -> IntStream.range(0, 16).anyMatch(s -> chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, t, s) != 0));
+        return IntStream.range(0, 16).noneMatch(t -> IntStream.range(0, 16).anyMatch(s -> chunk.getHeightValue(t, s) != 0));
     }
 
-    private void loadChunkData(LevelChunk chunk, int chunkX, int chunkZ) {
+    private void loadChunkData(Chunk chunk, int chunkX, int chunkZ) {
         for (int t = 0; t < 16; ++t) {
             for (int s = 0; s < 16; ++s) {
                 this.persistentMap.getAndStoreData(this.data, this.world, chunk, this.blockPos, this.underground, this.x * 256, this.z * 256, chunkX * 16 + t, chunkZ * 16 + s);
@@ -98,7 +97,7 @@ public class ComparisonCachedRegion {
             File cachedRegionFile = new File(cachedRegionFileDir, "/" + this.key + ".zip");
             if (cachedRegionFile.exists()) {
                 try (FileInputStream fis = new FileInputStream(cachedRegionFile); ZipInputStream zis = new ZipInputStream(new BufferedInputStream(fis)); Scanner sc = new Scanner(zis)) {
-                    BiMap<BlockState, Integer> stateToInt = null;
+                    BiMap<IBlockState, Integer> stateToInt = null;
                     BiMap<Biome, Integer> biomeMap = null;
                     int version = 1;
 

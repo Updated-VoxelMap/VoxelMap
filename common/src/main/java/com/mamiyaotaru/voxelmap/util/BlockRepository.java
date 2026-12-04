@@ -6,13 +6,12 @@ import java.util.HashSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
-import net.minecraft.core.Registry;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.DoorBlock;
-import net.minecraft.world.level.block.SignBlock;
-import net.minecraft.world.level.block.piston.MovingPistonBlock;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockDoor;
+import net.minecraft.block.BlockPistonMoving;
+import net.minecraft.block.BlockSign;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.init.Blocks;
 
 public class BlockRepository {
     public static Block air = Blocks.AIR;
@@ -21,7 +20,7 @@ public class BlockRepository {
     public static int airID;
     public static int voidAirID;
     public static int caveAirID;
-    public static MovingPistonBlock pistonTechBlock;
+    public static BlockPistonMoving pistonTechBlock;
     public static Block water;
     public static Block lava;
     public static Block ice;
@@ -52,37 +51,37 @@ public class BlockRepository {
     public static Block[] biomeBlocksArray;
     public static HashSet<Block> shapedBlocks;
     public static Block[] shapedBlocksArray;
-    private static final ConcurrentHashMap<BlockState, Integer> stateToInt = new ConcurrentHashMap<>(1024);
-    private static final ReferenceArrayList<BlockState> blockStates = new ReferenceArrayList<>(16384);
+    private static final ConcurrentHashMap<IBlockState, Integer> stateToInt = new ConcurrentHashMap<>(1024);
+    private static final ReferenceArrayList<IBlockState> blockStates = new ReferenceArrayList<>(16384);
     private static int count = 1;
     private static final ReadWriteLock incrementLock = new ReentrantReadWriteLock();
 
     public static void getBlocks() {
         air = Blocks.AIR;
-        airID = getStateId(air.defaultBlockState());
-        voidAir = Blocks.VOID_AIR;
-        voidAirID = getStateId(voidAir.defaultBlockState());
-        caveAir = Blocks.CAVE_AIR;
-        caveAirID = getStateId(caveAir.defaultBlockState());
-        pistonTechBlock = (MovingPistonBlock) Blocks.MOVING_PISTON;
+        airID = getStateId(air.getDefaultState());
+        voidAir = Blocks.AIR;
+        voidAirID = airID;
+        caveAir = Blocks.AIR;
+        caveAirID = airID;
+        pistonTechBlock = Blocks.PISTON_EXTENSION;
         water = Blocks.WATER;
         lava = Blocks.LAVA;
         ice = Blocks.ICE;
-        grassBlock = Blocks.GRASS_BLOCK;
-        oakLeaves = Blocks.OAK_LEAVES;
-        spruceLeaves = Blocks.SPRUCE_LEAVES;
-        birchLeaves = Blocks.BIRCH_LEAVES;
-        jungleLeaves = Blocks.JUNGLE_LEAVES;
-        acaciaLeaves = Blocks.ACACIA_LEAVES;
-        darkOakLeaves = Blocks.DARK_OAK_LEAVES;
-        grass = Blocks.GRASS;
-        fern = Blocks.FERN;
-        tallGrass = Blocks.TALL_GRASS;
-        largeFern = Blocks.LARGE_FERN;
-        reeds = Blocks.SUGAR_CANE;
+        grassBlock = Blocks.GRASS;
+        oakLeaves = Blocks.LEAVES;
+        spruceLeaves = Blocks.LEAVES;
+        birchLeaves = Blocks.LEAVES;
+        jungleLeaves = Blocks.LEAVES;
+        acaciaLeaves = Blocks.LEAVES2;
+        darkOakLeaves = Blocks.LEAVES2;
+        grass = Blocks.TALLGRASS;
+        fern = Blocks.TALLGRASS;
+        tallGrass = Blocks.DOUBLE_PLANT;
+        largeFern = Blocks.DOUBLE_PLANT;
+        reeds = Blocks.REEDS;
         vine = Blocks.VINE;
-        lilypad = Blocks.LILY_PAD;
-        cobweb = Blocks.COBWEB;
+        lilypad = Blocks.WATERLILY;
+        cobweb = Blocks.WEB;
         stickyPiston = Blocks.STICKY_PISTON;
         piston = Blocks.PISTON;
         redstone = Blocks.REDSTONE_WIRE;
@@ -95,15 +94,15 @@ public class BlockRepository {
         shapedBlocksArray = new Block[]{ladder, vine};
         shapedBlocks = new HashSet<>(Arrays.asList(shapedBlocksArray));
 
-        for (Block block : Registry.BLOCK) {
-            if (block instanceof DoorBlock || block instanceof SignBlock) {
+        for (Block block : Block.REGISTRY) {
+            if (block instanceof BlockDoor || block instanceof BlockSign) {
                 shapedBlocks.add(block);
             }
         }
 
     }
 
-    public static int getStateId(BlockState blockState) {
+    public static int getStateId(IBlockState blockState) {
         Integer id = stateToInt.get(blockState);
         if (id == null) {
             synchronized (incrementLock) {
@@ -120,12 +119,12 @@ public class BlockRepository {
         return id;
     }
 
-    public static BlockState getStateById(int id) {
+    public static IBlockState getStateById(int id) {
         return blockStates.get(id);
     }
 
     static {
-        BlockState airBlockState = Blocks.AIR.defaultBlockState();
+        IBlockState airBlockState = Blocks.AIR.getDefaultState();
         stateToInt.put(airBlockState, 0);
         blockStates.add(airBlockState);
     }

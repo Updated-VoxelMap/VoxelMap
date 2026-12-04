@@ -9,7 +9,7 @@ import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
 import com.mamiyaotaru.voxelmap.textures.ConfiguredDynamicTexture;
 import com.mamiyaotaru.voxelmap.util.MutableBlockPos;
-import com.mojang.blaze3d.platform.NativeImage;
+import com.mamiyaotaru.voxelmap.legacy.NativeImage;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -33,9 +33,9 @@ import java.util.function.Consumer;
 import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
-import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.WorldClient;
 import com.mamiyaotaru.voxelmap.rendering.RenderPipelines;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ResourceLocation;
 
 final class WorldMapLod {
     static final int TILE = 256;
@@ -69,7 +69,7 @@ final class WorldMapLod {
     }
 
     private final PersistentMap map;
-    private final ClientLevel world;
+    private final WorldClient world;
     final File cacheDir;
     final String style;
     private final File lodDir;
@@ -93,7 +93,7 @@ final class WorldMapLod {
     private long lastScanRequest = System.currentTimeMillis();
     private long lastFlush;
 
-    WorldMapLod(PersistentMap map, ClientLevel world, File cacheDir, String style, boolean underground) {
+    WorldMapLod(PersistentMap map, WorldClient world, File cacheDir, String style, boolean underground) {
         this.map = map;
         this.world = world;
         this.cacheDir = cacheDir;
@@ -166,8 +166,8 @@ final class WorldMapLod {
             this.scanRequested = true;
         }
         int level = levelFor(pixelsPerBlock);
-        float viewWidth = Minecraft.getInstance().getWindow().getScreenWidth() / pixelsPerBlock;
-        float viewHeight = Minecraft.getInstance().getWindow().getScreenHeight() / pixelsPerBlock;
+        float viewWidth = Minecraft.getMinecraft().displayWidth / pixelsPerBlock;
+        float viewHeight = Minecraft.getMinecraft().displayHeight / pixelsPerBlock;
         int span;
         int x0;
         int x1;
@@ -238,7 +238,7 @@ final class WorldMapLod {
                 ConfiguredDynamicTexture texture = new ConfiguredDynamicTexture(() -> "VoxelMap world map LOD", image);
                 texture.setSampler(RenderUtils.getSampler(true, false));
                 ResourceLocation id = new ResourceLocation(VoxelConstants.MOD_ID, "maplod/" + key.level + "/" + key.x() + "_" + key.z() + "_" + Integer.toHexString(System.identityHashCode(this)));
-                Minecraft.getInstance().getTextureManager().register(id, texture);
+                Minecraft.getMinecraft().getTextureManager().loadTexture(id, texture);
                 this.resident.add(key);
                 this.textures.put(key, new Tile(key, id, texture));
             }
@@ -254,14 +254,14 @@ final class WorldMapLod {
 
     private void release(Tile tile) {
         this.resident.remove(tile.key());
-        Minecraft.getInstance().getTextureManager().release(tile.id());
+        Minecraft.getMinecraft().getTextureManager().deleteTexture(tile.id());
     }
 
     void close() {
         this.closed = true;
         this.loads.clear();
         for (Tile tile : new ArrayList<>(this.textures.values())) {
-            Minecraft.getInstance().getTextureManager().release(tile.id());
+            Minecraft.getMinecraft().getTextureManager().deleteTexture(tile.id());
         }
         this.textures.clear();
         this.resident.clear();

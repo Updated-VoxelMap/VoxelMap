@@ -31,8 +31,8 @@ import java.util.zip.CRC32;
 import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.resources.language.I18n;
+import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.client.resources.I18n;
 
 final class WorldMapExport {
     static final int[] SCALES = { 4, 2, 1, -2, -4, -8 };
@@ -51,7 +51,7 @@ final class WorldMapExport {
     }
 
     @Desugar
-    record Job(ClientLevel world, File cacheDir, boolean underground, int x1, int z1, int x2, int z2, int scale, int unexploredColor, boolean grid, List<Mark> waypoints, List<OverlayRegion> regions, List<OverlayMarker> markers, float[] shape, File output) {
+    record Job(WorldClient world, File cacheDir, boolean underground, int x1, int z1, int x2, int z2, int scale, int unexploredColor, boolean grid, List<Mark> waypoints, List<OverlayRegion> regions, List<OverlayMarker> markers, float[] shape, File output) {
     }
 
     private WorldMapExport() {
@@ -195,11 +195,11 @@ final class WorldMapExport {
             try {
                 Files.createDirectories(job.output().getParentFile().toPath());
                 render(map, job);
-                Minecraft.getInstance().execute(() -> MessageUtils.chatInfo(I18n.get("worldmap.export.done", job.output().getPath())));
+                Minecraft.getMinecraft().addScheduledTask(() -> MessageUtils.chatInfo(I18n.format("worldmap.export.done", job.output().getPath())));
             } catch (Exception | OutOfMemoryError e) {
                 VoxelConstants.getLogger().error("Map export failed", e);
                 job.output().delete();
-                Minecraft.getInstance().execute(() -> MessageUtils.chatInfo(I18n.get("worldmap.export.failed", String.valueOf(e.getMessage()))));
+                Minecraft.getMinecraft().addScheduledTask(() -> MessageUtils.chatInfo(I18n.format("worldmap.export.failed", String.valueOf(e.getMessage()))));
             } finally {
                 running.set(false);
             }
@@ -228,7 +228,7 @@ final class WorldMapExport {
         try (OutputStream file = new BufferedOutputStream(new FileOutputStream(job.output()), 1 << 16); PngWriter png = new PngWriter(file, width, height)) {
             int py = 0;
             while (py < height) {
-                if (Minecraft.getInstance().level != job.world()) {
+                if (Minecraft.getMinecraft().world != job.world()) {
                     throw new IOException("world changed during export");
                 }
                 int rz = Math.floorDiv(Math.min(blockAt(job.z1(), py, scale), job.z2()), 256);

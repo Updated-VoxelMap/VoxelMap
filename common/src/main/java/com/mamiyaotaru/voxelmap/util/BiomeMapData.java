@@ -1,8 +1,8 @@
 package com.mamiyaotaru.voxelmap.util;
 
 import com.mamiyaotaru.voxelmap.interfaces.AbstractMapData;
-import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.biome.Biome;
+import net.minecraft.block.state.IBlockState;
 
 public class BiomeMapData extends AbstractMapData {
     private Biome[] data;
@@ -19,7 +19,7 @@ public class BiomeMapData extends AbstractMapData {
     }
 
     @Override
-    public BlockState getBlockstate(int x, int z) {
+    public IBlockState getBlockstate(int x, int z) {
         return null;
     }
 
@@ -39,7 +39,7 @@ public class BiomeMapData extends AbstractMapData {
     }
 
     @Override
-    public BlockState getOceanFloorBlockstate(int x, int z) {
+    public IBlockState getOceanFloorBlockstate(int x, int z) {
         return null;
     }
 
@@ -59,7 +59,7 @@ public class BiomeMapData extends AbstractMapData {
     }
 
     @Override
-    public BlockState getTransparentBlockstate(int x, int z) {
+    public IBlockState getTransparentBlockstate(int x, int z) {
         return null;
     }
 
@@ -79,7 +79,7 @@ public class BiomeMapData extends AbstractMapData {
     }
 
     @Override
-    public BlockState getFoliageBlockstate(int x, int z) {
+    public IBlockState getFoliageBlockstate(int x, int z) {
         return null;
     }
 
@@ -108,7 +108,7 @@ public class BiomeMapData extends AbstractMapData {
     }
 
     @Override
-    public void setBlockstate(int x, int z, BlockState state) {
+    public void setBlockstate(int x, int z, IBlockState state) {
     }
 
     @Override
@@ -124,7 +124,7 @@ public class BiomeMapData extends AbstractMapData {
     }
 
     @Override
-    public void setOceanFloorBlockstate(int x, int z, BlockState state) {
+    public void setOceanFloorBlockstate(int x, int z, IBlockState state) {
     }
 
     @Override
@@ -140,7 +140,7 @@ public class BiomeMapData extends AbstractMapData {
     }
 
     @Override
-    public void setTransparentBlockstate(int x, int z, BlockState state) {
+    public void setTransparentBlockstate(int x, int z, IBlockState state) {
     }
 
     @Override
@@ -156,7 +156,7 @@ public class BiomeMapData extends AbstractMapData {
     }
 
     @Override
-    public void setFoliageBlockstate(int x, int z, BlockState state) {
+    public void setFoliageBlockstate(int x, int z, IBlockState state) {
     }
 
     @Override

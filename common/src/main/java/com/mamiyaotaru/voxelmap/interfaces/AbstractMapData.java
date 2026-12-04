@@ -4,8 +4,8 @@ import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.util.BiomeRepository;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.biome.Biome;
+import net.minecraft.block.state.IBlockState;
 
 public abstract class AbstractMapData {
     protected int width;
@@ -92,7 +92,7 @@ public abstract class AbstractMapData {
 
     public abstract int getHeight(int x, int z);
 
-    public abstract BlockState getBlockstate(int x, int z);
+    public abstract IBlockState getBlockstate(int x, int z);
 
     public abstract int getBiomeTint(int x, int z);
 
@@ -100,7 +100,7 @@ public abstract class AbstractMapData {
 
     public abstract int getOceanFloorHeight(int x, int z);
 
-    public abstract BlockState getOceanFloorBlockstate(int x, int z);
+    public abstract IBlockState getOceanFloorBlockstate(int x, int z);
 
     public abstract int getOceanFloorBiomeTint(int x, int z);
 
@@ -108,7 +108,7 @@ public abstract class AbstractMapData {
 
     public abstract int getTransparentHeight(int x, int z);
 
-    public abstract BlockState getTransparentBlockstate(int x, int z);
+    public abstract IBlockState getTransparentBlockstate(int x, int z);
 
     public abstract int getTransparentBiomeTint(int x, int z);
 
@@ -116,7 +116,7 @@ public abstract class AbstractMapData {
 
     public abstract int getFoliageHeight(int x, int z);
 
-    public abstract BlockState getFoliageBlockstate(int x, int z);
+    public abstract IBlockState getFoliageBlockstate(int x, int z);
 
     public abstract int getFoliageBiomeTint(int x, int z);
 
@@ -126,7 +126,7 @@ public abstract class AbstractMapData {
 
     public abstract void setHeight(int x, int z, int height);
 
-    public abstract void setBlockstate(int x, int z, BlockState state);
+    public abstract void setBlockstate(int x, int z, IBlockState state);
 
     public abstract void setBiomeTint(int x, int z, int tint);
 
@@ -134,7 +134,7 @@ public abstract class AbstractMapData {
 
     public abstract void setOceanFloorHeight(int x, int z, int height);
 
-    public abstract void setOceanFloorBlockstate(int x, int z, BlockState state);
+    public abstract void setOceanFloorBlockstate(int x, int z, IBlockState state);
 
     public abstract void setOceanFloorBiomeTint(int x, int z, int tint);
 
@@ -142,7 +142,7 @@ public abstract class AbstractMapData {
 
     public abstract void setTransparentHeight(int x, int z, int height);
 
-    public abstract void setTransparentBlockstate(int x, int z, BlockState state);
+    public abstract void setTransparentBlockstate(int x, int z, IBlockState state);
 
     public abstract void setTransparentBiomeTint(int x, int z, int tint);
 
@@ -150,7 +150,7 @@ public abstract class AbstractMapData {
 
     public abstract void setFoliageHeight(int x, int z, int height);
 
-    public abstract void setFoliageBlockstate(int x, int z, BlockState state);
+    public abstract void setFoliageBlockstate(int x, int z, IBlockState state);
 
     public abstract void setFoliageBiomeTint(int x, int z, int tint);
 
@@ -324,7 +324,7 @@ public abstract class AbstractMapData {
         }
 
         public void morphologicallyErode(boolean horizontalBias) {
-            float labelWidth = (VoxelConstants.getMinecraft().font.width(this.name) + 8);
+            float labelWidth = (VoxelConstants.getMinecraft().fontRenderer.getStringWidth(this.name) + 8);
             float multi = (AbstractMapData.this.width / 32f);
             float shellWidth = 2.0F;
             float labelPadding = labelWidth / 16.0F * multi / shellWidth;

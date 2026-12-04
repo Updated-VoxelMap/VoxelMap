@@ -1,18 +1,17 @@
 package com.mamiyaotaru.voxelmap.util;
 
 import com.google.common.collect.BiMap;
-import java.util.Optional;
-import net.minecraft.core.Registry;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.block.AirBlock;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.Property;
+import com.mamiyaotaru.voxelmap.persistent.Flattening;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.block.Block;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.init.Blocks;
 import org.jetbrains.annotations.Nullable;
 
 public final class BlockStateParser {
     private static final String LEGACY_GRASS = "minecraft:grass";
     private static final String MODERN_GRASS = "minecraft:short_grass";
+    private static final ConcurrentHashMap<IBlockState, IBlockState> CANONICAL = new ConcurrentHashMap<>();
 
     private BlockStateParser() {}
 
@@ -24,68 +23,60 @@ public final class BlockStateParser {
         return stateString.replace("{" + LEGACY_GRASS + "}", "{" + MODERN_GRASS + "}");
     }
 
-    public static void parseLine(String line, BiMap<BlockState, Integer> map) {
+    public static String stateString(IBlockState state) {
+        Block block = state.getBlock();
+        int meta;
+        try {
+            meta = block.getMetaFromState(state);
+        } catch (RuntimeException e) {
+            meta = 0;
+        }
+        return Flattening.stateKey(Block.getIdFromBlock(block) << 4 | meta & 15);
+    }
+
+    public static IBlockState canonical(IBlockState state) {
+        IBlockState canonical = CANONICAL.get(state);
+        if (canonical == null) {
+            canonical = parseStateString(stateString(state));
+            if (canonical == null) {
+                canonical = state;
+            }
+            CANONICAL.put(state, canonical);
+        }
+        return canonical;
+    }
+
+    public static void parseLine(String line, BiMap<IBlockState, Integer> map) {
+        parseLine(line, map, null);
+    }
+
+    public static void parseLine(String line, BiMap<IBlockState, Integer> map, java.util.Map<Integer, Integer> aliases) {
         String[] lineParts = line.split(" ");
 
         int id = Integer.parseInt(lineParts[0]);
-        BlockState blockState = parseStateString(lineParts[1]);
+        IBlockState blockState = parseStateString(lineParts[1]);
 
         if (blockState != null) {
-            map.forcePut(blockState, id);
+            Integer existing = aliases == null ? null : map.get(blockState);
+            if (existing != null && existing != id) {
+                aliases.put(id, existing);
+            } else {
+                map.forcePut(blockState, id);
+            }
         }
     }
 
     @Nullable
-    private static BlockState parseStateString(String stateString) {
-        int bracketIndex = stateString.indexOf('[');
-        String resourceString = stateString.substring(0, bracketIndex == -1 ? stateString.length() : bracketIndex);
-        int curlyBracketOpenIndex = resourceString.indexOf('{');
-        int curlyBracketCloseIndex = resourceString.indexOf('}');
-        resourceString = resourceString.substring(curlyBracketOpenIndex == -1 ? 0 : curlyBracketOpenIndex + 1, curlyBracketCloseIndex == -1 ? resourceString.length() : curlyBracketCloseIndex);
-        if (MODERN_GRASS.equals(resourceString) || "short_grass".equals(resourceString)) {
-            resourceString = LEGACY_GRASS;
-        }
-        String[] resourceStringParts = resourceString.split(":");
-        ResourceLocation identifier = null;
-
-        if (resourceStringParts.length == 1) {
-            identifier = new ResourceLocation(resourceStringParts[0]);
-        } else if (resourceStringParts.length == 2) {
-            identifier = new ResourceLocation(resourceStringParts[0], resourceStringParts[1]);
-        }
-        Block block = Registry.BLOCK.getOptional(identifier).orElse(null);
-        if (block == null) {
+    private static IBlockState parseStateString(String stateString) {
+        int legacy = Flattening.parseStateKey(stateString);
+        Block block = Block.getBlockById(legacy >> 4);
+        if (block == null || block == Blocks.AIR && legacy != 0) {
             return null;
         }
-
-        if (!(!(block instanceof AirBlock) || resourceString.equals("minecraft:air"))) {
-            return null;
+        try {
+            return block.getStateFromMeta(legacy & 15);
+        } catch (RuntimeException e) {
+            return block.getDefaultState();
         }
-
-        BlockState blockState = block.defaultBlockState();
-
-        if (bracketIndex == -1) {
-            return blockState;
-        }
-
-        String propertiesString = stateString.substring(stateString.indexOf('[') + 1, stateString.lastIndexOf(']'));
-        String[] propertiesStringParts = propertiesString.split(",");
-
-        for (String propertiesStringPart : propertiesStringParts) {
-            String[] propertyStringParts = propertiesStringPart.split("=");
-            Property<?> property = block.getStateDefinition().getProperty(propertyStringParts[0]);
-
-            if (property != null) {
-                blockState = withValue(blockState, property, propertyStringParts[1]);
-            }
-        }
-
-        return blockState;
-    }
-
-    private static <T extends Comparable<T>> BlockState withValue(BlockState state, Property<T> property, String string) {
-        Optional<T> value = property.getValue(string);
-
-        return value.isPresent() ? state.setValue(property, value.get()) : state;
     }
 }

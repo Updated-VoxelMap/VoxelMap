@@ -151,7 +151,7 @@ public class BlockModel {
 
         public BlockFace(BakedQuad quad) {
             this.vertices = new BlockVertex[4];
-            int[] data = quad.getVertices();
+            int[] data = quad.getVertexData();
             int stride = data.length / 4;
 
             this.vertices[0] = new BlockVertex(Float.intBitsToFloat(data[0 * stride]), Float.intBitsToFloat(data[0 * stride + 1]), Float.intBitsToFloat(data[0 * stride + 2]), Float.intBitsToFloat(data[0 * stride + 4]), Float.intBitsToFloat(data[0 * stride + 5]));

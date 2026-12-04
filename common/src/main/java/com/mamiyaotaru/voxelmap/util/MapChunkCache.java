@@ -3,14 +3,13 @@ package com.mamiyaotaru.voxelmap.util;
 import com.mamiyaotaru.voxelmap.DebugRenderState;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.interfaces.IChangeObserver;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.chunk.Chunk;
 
 public class MapChunkCache {
     private final int width;
     private final int height;
-    private LevelChunk lastCenterChunk;
+    private Chunk lastCenterChunk;
     private final MapChunk[] mapChunks;
     private int left;
     private int right;
@@ -27,7 +26,7 @@ public class MapChunkCache {
     }
 
     public void centerChunks(BlockPos blockPos) {
-        LevelChunk currentChunk = VoxelConstants.getPlayer().level.getChunkAt(blockPos);
+        Chunk currentChunk = VoxelConstants.getPlayer().world.getChunk(blockPos);
         if (currentChunk != this.lastCenterChunk) {
             if (this.lastCenterChunk == null) {
                 this.fillAllChunks(blockPos);
@@ -39,7 +38,7 @@ public class MapChunkCache {
             int middleZ = this.height / 2;
             int movedX = currentChunk.getPos().x - this.lastCenterChunk.getPos().x;
             int movedZ = currentChunk.getPos().z - this.lastCenterChunk.getPos().z;
-            if (Math.abs(movedX) < this.width && Math.abs(movedZ) < this.height && currentChunk.getLevel().equals(this.lastCenterChunk.getLevel())) {
+            if (Math.abs(movedX) < this.width && Math.abs(movedZ) < this.height && currentChunk.getWorld().equals(this.lastCenterChunk.getWorld())) {
                 this.moveX(movedX);
                 this.moveZ(movedZ);
 
@@ -68,7 +67,7 @@ public class MapChunkCache {
     }
 
     private void fillAllChunks(BlockPos blockPos) {
-        ChunkAccess currentChunk = VoxelConstants.getPlayer().level.getChunk(blockPos);
+        Chunk currentChunk = VoxelConstants.getPlayer().world.getChunk(blockPos);
         int middleX = this.width / 2;
         int middleZ = this.height / 2;
 

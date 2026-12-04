@@ -1,7 +1,7 @@
 package com.mamiyaotaru.voxelmap.interfaces;
 
-import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.client.resources.IResourceManager;
 
 public interface IReloadListener {
-    public void onResourceManagerReload(ResourceManager resourceManager);
+    public void onResourceManagerReload(IResourceManager resourceManager);
 }

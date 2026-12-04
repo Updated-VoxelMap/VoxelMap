@@ -2,39 +2,39 @@ package com.mamiyaotaru.voxelmap.util;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.util.Mth;
+import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.util.math.MathHelper;
 
 public class GameVariableAccessShim {
-    public static ClientLevel getWorld() {
-        return Minecraft.getInstance().level;
+    public static WorldClient getWorld() {
+        return Minecraft.getMinecraft().world;
     }
 
     public static int xCoord() {
-        return Mth.floor(Minecraft.getInstance().getCameraEntity().getX());
+        return MathHelper.floor(Minecraft.getMinecraft().getRenderViewEntity().posX);
     }
 
     public static int zCoord() {
-        return Mth.floor(Minecraft.getInstance().getCameraEntity().getZ());
+        return MathHelper.floor(Minecraft.getMinecraft().getRenderViewEntity().posZ);
     }
 
     public static int yCoord() {
-        return Mth.floor(Minecraft.getInstance().getCameraEntity().getY());
+        return MathHelper.floor(Minecraft.getMinecraft().getRenderViewEntity().posY);
     }
 
     public static double xCoordDouble() {
-        return VoxelConstants.getMinecraft().screen != null && VoxelConstants.getMinecraft().screen.isPauseScreen() ? VoxelConstants.getMinecraft().getCameraEntity().getX() : VoxelConstants.getMinecraft().getCameraEntity().xo + (VoxelConstants.getMinecraft().getCameraEntity().getX() - VoxelConstants.getMinecraft().getCameraEntity().xo) * VoxelConstants.getMinecraft().getFrameTime();
+        return VoxelConstants.getMinecraft().currentScreen != null && VoxelConstants.getMinecraft().currentScreen.doesGuiPauseGame() ? VoxelConstants.getMinecraft().getRenderViewEntity().posX : VoxelConstants.getMinecraft().getRenderViewEntity().prevPosX + (VoxelConstants.getMinecraft().getRenderViewEntity().posX - VoxelConstants.getMinecraft().getRenderViewEntity().prevPosX) * VoxelConstants.getMinecraft().getRenderPartialTicks();
     }
 
     public static double zCoordDouble() {
-        return VoxelConstants.getMinecraft().screen != null && VoxelConstants.getMinecraft().screen.isPauseScreen() ? VoxelConstants.getMinecraft().getCameraEntity().getZ() : VoxelConstants.getMinecraft().getCameraEntity().zo + (VoxelConstants.getMinecraft().getCameraEntity().getZ() - VoxelConstants.getMinecraft().getCameraEntity().zo) * VoxelConstants.getMinecraft().getFrameTime();
+        return VoxelConstants.getMinecraft().currentScreen != null && VoxelConstants.getMinecraft().currentScreen.doesGuiPauseGame() ? VoxelConstants.getMinecraft().getRenderViewEntity().posZ : VoxelConstants.getMinecraft().getRenderViewEntity().prevPosZ + (VoxelConstants.getMinecraft().getRenderViewEntity().posZ - VoxelConstants.getMinecraft().getRenderViewEntity().prevPosZ) * VoxelConstants.getMinecraft().getRenderPartialTicks();
     }
 
     public static double yCoordDouble() {
-        return VoxelConstants.getMinecraft().screen != null && VoxelConstants.getMinecraft().screen.isPauseScreen() ? VoxelConstants.getMinecraft().getCameraEntity().getY() : VoxelConstants.getMinecraft().getCameraEntity().yo + (VoxelConstants.getMinecraft().getCameraEntity().getY() - VoxelConstants.getMinecraft().getCameraEntity().yo) * VoxelConstants.getMinecraft().getFrameTime();
+        return VoxelConstants.getMinecraft().currentScreen != null && VoxelConstants.getMinecraft().currentScreen.doesGuiPauseGame() ? VoxelConstants.getMinecraft().getRenderViewEntity().posY : VoxelConstants.getMinecraft().getRenderViewEntity().prevPosY + (VoxelConstants.getMinecraft().getRenderViewEntity().posY - VoxelConstants.getMinecraft().getRenderViewEntity().prevPosY) * VoxelConstants.getMinecraft().getRenderPartialTicks();
     }
 
     public static float rotationYaw() {
-        return VoxelConstants.getMinecraft().getCameraEntity().yRotO + (VoxelConstants.getMinecraft().getCameraEntity().yRot - VoxelConstants.getMinecraft().getCameraEntity().yRotO) * VoxelConstants.getMinecraft().getFrameTime();
+        return VoxelConstants.getMinecraft().getRenderViewEntity().prevRotationYaw + (VoxelConstants.getMinecraft().getRenderViewEntity().rotationYaw - VoxelConstants.getMinecraft().getRenderViewEntity().prevRotationYaw) * VoxelConstants.getMinecraft().getRenderPartialTicks();
     }
 }

@@ -1,8 +1,8 @@
 package com.mamiyaotaru.voxelmap.util;
 
 import java.util.Objects;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.world.DimensionType;
 
 public class DimensionContainer implements Comparable<DimensionContainer> {
     public DimensionType type;

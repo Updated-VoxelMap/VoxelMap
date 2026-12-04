@@ -16,8 +16,8 @@ import java.util.List;
 import java.util.zip.DataFormatException;
 import java.util.zip.Deflater;
 import java.util.zip.Inflater;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.init.Blocks;
+import net.minecraft.block.state.IBlockState;
 
 public final class ColumnRegion {
     public static final byte[] MAGIC = { 'V', 'M', '3', 'D' };
@@ -26,7 +26,7 @@ public final class ColumnRegion {
 
     private final RegionPalette palette;
     private final ColumnChunk[] chunks = new ColumnChunk[256];
-    private BlockState[] blockStates = new BlockState[0];
+    private IBlockState[] blockStates = new IBlockState[0];
 
     public ColumnRegion() {
         this(new RegionPalette());
@@ -54,20 +54,20 @@ public final class ColumnRegion {
         return this.chunks[index(chunkX, chunkZ)];
     }
 
-    public synchronized BlockState blockState(int id) {
+    public synchronized IBlockState blockState(int id) {
         if (id <= 0 || id >= this.palette.size()) {
-            return Blocks.AIR.defaultBlockState();
+            return Blocks.AIR.getDefaultState();
         }
         if (id >= this.blockStates.length) {
             this.blockStates = Arrays.copyOf(this.blockStates, this.palette.size());
         }
-        BlockState state = this.blockStates[id];
+        IBlockState state = this.blockStates[id];
         if (state == null) {
-            BiMap<BlockState, Integer> parsed = HashBiMap.create(1);
+            BiMap<IBlockState, Integer> parsed = HashBiMap.create(1);
             BlockStateParser.parseLine(id + " " + this.palette.name(id), parsed);
             state = parsed.inverse().get(id);
             if (state == null) {
-                state = Blocks.AIR.defaultBlockState();
+                state = Blocks.AIR.getDefaultState();
             }
             this.blockStates[id] = state;
         }

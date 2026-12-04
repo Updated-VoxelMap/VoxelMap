@@ -13,8 +13,8 @@ import com.mamiyaotaru.voxelmap.rendering.VoxelMapRenderTarget;
 import com.mamiyaotaru.voxelmap.util.EasingUtils;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -28,12 +28,12 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Matrix4d;
 import org.joml.Matrix4f;
@@ -114,8 +114,8 @@ public final class ObliqueMapView implements AutoCloseable {
         if (level == null || !level.dimensionType().hasCeiling()) {
             return Integer.MAX_VALUE;
         }
-        int y = Double.isNaN(playerY) ? level.getMinY() + level.dimensionType().logicalHeight() / 2 : Mth.floor(playerY) + 1;
-        return Math.clamp(y, level.getMinY(), level.getMaxY());
+        int y = Double.isNaN(playerY) ? level.getMinBuildHeight() + level.dimensionType().logicalHeight() / 2 : Mth.floor(playerY) + 1;
+        return Math.clamp(y, level.getMinBuildHeight(), (level.getMaxBuildHeight() - 1));
     }
 
     private boolean cave() {
@@ -227,7 +227,7 @@ public final class ObliqueMapView implements AutoCloseable {
         return this.buildMillis;
     }
 
-    public void render(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
+    public void render(GuiGraphics graphics, int x, int y, int width, int height) {
         this.x = x;
         this.y = y;
         this.width = Math.max(1, width);
@@ -242,7 +242,7 @@ public final class ObliqueMapView implements AutoCloseable {
         Matrix4f view = new Matrix4f().set(this.transform(TILES.anchorX(), TILES.anchorZ()));
         boolean lit = !this.cave() && this.options.dynamicLighting;
         VoxelMapRenderTarget target = this.renderer.render(pixelWidth, pixelHeight, view, this.options.map3dTextured, BACKGROUND, lit ? this.persistentMap.getLightmapColors() : null, this.visible);
-        RenderUtils.blitToScreen(graphics, target.getColorTextureView(), x, y, this.width, this.height, 0xFFFFFFFF);
+        RenderUtils.blitToScreen(graphics, target.getTextureLocation(), x, y, this.width, this.height, 0xFFFFFFFF);
     }
 
     public Vector3d pick(double guiX, double guiY) {
@@ -253,8 +253,8 @@ public final class ObliqueMapView implements AutoCloseable {
         Vector3d along = inverse.transformPosition(new Vector3d(pixelX, pixelY, 1.0)).sub(near);
         along.div(along.y);
         ClientLevel level = this.minecraft.level;
-        double top = this.cave() ? this.caveY() + 1 : level != null ? level.getMaxY() + 1 : 320.0;
-        double bottom = level != null ? level.getMinY() : -64.0;
+        double top = this.cave() ? this.caveY() + 1 : level != null ? (level.getMaxBuildHeight() - 1) + 1 : 320.0;
+        double bottom = level != null ? level.getMinBuildHeight() : -64.0;
         double above = top;
         for (double y = top; y >= bottom; y -= 0.5) {
             if (this.below(near, along, y)) {
@@ -345,14 +345,14 @@ public final class ObliqueMapView implements AutoCloseable {
         }
     }
 
-    public void drawCompass(GuiGraphicsExtractor graphics, int cx, int cy) {
+    public void drawCompass(GuiGraphics graphics, int cx, int cy) {
         Font font = this.minecraft.font;
         Vector2d origin = this.worldToScreen(this.centerX, this.focusY, this.centerZ);
         for (int i = 0; i < 4; i++) {
             double dx = i == 1 ? 1 : i == 3 ? -1 : 0;
             double dz = i == 0 ? -1 : i == 2 ? 1 : 0;
             Vector2d point = this.worldToScreen(this.centerX + dx, this.focusY, this.centerZ + dz).sub(origin).normalize(12.0);
-            graphics.centeredText(font, COMPASS[i], cx + (int) Math.round(point.x), cy + (int) Math.round(point.y) - 4, i == 0 ? 0xFFFF5050 : 0xFFFFFFFF);
+            graphics.drawCenteredString(font, COMPASS[i], cx + (int) Math.round(point.x), cy + (int) Math.round(point.y) - 4, i == 0 ? 0xFFFF5050 : 0xFFFFFFFF);
         }
     }
 
@@ -722,14 +722,17 @@ public final class ObliqueMapView implements AutoCloseable {
             return;
         }
         this.failures.remove(key);
-        GpuBuffer buffer = null;
+        VertexBuffer buffer = null;
         int indexCount = 0;
         long bytes = 0L;
         if (mesh != null) {
             try (mesh) {
                 bytes = mesh.vertexBuffer().remaining();
-                buffer = RenderSystem.getDevice().createBuffer(() -> "VoxelMap 3D Mesh", GpuBuffer.USAGE_VERTEX, mesh.vertexBuffer());
                 indexCount = mesh.drawState().indexCount();
+                buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
+                buffer.bind();
+                buffer.upload(mesh);
+                VertexBuffer.unbind();
             }
         }
         TILES.put(key, new Map3DTileCache.Tile(spec, buffer, indexCount, Math.min(indexCount, solidQuads * 6), bytes, resultQuads, missing, Util.getMillis(), startedAt), this.wanted.keySet());

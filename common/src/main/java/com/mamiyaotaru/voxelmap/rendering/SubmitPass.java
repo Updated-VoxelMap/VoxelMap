@@ -1,59 +1,63 @@
 package com.mamiyaotaru.voxelmap.rendering;
 
 import com.mamiyaotaru.voxelmap.textures.Sprite;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.renderpearl.api.commands.CommandEncoder;
-import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
-import java.util.Optional;
-import java.util.OptionalDouble;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.SubmitNodeStorage;
-import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
-import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.util.FormattedCharSequence;
 import org.joml.Matrix4f;
 import org.joml.Vector4fc;
 
 public class SubmitPass implements AutoCloseable {
+    private static final MultiBufferSource.BufferSource BUFFER_SOURCE = MultiBufferSource.immediate(new ByteBufferBuilder(786432));
     private static final PoseStack POSE_CACHE = new PoseStack();
-    private final GpuTextureView colorTexture;
-    private final Optional<Vector4fc> colorClear;
-    private final GpuTextureView depthTexture;
-    private final OptionalDouble depthClear;
+    private final RenderTarget target;
     private final String name;
-    private final SubmitNodeStorage submitNodeStorage;
+    private final TreeMap<Integer, Collection> submitsPerOrder = new TreeMap<>();
 
     private int submitOrder;
     private RenderType currentRenderType;
 
-    public SubmitPass(String passName, GpuTextureView colorTexture, Optional<Vector4fc> colorClear, GpuTextureView depthTexture, OptionalDouble depthClear) {
+    public SubmitPass(String passName, RenderTarget target, Vector4fc colorClear, double depthClear) {
         RenderSystem.assertOnRenderThread();
 
-        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        if (colorTexture != null && colorClear.isPresent()) {
-            encoder.clearColorTexture(colorTexture.texture(), colorClear.get());
+        this.target = target;
+        this.name = passName;
+        if (colorClear != null) {
+            RenderUtils.endTarget(RenderUtils.beginTarget(target, RenderUtils.toArgb(colorClear), depthClear));
         }
-        if (depthTexture != null && depthClear.isPresent()) {
-            encoder.clearDepthTexture(depthTexture.texture(), depthClear.getAsDouble());
-        }
-
-        this.colorTexture = colorTexture;
-        this.colorClear = colorClear;
-        this.depthTexture = depthTexture;
-        this.depthClear = depthClear;
-
-        name = passName;
-        submitNodeStorage = RenderUtils.getSubmitNodeStorage();
     }
 
-    private OrderedSubmitNodeCollector getSubmit() {
-        return submitNodeStorage.order(submitOrder);
+    public interface GeometryRenderer {
+        void render(PoseStack.Pose pose, VertexConsumer buffer);
+    }
+
+    private record GeometrySubmit(PoseStack.Pose pose, GeometryRenderer renderer) {
+    }
+
+    private record TextSubmit(Matrix4f pose, float x, float y, FormattedCharSequence text, boolean shadow, Font.DisplayMode displayMode, int light, int color, int backgroundColor, int outlineColor) {
+    }
+
+    private static final class Collection {
+        private final List<TextSubmit> texts = new ArrayList<>();
+        private final Map<RenderType, List<GeometrySubmit>> geometry = new LinkedHashMap<>();
+    }
+
+    private Collection getSubmit() {
+        return submitsPerOrder.computeIfAbsent(submitOrder, order -> new Collection());
     }
 
     public void nextDraw() {
@@ -79,11 +83,11 @@ public class SubmitPass implements AutoCloseable {
         return POSE_CACHE;
     }
 
-    public void submitGeometry(Matrix4f matrix, SubmitNodeCollector.CustomGeometryRenderer renderer) {
+    public void submitGeometry(Matrix4f matrix, GeometryRenderer renderer) {
         if (currentRenderType == null) {
             throw new IllegalStateException("Set RenderType before submitting geometry!");
         }
-        getSubmit().submitCustomGeometry(asPoseStack(matrix), currentRenderType, renderer);
+        getSubmit().geometry.computeIfAbsent(currentRenderType, type -> new ArrayList<>()).add(new GeometrySubmit(asPoseStack(matrix).last().copy(), renderer));
     }
 
     public void submitBlit(Matrix4f matrix, float x, float y, float z, float width, float height, int color) {
@@ -122,7 +126,7 @@ public class SubmitPass implements AutoCloseable {
     }
 
     public void submitText(Matrix4f matrix, Component text, float x, float y, float z, int color, boolean shadow) {
-        submitText(matrix, x, y, z, text, shadow, Font.DisplayMode.NORMAL, LightCoordsUtil.FULL_BRIGHT, color, 0x00000000, 0x00000000);
+        submitText(matrix, x, y, z, text, shadow, Font.DisplayMode.NORMAL, LightTexture.FULL_BRIGHT, color, 0x00000000, 0x00000000);
     }
 
     public void submitText(Matrix4f matrix, float x, float y, float z, String text, boolean shadow, Font.DisplayMode displayMode, int light, int color, int backgroundColor, int outlineColor) {
@@ -130,18 +134,36 @@ public class SubmitPass implements AutoCloseable {
     }
 
     public void submitText(Matrix4f matrix, float x, float y, float z, Component text, boolean shadow, Font.DisplayMode displayMode, int light, int color, int backgroundColor, int outlineColor) {
-        getSubmit().submitText(asPoseStack(matrix, x, y, z), 0.0F, 0.0F, text.getVisualOrderText(), shadow, displayMode, light, color, backgroundColor, outlineColor);
+        Matrix4f pose = new Matrix4f(asPoseStack(matrix, x, y, z).last().pose());
+        getSubmit().texts.add(new TextSubmit(pose, 0.0F, 0.0F, text.getVisualOrderText(), shadow, displayMode, light, color, backgroundColor, outlineColor));
     }
 
     public void flush() {
-        try (
-            FeatureRenderDispatcher.PreparedFrame frame = Minecraft.getInstance().gameRenderer.featureRenderDispatcher().prepareFrame(submitNodeStorage);
-            RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "VoxelMap SubmitPass Draw", colorTexture, colorClear, depthTexture, depthClear)
-        ) {
-            RenderSystem.bindDefaultUniforms(pass);
-            FeatureRenderDispatcher.renderAllFeatures(pass, frame);
+        if (!submitsPerOrder.isEmpty()) {
+            Font font = Minecraft.getInstance().font;
+            int[] previousTarget = RenderUtils.beginTarget(target, null, 1.0);
+            try {
+                for (Collection collection : submitsPerOrder.values()) {
+                    for (TextSubmit text : collection.texts) {
+                        if (text.outlineColor() == 0) {
+                            font.drawInBatch(text.text(), text.x(), text.y(), text.color(), text.shadow(), text.pose(), BUFFER_SOURCE, text.displayMode(), text.backgroundColor(), text.light());
+                        } else {
+                            font.drawInBatch8xOutline(text.text(), text.x(), text.y(), text.color(), text.outlineColor(), text.pose(), BUFFER_SOURCE, text.light());
+                        }
+                    }
+                    for (Map.Entry<RenderType, List<GeometrySubmit>> entry : collection.geometry.entrySet()) {
+                        VertexConsumer buffer = BUFFER_SOURCE.getBuffer(entry.getKey());
+                        for (GeometrySubmit submit : entry.getValue()) {
+                            submit.renderer().render(submit.pose(), buffer);
+                        }
+                    }
+                }
+                BUFFER_SOURCE.endBatch();
+            } finally {
+                RenderUtils.endTarget(previousTarget);
+            }
+            submitsPerOrder.clear();
         }
-
         submitOrder = 0;
         currentRenderType = null;
     }

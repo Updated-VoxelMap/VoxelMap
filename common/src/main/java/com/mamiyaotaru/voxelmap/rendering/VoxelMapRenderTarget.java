@@ -3,27 +3,27 @@ package com.mamiyaotaru.voxelmap.rendering;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.textures.AllocatedTexture;
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.textures.AddressMode;
-import com.mojang.renderpearl.api.textures.FilterMode;
-import com.mojang.renderpearl.api.textures.GpuSampler;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL30;
 
 public class VoxelMapRenderTarget extends RenderTarget {
-    private static final GpuSampler DEFAULT_SAMPLER = RenderSystem.getSamplerCache().getSampler(AddressMode.REPEAT, AddressMode.REPEAT, FilterMode.LINEAR, FilterMode.LINEAR, false);
-    public final Identifier textureId;
+    private static final GpuSampler DEFAULT_SAMPLER = new GpuSampler(true, true, true, false);
+    public final ResourceLocation textureId;
     private AllocatedTexture texture;
+    private int[] previousState;
 
-    public VoxelMapRenderTarget(String name, GpuFormat colorFormat, GpuFormat depthFormat) {
-        super(name, colorFormat, depthFormat);
-        textureId = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "render_target/" + UUID.randomUUID());
+    public VoxelMapRenderTarget(String name, boolean useDepth) {
+        super(useDepth);
+        textureId = ResourceLocation.fromNamespaceAndPath(VoxelConstants.MOD_ID, "render_target/" + UUID.randomUUID());
     }
 
-    public Identifier getTextureLocation() {
+    public ResourceLocation getTextureLocation() {
         return textureId;
     }
 
@@ -31,20 +31,55 @@ public class VoxelMapRenderTarget extends RenderTarget {
         return texture;
     }
 
-    @Override
     public void createBuffers(int width, int height) {
-        super.createBuffers(width, height);
-        texture = new AllocatedTexture(colorTexture, colorTextureView);
+        createBuffers(width, height, Minecraft.ON_OSX);
+    }
+
+    public void resize(int width, int height) {
+        resize(width, height, Minecraft.ON_OSX);
+    }
+
+    @Override
+    public void resize(int width, int height, boolean clearError) {
+        int framebuffer = GlStateManager.getBoundFramebuffer();
+        int[] viewport = new int[4];
+        GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
+        super.resize(width, height, clearError);
+        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, framebuffer);
+        RenderSystem.viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+    }
+
+    @Override
+    public void createBuffers(int width, int height, boolean clearError) {
+        int framebuffer = GlStateManager.getBoundFramebuffer();
+        int[] viewport = new int[4];
+        GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
+        super.createBuffers(width, height, clearError);
+        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, framebuffer);
+        RenderSystem.viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+        texture = new AllocatedTexture(getColorTextureId());
         texture.setSampler(DEFAULT_SAMPLER);
         Minecraft.getInstance().getTextureManager().register(textureId, texture);
     }
 
     @Override
     public void destroyBuffers() {
+        int framebuffer = GlStateManager.getBoundFramebuffer();
+        int ownFramebuffer = frameBufferId;
         super.destroyBuffers();
+        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, framebuffer == ownFramebuffer ? 0 : framebuffer);
         if (texture != null) {
             texture = null;
             Minecraft.getInstance().getTextureManager().release(textureId);
         }
+    }
+
+    public void begin(int clearColor, double clearDepth, boolean clear) {
+        previousState = RenderUtils.beginTarget(this, clear ? clearColor : null, clearDepth);
+    }
+
+    public void end() {
+        RenderUtils.endTarget(previousState);
+        previousState = null;
     }
 }

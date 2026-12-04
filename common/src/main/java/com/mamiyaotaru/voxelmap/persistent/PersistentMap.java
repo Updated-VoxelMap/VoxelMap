@@ -294,7 +294,7 @@ public class PersistentMap implements IChangeObserver {
         if (biome != null) {
             boolean solid = false;
             if (underground) {
-                surfaceHeight = this.getNetherHeight(chunk, startX + imageX, startZ + imageY);
+                surfaceHeight = this.getNetherHeight(chunk, pos, startX + imageX, startZ + imageY);
                 surfaceBlockState = chunk.getBlockState(pos.withXYZ(startX + imageX, surfaceHeight - 1, startZ + imageY));
                 if (surfaceHeight != Short.MIN_VALUE) {
                     foliageHeight = surfaceHeight + 1;
@@ -432,16 +432,16 @@ public class PersistentMap implements IChangeObserver {
         }
     }
 
-    private int getNetherHeight(LevelChunk chunk, int x, int z) {
+    private int getNetherHeight(LevelChunk chunk, MutableBlockPos blockPos, int x, int z) {
         int bottomY = chunk.getMinY();
         int y = 80;
-        this.blockPos.setXYZ(x, y, z);
-        BlockState blockState = chunk.getBlockState(this.blockPos);
+        blockPos.setXYZ(x, y, z);
+        BlockState blockState = chunk.getBlockState(blockPos);
         if (blockState.getLightDampening() == 0 && blockState.getBlock() != Blocks.LAVA) {
             while (y > bottomY) {
                 --y;
-                this.blockPos.setXYZ(x, y, z);
-                blockState = chunk.getBlockState(this.blockPos);
+                blockPos.setXYZ(x, y, z);
+                blockState = chunk.getBlockState(blockPos);
                 if (blockState.getLightDampening() > 0 || blockState.getBlock() == Blocks.LAVA) {
                     return y + 1;
                 }
@@ -451,8 +451,8 @@ public class PersistentMap implements IChangeObserver {
         } else {
             while (y <= 90) {
                 ++y;
-                this.blockPos.setXYZ(x, y, z);
-                blockState = chunk.getBlockState(this.blockPos);
+                blockPos.setXYZ(x, y, z);
+                blockState = chunk.getBlockState(blockPos);
                 if (blockState.getLightDampening() == 0 && blockState.getBlock() != Blocks.LAVA) {
                     return y;
                 }

@@ -24,6 +24,7 @@ import java.util.Scanner;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
@@ -96,7 +97,7 @@ public class CachedRegion {
     volatile boolean closed;
     private static final Object anvilLock = new Object();
     private static final ReadWriteLock tickLock = new ReentrantReadWriteLock();
-    private static int loadedChunkCount;
+    private static final AtomicInteger loadedChunkCount = new AtomicInteger();
     private boolean queuedToCompress;
     final boolean debug = false;
 
@@ -397,7 +398,7 @@ public class CachedRegion {
                                 int index = t + s * CHUNKS_WIDTH;
                                 if (!this.closed && chunks[index] != null) {
                                     loadedChunks = true;
-                                    ++loadedChunkCount;
+                                    loadedChunkCount.incrementAndGet();
                                     LevelChunk loadedChunk = null;
                                     if (chunks[index] instanceof LevelChunk) {
                                         loadedChunk = (LevelChunk) chunks[index];
@@ -437,8 +438,8 @@ public class CachedRegion {
                         this.saveData(false);
                     }
 
-                    if (!this.closed && loadedChunks && loadedChunkCount > 4096) {
-                        loadedChunkCount = 0;
+                    int chunkCount = loadedChunkCount.get();
+                    if (!this.closed && loadedChunks && chunkCount > 4096 && loadedChunkCount.compareAndSet(chunkCount, 0)) {
                         tickLock.writeLock().lock();
 
                         try {
@@ -677,15 +678,20 @@ public class CachedRegion {
             if (this.liveChunksUpdated || !imageFile.exists()) {
                 NativeImage toSave = new NativeImage(REGION_WIDTH, REGION_WIDTH, false);
                 toSave.copyFrom(this.image.getData());
-                ThreadManager.executorService.execute(() -> {
-                    try {
-                        toSave.writeToFile(imageFile);
-                    } catch (IOException e) {
-                        VoxelConstants.getLogger().error(e);
-                    } finally {
-                        toSave.close();
-                    }
-                });
+                try {
+                    ThreadManager.submitSave(imageFile.toPath(), () -> {
+                        try {
+                            toSave.writeToFile(imageFile);
+                        } catch (IOException e) {
+                            VoxelConstants.getLogger().error(e);
+                        } finally {
+                            toSave.close();
+                        }
+                    });
+                } catch (RejectedExecutionException e) {
+                    toSave.close();
+                    VoxelConstants.getLogger().error("Could not queue region image save for " + this.x + "," + this.z, e);
+                }
             }
         }
 
@@ -801,12 +807,11 @@ public class CachedRegion {
 
         this.persistentMap.getSettingsAndLightingChangeNotifier().removeObserver(this);
         if (this.image != null) {
-            if (this.persistentMap.getOptions().outputImages) {
-                this.saveImage();
-            }
-
             this.threadLock.lock();
             try {
+                if (this.persistentMap.getOptions().outputImages) {
+                    this.saveImage();
+                }
                 this.image.deleteTexture();
             } finally {
                 this.threadLock.unlock();

@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -82,7 +83,7 @@ public class ColorManager implements IReloadListener {
     private int sizeOfBiomeArray;
     private int[] blockColors = new int[16384];
     private int[] blockColorsWithDefaultTint = new int[16384];
-    private final HashSet<Integer> biomeTintsAvailable = new HashSet<>();
+    private final Set<Integer> biomeTintsAvailable = ConcurrentHashMap.newKeySet();
     private final HashMap<Integer, int[][]> blockTintTables = new HashMap<>();
     private final HashSet<Integer> biomeTextureAvailable = new HashSet<>();
     private final HashMap<String, Integer> blockBiomeSpecificColors = new HashMap<>();
@@ -303,8 +304,16 @@ public class ColorManager implements IReloadListener {
         }
 
         if (col == 0xFEFF00FF || col == 0x1B000000) {
-            BlockState blockState = BlockRepository.getStateById(blockStateID);
-            col = this.blockColors[blockStateID] = this.getColor(blockPos, blockState);
+            col = this.computeBlockColor(blockPos, blockStateID);
+        }
+
+        return col;
+    }
+
+    private synchronized int computeBlockColor(MutableBlockPos blockPos, int blockStateID) {
+        int col = this.blockColors[blockStateID];
+        if (col == 0xFEFF00FF || col == 0x1B000000) {
+            col = this.blockColors[blockStateID] = this.getColor(blockPos, BlockRepository.getStateById(blockStateID));
         }
 
         return col;

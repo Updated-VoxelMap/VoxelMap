@@ -21,7 +21,7 @@ import org.jetbrains.annotations.NotNull;
 public final class ThreadManager {
     static final int concurrentThreads = Math.min(Math.max(Runtime.getRuntime().availableProcessors() / 2, 1), 4);
     static final LinkedBlockingQueue<Runnable> queue = new LinkedBlockingQueue<>();
-    public static final ThreadPoolExecutor executorService = new ThreadPoolExecutor(0, concurrentThreads, 60L, TimeUnit.SECONDS, queue);
+    public static final ThreadPoolExecutor executorService = new ThreadPoolExecutor(concurrentThreads, concurrentThreads, 60L, TimeUnit.SECONDS, queue);
     public static ThreadPoolExecutor saveExecutorService = new ThreadPoolExecutor(0, concurrentThreads, 60L, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
 
     private static final String SAVER_THREAD = "Voxelmap WorldMap Saver Thread";
@@ -118,6 +118,7 @@ public final class ThreadManager {
 
     static {
         executorService.setThreadFactory(new NamedThreadFactory("Voxelmap WorldMap Calculation Thread", true));
+        executorService.allowCoreThreadTimeOut(true);
         saveExecutorService.setThreadFactory(new NamedThreadFactory(SAVER_THREAD, false));
     }
 

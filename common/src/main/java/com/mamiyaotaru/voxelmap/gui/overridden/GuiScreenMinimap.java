@@ -102,8 +102,7 @@ public class GuiScreenMinimap extends Screen {
             return;
         }
 
-        Tooltip tooltip = Tooltip.create(text);
-        graphics.renderTooltip(this.getFont(), tooltip.toCharSequence(VoxelConstants.getMinecraft()), x, y);
+        Tooltip.queue(Tooltip.create(text));
     }
 
     @Override

@@ -1,10 +1,11 @@
 package com.mamiyaotaru.voxelmap;
 
+import com.mamiyaotaru.voxelmap.util.DimensionScale;
 import com.mamiyaotaru.voxelmap.interfaces.IReloadListener;
 import com.mamiyaotaru.voxelmap.persistent.ThreadManager;
 import com.mamiyaotaru.voxelmap.persistent.VoxelMapDataConfig;
 import com.mamiyaotaru.voxelmap.persistent.VoxelMapMigration;
-import com.mamiyaotaru.voxelmap.rendering.VoxelMapSamplers;
+import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
 import com.mamiyaotaru.voxelmap.textures.IIconCreator;
 import com.mamiyaotaru.voxelmap.textures.Sprite;
 import com.mamiyaotaru.voxelmap.textures.TextureAtlas;
@@ -148,8 +149,8 @@ public class WaypointManager implements IReloadListener {
 //      this.textureAtlasChooser.stitch();
 
         boolean useFiltering = Boolean.parseBoolean(VoxelConstants.getVoxelMapInstance().getImageProperties().getProperty("waypointIconFiltering", "true"));
-        this.textureAtlas.sampler = useFiltering ? VoxelMapSamplers.LINEAR_CLAMP : VoxelMapSamplers.NEAREST_CLAMP;
-        this.textureAtlasChooser.sampler = useFiltering ? VoxelMapSamplers.LINEAR_CLAMP : VoxelMapSamplers.NEAREST_CLAMP;
+        this.textureAtlas.setSampler(RenderUtils.getSampler(useFiltering, false));
+        this.textureAtlasChooser.setSampler(RenderUtils.getSampler(useFiltering, false));
     }
 
     public static String toSimpleName(String name) {
@@ -351,47 +352,89 @@ public class WaypointManager implements IReloadListener {
         return this.worldName;
     }
 
+    public static int deathAge(Waypoint pt) {
+        if (pt.name.equals("Latest Death")) {
+            return 0;
+        }
+        if (!pt.name.startsWith("Previous Death")) {
+            return -1;
+        }
+        if (pt.name.length() <= 15) {
+            return 1;
+        }
+        try {
+            return Math.max(1, Integer.parseInt(pt.name.substring(15).trim()));
+        } catch (NumberFormatException ignored) {
+            return 1;
+        }
+    }
+
     public void handleDeath() {
         HashSet<Waypoint> toDel = new HashSet<>();
+        int keep = this.options.deathpointsKeep;
 
         for (Waypoint pt : this.wayPts) {
-            if (pt.name.equals("Latest Death")) {
-                pt.name = "Previous Death";
+            int age = deathAge(pt);
+            if (age < 0) {
+                continue;
             }
 
-            if (pt.name.startsWith("Previous Death")) {
-                if (this.options.deathpoints == 2) {
-                    int num = 0;
-
-                    try {
-                        if (pt.name.length() > 15) {
-                            num = Integer.parseInt(pt.name.substring(15));
-                        }
-                    } catch (NumberFormatException ignored) {}
-
-                    pt.red -= (pt.red - 0.5F) / 8.0F;
-                    pt.green -= (pt.green - 0.5F) / 8.0F;
-                    pt.blue -= (pt.blue - 0.5F) / 8.0F;
-                    pt.name = "Previous Death " + (num + 1);
-                } else {
-                    toDel.add(pt);
-                }
+            int newAge = age + 1;
+            if (keep >= 0 && newAge >= keep) {
+                toDel.add(pt);
+            } else {
+                pt.red -= (pt.red - 0.5F) / 8.0F;
+                pt.green -= (pt.green - 0.5F) / 8.0F;
+                pt.blue -= (pt.blue - 0.5F) / 8.0F;
+                pt.name = "Previous Death " + newAge;
             }
         }
 
-        if (this.options.deathpoints != 2 && (!(toDel.isEmpty()))) {
-            for (Waypoint pt : toDel) {
-                this.deleteWaypoint(pt);
-            }
+        for (Waypoint pt : toDel) {
+            this.deleteWaypoint(pt);
         }
 
         if (this.options.deathpoints != 0) {
             TreeSet<DimensionContainer> dimensions = new TreeSet<>();
             dimensions.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().level()));
-            double dimensionScale = VoxelConstants.getPlayer().level().dimensionType().coordinateScale();
+            double dimensionScale = DimensionScale.of(VoxelConstants.getPlayer().level().dimensionType());
             this.addWaypoint(new Waypoint("Latest Death", (int) (GameVariableAccessShim.xCoord() * dimensionScale), (int) (GameVariableAccessShim.zCoord() * dimensionScale), GameVariableAccessShim.yCoord() - 1, true, 1.0F, 1.0F, 1.0F, "Skull", this.getCurrentSubworldDescriptor(false), dimensions));
         }
 
+        this.applyDeathpointLimits();
+    }
+
+    public void applyDeathpointLimits() {
+        int keep = this.options.deathpointsKeep;
+        int shown = this.options.deathpointsShown;
+        HashSet<Waypoint> toDel = new HashSet<>();
+        boolean changed = false;
+        for (Waypoint pt : this.wayPts) {
+            int age = deathAge(pt);
+            if (age < 0) {
+                continue;
+            }
+            if (keep >= 0 && age >= keep) {
+                toDel.add(pt);
+                continue;
+            }
+            boolean enabled = shown < 0 || age < shown;
+            if (pt.enabled != enabled) {
+                pt.enabled = enabled;
+                changed = true;
+            }
+        }
+
+        for (Waypoint pt : toDel) {
+            this.deleteWaypoint(pt);
+        }
+
+        if (changed) {
+            this.saveWaypoints();
+            if (this.waypointContainer != null) {
+                this.waypointContainer.refreshRenderables();
+            }
+        }
     }
 
     private void enteredDimension(DimensionContainer dimension) {

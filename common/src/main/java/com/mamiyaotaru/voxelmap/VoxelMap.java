@@ -2,10 +2,14 @@ package com.mamiyaotaru.voxelmap;
 
 import com.mamiyaotaru.voxelmap.interfaces.AbstractRadar;
 import com.mamiyaotaru.voxelmap.interfaces.IReloadListener;
+import com.mamiyaotaru.voxelmap.map3d.ObliqueMapView;
+import com.mamiyaotaru.voxelmap.overlay.OverlayManager;
+import com.mamiyaotaru.voxelmap.persistent.PathTrail;
 import com.mamiyaotaru.voxelmap.multiloader.Events;
 import com.mamiyaotaru.voxelmap.multiloader.MultiLoaderManager;
 import com.mamiyaotaru.voxelmap.multiloader.PackRegistrar;
 import com.mamiyaotaru.voxelmap.persistent.PersistentMap;
+import com.mamiyaotaru.voxelmap.map3d.Map3DAutotest;
 import com.mamiyaotaru.voxelmap.persistent.PersistentMapSettingsManager;
 import com.mamiyaotaru.voxelmap.persistent.ThreadManager;
 import com.mamiyaotaru.voxelmap.persistent.VoxelMapDataStore;
@@ -19,6 +23,7 @@ import com.mamiyaotaru.voxelmap.util.WorldUpdateListener;
 import java.io.InputStream;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Properties;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -26,6 +31,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -61,6 +67,7 @@ public class VoxelMap implements PreparableReloadListener {
     private final VoxelMapDataStore dataStore = new VoxelMapDataStore();
     private final ArrayDeque<Runnable> executionQueue = new ArrayDeque<>();
     private final ArrayDeque<Runnable> runOnWorldSet = new ArrayDeque<>();
+    private final HashMap<ResourceKey<Level>, String> serverSubworldNames = new HashMap<>();
     private final ArrayList<IReloadListener> reloadListeners = new ArrayList<>();
 
 
@@ -129,7 +136,7 @@ public class VoxelMap implements PreparableReloadListener {
     }
 
     public synchronized void runOnWorldSet(Runnable task) {
-        if (world == null) {
+        if (world == null || world != GameVariableAccessShim.getWorld()) {
             runOnWorldSet.addLast(task);
         } else {
             task.run();
@@ -158,6 +165,7 @@ public class VoxelMap implements PreparableReloadListener {
                 if (listener == null) continue;
                 listener.onResourceManagerReload(resourceManager);
             }
+            ObliqueMapView.clearCache();
         });
     }
 
@@ -198,6 +206,10 @@ public class VoxelMap implements PreparableReloadListener {
         if (world != newWorld) {
             world = newWorld;
             waypointManager.newWorld(world);
+            String serverSubworldName = world == null ? null : serverSubworldNames.get(world.dimension());
+            if (serverSubworldName != null) {
+                waypointManager.setSubworldName(serverSubworldName, true);
+            }
             persistentMap.newWorld(world);
             if (world != null) {
                 MapUtils.reset();
@@ -218,6 +230,9 @@ public class VoxelMap implements PreparableReloadListener {
 
         VoxelConstants.tick();
         persistentMap.onTick();
+        if (Map3DAutotest.ENABLED) {
+            Map3DAutotest.tick();
+        }
     }
 
     public MapSettingsManager getMapOptions() {
@@ -283,6 +298,9 @@ public class VoxelMap implements PreparableReloadListener {
 
     public synchronized void newSubWorldName(String name, boolean fromServer) {
         runOnWorldSet(() -> {
+            if (fromServer) {
+                serverSubworldNames.put(world.dimension(), name);
+            }
             waypointManager.setSubworldName(name, fromServer);
             map.newWorldName();
         });
@@ -331,11 +349,21 @@ public class VoxelMap implements PreparableReloadListener {
             radarOptions.radarMobsAllowed = true;
             mapOptions.cavesAllowed = true;
             mapOptions.serverTeleportCommand = null;
+            mapOptions.serverWorldDisplayName = null;
 
             mapOptions.worldmapAllowed = true;
             mapOptions.minimapAllowed = true;
             mapOptions.waypointsAllowed = true;
             mapOptions.deathWaypointAllowed = true;
+            mapOptions.regionsAllowed = true;
+            mapOptions.markersAllowed = true;
+            mapOptions.minimapCacheAllowed = true;
+            mapOptions.caveViewAllowed = true;
+            mapOptions.map3dAllowed = true;
+            mapOptions.serverNetherScale = null;
+            OverlayManager.clear();
+            PathTrail.clear();
+            serverSubworldNames.clear();
         });
     }
 

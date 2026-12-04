@@ -30,7 +30,6 @@ public final class VoxelConstants {
     public static final String MOD_ID = "voxelmap";
     public static final boolean DEBUG = false;
 
-    private static final Identifier OPTIONS_BACKGROUND_TEXTURE = Identifier.parse("textures/block/dirt.png");
     private static final Identifier CHECK_MARKER_TEXTURE = Identifier.parse("textures/gui/sprites/container/beacon/confirm.png");
     private static final Identifier CROSS_MARKER_TEXTURE = Identifier.parse("textures/gui/sprites/container/beacon/cancel.png");
 
@@ -55,10 +54,6 @@ public final class VoxelConstants {
 
     public static boolean usesConnectedTextures() {
         return MultiLoaderManager.getModApiBridge().isModEnabled("optifine") || MultiLoaderManager.getModApiBridge().isModEnabled("continuity");
-    }
-
-    public static boolean hasVulkanMod() {
-        return MultiLoaderManager.getModApiBridge().isModEnabled("vulkanmod");
     }
 
     @NotNull
@@ -95,10 +90,6 @@ public final class VoxelConstants {
     public static int getElapsedTicks() { return elapsedTicks; }
 
     static { elapsedTicks = 0; }
-
-    public static Identifier getOptionsBackgroundTexture() {
-        return OPTIONS_BACKGROUND_TEXTURE;
-    }
 
     public static Identifier getCheckMarkerTexture() {
         return CHECK_MARKER_TEXTURE;

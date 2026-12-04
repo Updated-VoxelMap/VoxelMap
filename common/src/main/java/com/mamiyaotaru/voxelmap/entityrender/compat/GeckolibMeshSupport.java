@@ -1,21 +1,23 @@
 package com.mamiyaotaru.voxelmap.entityrender.compat;
 
-import com.geckolib.cache.model.BakedGeoModel;
-import com.geckolib.cache.model.GeoBone;
-import com.geckolib.renderer.base.GeoRenderState;
-import com.geckolib.renderer.base.GeoRenderer;
-import com.geckolib.renderer.base.RenderPassInfo;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.Minecraft;
+import com.mamiyaotaru.voxelmap.rendering.Axis;
+import com.mamiyaotaru.voxelmap.rendering.JomlMath;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.Entity;
-import org.jspecify.annotations.Nullable;
+import org.jetbrains.annotations.Nullable;
+import software.bernie.geckolib3.core.IAnimatable;
+import software.bernie.geckolib3.core.snapshot.BoneSnapshot;
+import software.bernie.geckolib3.geo.render.built.GeoBone;
+import software.bernie.geckolib3.geo.render.built.GeoModel;
+import software.bernie.geckolib3.model.provider.GeoModelProvider;
+import software.bernie.geckolib3.renderers.geo.IGeoRenderer;
+import software.bernie.geckolib3.util.RenderUtils;
 
 /**
  * Touches GeckoLib types directly, so it must only be loaded once GeckoLib is known to be present.
@@ -29,64 +31,97 @@ final class GeckolibMeshSupport {
      */
     private static final String[] HEAD_BONE_NAMES = {"head", "Head", "head_parts", "neck", "neck1"};
 
-    private static final int LIGHT = LightCoordsUtil.FULL_BRIGHT;
+    private static final int LIGHT = LightTexture.FULL_BRIGHT;
     private static final int OVERLAY = OverlayTexture.NO_OVERLAY;
-    private static final int COLOR = 0xFFFFFFFF;
 
     private GeckolibMeshSupport() {
     }
 
     @SuppressWarnings("rawtypes")
     static boolean isGeoRenderer(EntityRenderer renderer) {
-        return renderer instanceof GeoRenderer;
-    }
-
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    @Nullable
-    static Identifier getTextureLocation(EntityRenderer renderer, EntityRenderState renderState) {
-        if (!(renderState instanceof GeoRenderState geoRenderState)) {
-            return null;
-        }
-        return ((GeoRenderer) renderer).getTextureLocation(geoRenderState);
+        return renderer instanceof IGeoRenderer;
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     static boolean buildEntityMeshes(PoseStack matrix, VertexConsumer buffer, Entity entity, EntityRenderer renderer) {
-        if (!(renderer.createRenderState(entity, 0.5F) instanceof GeoRenderState renderState)) {
+        if (!(entity instanceof IAnimatable animatable)) {
             return false;
         }
 
-        RenderPassInfo renderPass = RenderPassInfo.create((GeoRenderer) renderer, renderState, matrix,
-                Minecraft.getInstance().gameRenderer.gameRenderState().levelRenderState.cameraRenderState, true);
-
-        BakedGeoModel model = renderPass.model();
-        if (model == null || model.isMissingno()) {
+        IGeoRenderer geoRenderer = (IGeoRenderer) renderer;
+        GeoModelProvider geoModel = geoRenderer.getGeoModelProvider();
+        GeoModel model = geoModel.getModel(geoModel.getModelLocation(animatable));
+        if (model == null) {
             return false;
+        }
+
+        List<BonePose> savedPoses = new ArrayList<>();
+        for (GeoBone bone : model.topLevelBones) {
+            applyBindPose(bone, savedPoses);
         }
 
         matrix.pushPose();
+        try {
+            // GeckoLib geometry is drawn upside down without this. Normally GeoRenderer#preRender
+            // and the entity renderer get there first, but they also apply the entity's yaw, pitch
+            // and death angle, which an icon must not have - so apply just the flip by hand.
+            matrix.mulPose(JomlMath.toMojang(Axis.ZP.rotationDegrees(180.0F)));
 
-        // GeckoLib geometry is drawn upside down without this. Normally GeoRenderer#adjustRenderPose
-        // gets there first and ends with the same flip, but that also applies the entity's yaw, pitch
-        // and death angle, which an icon must not have - so apply just the flip by hand.
-        matrix.rotateDegrees(Axis.ZP, 180.0F);
-
-        // No animations are applied, so the model renders in its bind pose. That matches what the
-        // vanilla path does, which zeroes out the head part's rotations before drawing it.
-        GeoBone head = findHeadBone(model);
-        if (head != null) {
-            head.positionAndRender(renderPass, buffer, LIGHT, OVERLAY, COLOR);
-        } else {
-            model.render(renderPass, buffer, LIGHT, OVERLAY, COLOR);
+            // The bones are reset to their bind pose above. That matches what the vanilla path does,
+            // which zeroes out the head part's rotations before drawing it.
+            GeoBone head = findHeadBone(model);
+            if (head != null) {
+                List<GeoBone> parents = new ArrayList<>();
+                for (GeoBone parent = head.getParent(); parent != null; parent = parent.getParent()) {
+                    parents.add(0, parent);
+                }
+                for (GeoBone parent : parents) {
+                    RenderUtils.prepMatrixForBone(matrix, parent);
+                }
+                renderBone(geoRenderer, matrix, buffer, head);
+            } else {
+                for (GeoBone bone : model.topLevelBones) {
+                    renderBone(geoRenderer, matrix, buffer, bone);
+                }
+            }
+        } finally {
+            matrix.popPose();
+            for (BonePose pose : savedPoses) {
+                pose.restore();
+            }
         }
-
-        matrix.popPose();
 
         return true;
     }
 
+    @SuppressWarnings("rawtypes")
+    private static void renderBone(IGeoRenderer geoRenderer, PoseStack matrix, VertexConsumer buffer, GeoBone bone) {
+        matrix.pushPose();
+        RenderUtils.prepMatrixForBone(matrix, bone);
+        geoRenderer.renderCubesOfBone(bone, matrix, buffer, LIGHT, OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
+        if (!bone.childBonesAreHiddenToo()) {
+            for (GeoBone child : bone.childBones) {
+                renderBone(geoRenderer, matrix, buffer, child);
+            }
+        }
+        matrix.popPose();
+    }
+
+    private static void applyBindPose(GeoBone bone, List<BonePose> savedPoses) {
+        savedPoses.add(new BonePose(bone));
+        BoneSnapshot initial = bone.getInitialSnapshot();
+        if (initial != null) {
+            bone.setRotation(initial.rotationValueX, initial.rotationValueY, initial.rotationValueZ);
+            bone.setPosition(initial.positionOffsetX, initial.positionOffsetY, initial.positionOffsetZ);
+            bone.setScale(initial.scaleValueX, initial.scaleValueY, initial.scaleValueZ);
+        }
+        for (GeoBone child : bone.childBones) {
+            applyBindPose(child, savedPoses);
+        }
+    }
+
     @Nullable
-    private static GeoBone findHeadBone(BakedGeoModel model) {
+    private static GeoBone findHeadBone(GeoModel model) {
         for (String name : HEAD_BONE_NAMES) {
             GeoBone bone = model.getBone(name).orElse(null);
             if (bone != null) {
@@ -94,5 +129,37 @@ final class GeckolibMeshSupport {
             }
         }
         return null;
+    }
+
+    private static final class BonePose {
+        private final GeoBone bone;
+        private final float rotX;
+        private final float rotY;
+        private final float rotZ;
+        private final float posX;
+        private final float posY;
+        private final float posZ;
+        private final float scaleX;
+        private final float scaleY;
+        private final float scaleZ;
+
+        private BonePose(GeoBone bone) {
+            this.bone = bone;
+            this.rotX = bone.getRotationX();
+            this.rotY = bone.getRotationY();
+            this.rotZ = bone.getRotationZ();
+            this.posX = bone.getPositionX();
+            this.posY = bone.getPositionY();
+            this.posZ = bone.getPositionZ();
+            this.scaleX = bone.getScaleX();
+            this.scaleY = bone.getScaleY();
+            this.scaleZ = bone.getScaleZ();
+        }
+
+        private void restore() {
+            bone.setRotation(rotX, rotY, rotZ);
+            bone.setPosition(posX, posY, posZ);
+            bone.setScale(scaleX, scaleY, scaleZ);
+        }
     }
 }

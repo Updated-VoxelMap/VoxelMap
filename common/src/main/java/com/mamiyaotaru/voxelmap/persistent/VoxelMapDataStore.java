@@ -11,7 +11,7 @@ public final class VoxelMapDataStore {
     private volatile boolean worldRelative;
 
     public static File getGlobalRoot() {
-        return new File(VoxelConstants.getMinecraft().gameDir, "voxelmap");
+        return new File(VoxelConstants.getMinecraft().mcDataDir, "voxelmap");
     }
 
     public static File getWorldRelativeRoot(File saveFolder) {
@@ -20,7 +20,7 @@ public final class VoxelMapDataStore {
 
     public static Optional<File> getCurrentSaveFolder() {
         Optional<IntegratedServer> server = VoxelConstants.getIntegratedServer();
-        return server.map(integratedServer -> new File(new File(VoxelConstants.getMinecraft().gameDir, "saves"), integratedServer.getFolderName()).getAbsoluteFile());
+        return server.map(integratedServer -> new File(new File(VoxelConstants.getMinecraft().mcDataDir, "saves"), integratedServer.getFolderName()).getAbsoluteFile());
     }
 
     public void resolveForCurrentWorld() {

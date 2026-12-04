@@ -11,8 +11,7 @@ import com.mamiyaotaru.voxelmap.util.BiomeParser;
 import com.mamiyaotaru.voxelmap.util.BlockStateParser;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.multiplayer.WorldClient;
-import net.minecraft.init.Biomes;
-import net.minecraft.world.biome.Biome;
+import net.minecraft.world.biome.BiomeGenBase;
 
 public class CompressibleMapData extends AbstractMapData {
     public final static int DATA_VERSION = 4;
@@ -43,7 +42,7 @@ public class CompressibleMapData extends AbstractMapData {
     private boolean isCompressed;
     private BiMap<IBlockState, Integer> blockStateToInt;
     int blockStateCount = 1;
-    private BiMap<Biome, Integer> biomeToInt;
+    private BiMap<BiomeGenBase, Integer> biomeToInt;
     int biomeCount = 1;
     private final WorldClient world;
     private Surface surface;
@@ -153,10 +152,10 @@ public class CompressibleMapData extends AbstractMapData {
     }
 
     @Override
-    public Biome getBiome(int x, int z) {
+    public BiomeGenBase getBiome(int x, int z) {
         int biomeId = getBiomeId(x, z);
         if (biomeId == 0 && getHeight(x, z) != Short.MIN_VALUE) {
-            return Biomes.PLAINS;
+            return BiomeGenBase.plains;
         }
         return this.getBiomeFromID(biomeId);
     }
@@ -266,7 +265,7 @@ public class CompressibleMapData extends AbstractMapData {
     }
 
     @Override
-    public void setBiome(int x, int z, Biome biome) {
+    public void setBiome(int x, int z, BiomeGenBase biome) {
         if (this.isCompressed) {
             this.decompress();
         }
@@ -358,7 +357,7 @@ public class CompressibleMapData extends AbstractMapData {
         }
     }
 
-    public synchronized void setData(byte[] is, BiMap<IBlockState, Integer> newStateToInt, BiMap<Biome, Integer> newBiomeToInt, int version) {
+    public synchronized void setData(byte[] is, BiMap<IBlockState, Integer> newStateToInt, BiMap<BiomeGenBase, Integer> newBiomeToInt, int version) {
         this.data = is;
         this.isCompressed = false;
         this.surface = null;
@@ -488,8 +487,8 @@ public class CompressibleMapData extends AbstractMapData {
             byte[] layers = new byte[plane * 7];
             System.arraycopy(this.data, 0, layers, 0, plane * 5);
             System.arraycopy(this.data, plane * BIOMEIDPOS, layers, plane * 5, plane * 2);
-            Biome plains = this.world == null ? null : Biomes.PLAINS;
-            this.surface = new Surface(layers, this.width, plane, palette(this.blockStateToInt, new IBlockState[0]), palette(this.biomeToInt, new Biome[0]), plains);
+            BiomeGenBase plains = this.world == null ? null : BiomeGenBase.plains;
+            this.surface = new Surface(layers, this.width, plane, palette(this.blockStateToInt, new IBlockState[0]), palette(this.biomeToInt, new BiomeGenBase[0]), plains);
         }
         return this.surface;
     }
@@ -511,10 +510,10 @@ public class CompressibleMapData extends AbstractMapData {
         private final int width;
         private final int plane;
         private final IBlockState[] states;
-        private final Biome[] biomes;
-        private final Biome plains;
+        private final BiomeGenBase[] biomes;
+        private final BiomeGenBase plains;
 
-        Surface(byte[] layers, int width, int plane, IBlockState[] states, Biome[] biomes, Biome plains) {
+        Surface(byte[] layers, int width, int plane, IBlockState[] states, BiomeGenBase[] biomes, BiomeGenBase plains) {
             this.layers = layers;
             this.width = width;
             this.plane = plane;
@@ -541,12 +540,12 @@ public class CompressibleMapData extends AbstractMapData {
             return this.layers[x + z * this.width + this.plane * LIGHTPOS] & 0xFF;
         }
 
-        public Biome biome(int x, int z) {
+        public BiomeGenBase biome(int x, int z) {
             int id = this.unsigned(x + z * this.width, 5);
             if (id == 0) {
                 return this.height(x, z) != Short.MIN_VALUE ? this.plains : null;
             }
-            Biome biome = id < this.biomes.length ? this.biomes[id] : null;
+            BiomeGenBase biome = id < this.biomes.length ? this.biomes[id] : null;
             return biome != null ? biome : this.plains;
         }
     }
@@ -690,7 +689,7 @@ public class CompressibleMapData extends AbstractMapData {
         return newMap;
     }
 
-    private synchronized int getIDFromBiome(Biome biome) {
+    private synchronized int getIDFromBiome(BiomeGenBase biome) {
         if (biome == null) {
             return 0;
         }
@@ -708,34 +707,34 @@ public class CompressibleMapData extends AbstractMapData {
         return id;
     }
 
-    private Biome getBiomeFromID(int id) {
+    private BiomeGenBase getBiomeFromID(int id) {
         if (id == 0) {
             return null;
         }
-        Biome biome = this.biomeToInt.inverse().get(id);
+        BiomeGenBase biome = this.biomeToInt.inverse().get(id);
         if (biome != null) {
             return biome;
         }
-        return Biomes.PLAINS;
+        return BiomeGenBase.plains;
     }
 
-    public synchronized BiMap<Biome, Integer> getBiomeToInt() {
+    public synchronized BiMap<BiomeGenBase, Integer> getBiomeToInt() {
         this.biomeToInt = this.createKeyFromCurrentBiomes(this.biomeToInt);
         this.surface = null;
         return this.biomeToInt;
     }
 
-    private BiMap<Biome, Integer> createKeyFromCurrentBiomes(BiMap<Biome, Integer> oldMap) {
+    private BiMap<BiomeGenBase, Integer> createKeyFromCurrentBiomes(BiMap<BiomeGenBase, Integer> oldMap) {
         this.biomeCount = 1;
-        BiMap<Biome, Integer> newMap = HashBiMap.create();
+        BiMap<BiomeGenBase, Integer> newMap = HashBiMap.create();
 
         for (int x = 0; x < this.width; ++x) {
             for (int z = 0; z < this.height; ++z) {
                 int oldID = (this.getData(x, z, BIOMEIDPOS) & 255) << 8 | this.getData(x, z, BIOMEIDPOS + 1) & 255;
                 if (oldID != 0) {
-                    Biome biome = oldMap.inverse().get(oldID);
+                    BiomeGenBase biome = oldMap.inverse().get(oldID);
                     if (biome == null) {
-                        biome = Biomes.PLAINS;
+                        biome = BiomeGenBase.plains;
                     }
                     Integer id = newMap.get(biome);
                     if (id == null && biome != null) {

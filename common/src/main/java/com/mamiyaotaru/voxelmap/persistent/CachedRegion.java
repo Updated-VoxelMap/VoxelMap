@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import com.google.common.io.ByteStreams;
 
 import com.google.common.collect.BiMap;
@@ -31,8 +32,8 @@ import java.util.zip.ZipOutputStream;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.client.multiplayer.WorldClient;
-import net.minecraft.world.DimensionType;
-import net.minecraft.world.biome.Biome;
+import com.mamiyaotaru.voxelmap.legacy.DimensionType;
+import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.Chunk;
 import org.apache.logging.log4j.Level;
 
@@ -103,7 +104,7 @@ public class CachedRegion {
     }
 
     static boolean isUnderground(WorldClient world, String dimensionName) {
-        return world.provider.getDimensionType() != DimensionType.THE_END && !world.provider.hasSkyLight() || world.provider.isNether() || dimensionName.toLowerCase().contains("erebus");
+        return DimensionType.of(world.provider) != DimensionType.THE_END && world.provider.getHasNoSky() || world.provider.doesWaterVaporize() || dimensionName.toLowerCase().contains("erebus");
     }
 
     public void renameSubworld(String oldName, String newName) {
@@ -159,8 +160,8 @@ public class CachedRegion {
     }
 
     public void handleChangedChunk(Chunk chunk) {
-        int chunkX = chunk.getPos().x - this.x * CHUNKS_WIDTH;
-        int chunkZ = chunk.getPos().z - this.z * CHUNKS_WIDTH;
+        int chunkX = chunk.getChunkCoordIntPair().chunkXPos - this.x * CHUNKS_WIDTH;
+        int chunkZ = chunk.getChunkCoordIntPair().chunkZPos - this.z * CHUNKS_WIDTH;
         int index = chunkZ * CHUNKS_WIDTH + chunkX;
         if (!this.chunkUpdateQueued[index]) {
             this.chunkUpdateQueued[index] = true;
@@ -183,7 +184,7 @@ public class CachedRegion {
     private void loadCurrentData(WorldClient world) {
         for (int chunkX = 0; chunkX < CHUNKS_WIDTH; ++chunkX) {
             for (int chunkZ = 0; chunkZ < CHUNKS_WIDTH; ++chunkZ) {
-                Chunk chunk = world.getChunkProvider().getLoadedChunk(this.x * CHUNKS_WIDTH + chunkX, this.z * CHUNKS_WIDTH + chunkZ);
+                Chunk chunk = Legacy.loadedChunk(world, this.x * CHUNKS_WIDTH + chunkX, this.z * CHUNKS_WIDTH + chunkZ);
                 if (chunk != null && !chunk.isEmpty() && this.isSurroundedByLoaded(chunk)) {
                     this.loadChunkData(chunk, chunkX, chunkZ);
                 }
@@ -197,7 +198,7 @@ public class CachedRegion {
             for (int chunkZ = 0; chunkZ < CHUNKS_WIDTH; ++chunkZ) {
                 if (this.liveChunkUpdateQueued[chunkZ * CHUNKS_WIDTH + chunkX]) {
                     this.liveChunkUpdateQueued[chunkZ * CHUNKS_WIDTH + chunkX] = false;
-                    Chunk chunk = this.world.getChunkProvider().getLoadedChunk(this.x * CHUNKS_WIDTH + chunkX, this.z * CHUNKS_WIDTH + chunkZ);
+                    Chunk chunk = Legacy.loadedChunk(this.world, this.x * CHUNKS_WIDTH + chunkX, this.z * CHUNKS_WIDTH + chunkZ);
                     if (chunk != null && !chunk.isEmpty()) {
                         this.loadChunkData(chunk, chunkX, chunkZ);
                     }
@@ -240,13 +241,13 @@ public class CachedRegion {
     }
 
     public boolean isSurroundedByLoaded(Chunk chunk) {
-        int chunkX = chunk.getPos().x;
-        int chunkZ = chunk.getPos().z;
-        boolean neighborsLoaded = !chunk.isEmpty() && VoxelConstants.getPlayer().world.getChunkProvider().getLoadedChunk(chunkX, chunkZ) != null;
+        int chunkX = chunk.getChunkCoordIntPair().chunkXPos;
+        int chunkZ = chunk.getChunkCoordIntPair().chunkZPos;
+        boolean neighborsLoaded = !chunk.isEmpty() && Legacy.loadedChunk(VoxelConstants.getPlayer().worldObj, chunkX, chunkZ) != null;
 
         for (int t = chunkX - 1; t <= chunkX + 1 && neighborsLoaded; ++t) {
             for (int s = chunkZ - 1; s <= chunkZ + 1 && neighborsLoaded; ++s) {
-                Chunk neighborChunk = VoxelConstants.getPlayer().world.getChunkProvider().getLoadedChunk(t, s);
+                Chunk neighborChunk = Legacy.loadedChunk(VoxelConstants.getPlayer().worldObj, t, s);
                 neighborsLoaded = neighborChunk != null && !neighborChunk.isEmpty();
             }
         }
@@ -272,7 +273,7 @@ public class CachedRegion {
             sc.close();
             is.close();
 
-            BiMap<Biome, Integer> biomeMap = HashBiMap.create();
+            BiMap<BiomeGenBase, Integer> biomeMap = HashBiMap.create();
             java.util.Map<Integer, Integer> biomeAliases = new java.util.HashMap<>();
             ze = zFile.getEntry("biomes");
             if (ze != null) {
@@ -382,7 +383,7 @@ public class CachedRegion {
 
     private void doSave(File cachedRegionFile) throws IOException {
         BiMap<IBlockState, Integer> stateToInt = this.data.getStateToInt();
-        BiMap<Biome, Integer> biomeToInt = this.data.getBiomeToInt();
+        BiMap<BiomeGenBase, Integer> biomeToInt = this.data.getBiomeToInt();
         byte[] byteArray = this.data.getData();
         if (byteArray.length == this.data.getExpectedDataLength(CompressibleMapData.DATA_VERSION)) {
             cachedRegionFile.getParentFile().mkdirs();
@@ -411,7 +412,7 @@ public class CachedRegion {
                 if (biomeToInt != null) {
                     StringBuilder stringBuffer = new StringBuilder();
 
-                    for (Entry<Biome, Integer> entry : biomeToInt.entrySet()) {
+                    for (Entry<BiomeGenBase, Integer> entry : biomeToInt.entrySet()) {
                         try {
                             String nextLine = entry.getValue() + " " + BiomeParser.biomeName(entry.getKey()) + "\r\n";
                             stringBuffer.append(nextLine);
@@ -622,8 +623,8 @@ public class CachedRegion {
 
         private FillChunkRunnable(Chunk chunk) {
             this.chunk = chunk;
-            int chunkX = chunk.getPos().x - CachedRegion.this.x * CHUNKS_WIDTH;
-            int chunkZ = chunk.getPos().z - CachedRegion.this.z * CHUNKS_WIDTH;
+            int chunkX = chunk.getChunkCoordIntPair().chunkXPos - CachedRegion.this.x * CHUNKS_WIDTH;
+            int chunkZ = chunk.getChunkCoordIntPair().chunkZPos - CachedRegion.this.z * CHUNKS_WIDTH;
             this.index = chunkZ * CHUNKS_WIDTH + chunkX;
         }
 
@@ -636,8 +637,8 @@ public class CachedRegion {
                     CachedRegion.this.load();
                 }
 
-                int chunkX = this.chunk.getPos().x - CachedRegion.this.x * CHUNKS_WIDTH;
-                int chunkZ = this.chunk.getPos().z - CachedRegion.this.z * CHUNKS_WIDTH;
+                int chunkX = this.chunk.getChunkCoordIntPair().chunkXPos - CachedRegion.this.x * CHUNKS_WIDTH;
+                int chunkZ = this.chunk.getChunkCoordIntPair().chunkZPos - CachedRegion.this.z * CHUNKS_WIDTH;
                 CachedRegion.this.loadChunkData(this.chunk, chunkX, chunkZ);
             } catch (Exception ex) {
                 VoxelConstants.getLogger().log(Level.ERROR, "Error in FillChunkRunnable", ex);

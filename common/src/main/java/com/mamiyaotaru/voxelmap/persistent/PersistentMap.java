@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import com.github.bsideup.jabel.Desugar;
 import com.mamiyaotaru.voxelmap.ColorManager;
 import com.mamiyaotaru.voxelmap.MapSettingsManager;
@@ -40,7 +41,7 @@ import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.init.Blocks;
 import net.minecraft.world.EnumSkyBlock;
 import net.minecraft.world.World;
-import net.minecraft.world.biome.Biome;
+import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.Chunk;
 
 public class PersistentMap implements IChangeObserver {
@@ -143,7 +144,7 @@ public class PersistentMap implements IChangeObserver {
 
     private void newWorldStuff() {
         String worldName = TextUtils.scrubNameFile(VoxelConstants.getVoxelMapInstance().getWaypointManager().getCurrentWorldName());
-        File oldCacheDir = new File(VoxelConstants.getMinecraft().gameDir, "/mods/mamiyaotaru/voxelmap/cache/" + worldName + "/");
+        File oldCacheDir = new File(VoxelConstants.getMinecraft().mcDataDir, "/mods/mamiyaotaru/voxelmap/cache/" + worldName + "/");
         if (oldCacheDir.exists() && oldCacheDir.isDirectory()) {
             File newCacheDir = VoxelConstants.getVoxelMapInstance().getDataStore().getWorldCacheDir();
             newCacheDir.getParentFile().mkdirs();
@@ -278,9 +279,9 @@ public class PersistentMap implements IChangeObserver {
         IBlockState foliageBlockState = BlockRepository.air.getDefaultState();
         IBlockState seafloorBlockState = BlockRepository.air.getDefaultState();
         pos = pos.withXYZ(startX + imageX, 64, startZ + imageY);
-        Biome biome;
+        BiomeGenBase biome;
         if (!chunk.isEmpty()) {
-            biome = world.getBiome(pos);
+            biome = world.getBiomeGenForCoords(pos);
         } else {
             biome = null;
         }
@@ -296,7 +297,7 @@ public class PersistentMap implements IChangeObserver {
                     pos.setXYZ(startX + imageX, foliageHeight - 1, startZ + imageY);
                     foliageBlockState = chunk.getBlockState(pos);
                     Block material = foliageBlockState.getBlock();
-                    if (material == Blocks.SNOW_LAYER || material instanceof BlockAir || material == Blocks.LAVA || material == Blocks.WATER) {
+                    if (material == Blocks.snow_layer || material instanceof BlockAir || material == Blocks.lava || material == Blocks.water) {
                         foliageHeight = 0;
                     }
                 }
@@ -307,7 +308,7 @@ public class PersistentMap implements IChangeObserver {
 
                 surfaceHeight = transparentHeight;
                 surfaceBlockState = transparentBlockState;
-                boolean hasOpacity = transparentBlockState.getLightOpacity() > 0;
+                boolean hasOpacity = transparentBlockState.getBlock().getLightOpacity() > 0;
 
                 while (!hasOpacity && surfaceHeight > bottomY) {
                     foliageBlockState = surfaceBlockState;
@@ -315,7 +316,7 @@ public class PersistentMap implements IChangeObserver {
                     surfaceBlockState = chunk.getBlockState(pos.withXYZ(startX + imageX, surfaceHeight - 1, startZ + imageY));
                     surfaceBlockState = legacyFluid(surfaceBlockState);
 
-                    hasOpacity = surfaceBlockState.getLightOpacity() > 0;
+                    hasOpacity = surfaceBlockState.getBlock().getLightOpacity() > 0;
                 }
 
                 if (surfaceHeight == transparentHeight) {
@@ -324,7 +325,7 @@ public class PersistentMap implements IChangeObserver {
                     foliageBlockState = chunk.getBlockState(pos.withXYZ(startX + imageX, surfaceHeight, startZ + imageY));
                 }
 
-                if (foliageBlockState.getBlock() == Blocks.SNOW_LAYER) {
+                if (foliageBlockState.getBlock() == Blocks.snow_layer) {
                     surfaceBlockState = foliageBlockState;
                     foliageBlockState = BlockRepository.air.getDefaultState();
                 }
@@ -340,17 +341,17 @@ public class PersistentMap implements IChangeObserver {
                 }
 
                 Block material = surfaceBlockState.getBlock();
-                if (material == Blocks.WATER || material == Blocks.ICE) {
+                if (material == Blocks.water || material == Blocks.ice) {
                     seafloorHeight = surfaceHeight;
 
-                    for (seafloorBlockState = legacyFluid(chunk.getBlockState(pos.withXYZ(startX + imageX, surfaceHeight - 1, startZ + imageY))); seafloorBlockState.getLightOpacity() < 5 && !(seafloorBlockState.getBlock() instanceof BlockLeaves) && seafloorHeight > bottomY + 1; seafloorBlockState = legacyFluid(chunk.getBlockState(pos.withXYZ(startX + imageX, seafloorHeight - 1, startZ + imageY)))) {
+                    for (seafloorBlockState = legacyFluid(chunk.getBlockState(pos.withXYZ(startX + imageX, surfaceHeight - 1, startZ + imageY))); seafloorBlockState.getBlock().getLightOpacity() < 5 && !(seafloorBlockState.getBlock() instanceof BlockLeaves) && seafloorHeight > bottomY + 1; seafloorBlockState = legacyFluid(chunk.getBlockState(pos.withXYZ(startX + imageX, seafloorHeight - 1, startZ + imageY)))) {
                         material = seafloorBlockState.getBlock();
-                        if (transparentHeight == bottomY && material != Blocks.ICE && material != Blocks.WATER && seafloorBlockState.getMaterial().isSolid()) {
+                        if (transparentHeight == bottomY && material != Blocks.ice && material != Blocks.water && seafloorBlockState.getBlock().getMaterial().isSolid()) {
                             transparentHeight = seafloorHeight;
                             transparentBlockState = seafloorBlockState;
                         }
 
-                        if (foliageHeight == bottomY && seafloorHeight != transparentHeight && transparentBlockState != seafloorBlockState && material != Blocks.ICE && material != Blocks.WATER && !(material instanceof BlockAir)) {
+                        if (foliageHeight == bottomY && seafloorHeight != transparentHeight && transparentBlockState != seafloorBlockState && material != Blocks.ice && material != Blocks.water && !(material instanceof BlockAir)) {
                             foliageHeight = seafloorHeight;
                             foliageBlockState = seafloorBlockState;
                         }
@@ -358,7 +359,7 @@ public class PersistentMap implements IChangeObserver {
                         --seafloorHeight;
                     }
 
-                    if (seafloorBlockState.getBlock() == Blocks.WATER) {
+                    if (seafloorBlockState.getBlock() == Blocks.water) {
                         seafloorBlockState = BlockRepository.air.getDefaultState();
                     }
                 }
@@ -377,7 +378,7 @@ public class PersistentMap implements IChangeObserver {
                 solid = true;
             }
 
-            if (surfaceBlockState.getBlock() == Blocks.LAVA) {
+            if (surfaceBlockState.getBlock() == Blocks.lava) {
                 solid = false;
             }
 
@@ -410,11 +411,11 @@ public class PersistentMap implements IChangeObserver {
 
     private static IBlockState legacyFluid(IBlockState state) {
         Block block = state.getBlock();
-        if (block == Blocks.FLOWING_WATER) {
-            return Blocks.WATER.getDefaultState().withProperty(BlockLiquid.LEVEL, state.getValue(BlockLiquid.LEVEL));
+        if (block == Blocks.flowing_water) {
+            return Blocks.water.getDefaultState().withProperty(BlockLiquid.LEVEL, state.getValue(BlockLiquid.LEVEL));
         }
-        if (block == Blocks.FLOWING_LAVA) {
-            return Blocks.LAVA.getDefaultState().withProperty(BlockLiquid.LEVEL, state.getValue(BlockLiquid.LEVEL));
+        if (block == Blocks.flowing_lava) {
+            return Blocks.lava.getDefaultState().withProperty(BlockLiquid.LEVEL, state.getValue(BlockLiquid.LEVEL));
         }
         return state;
     }
@@ -424,12 +425,12 @@ public class PersistentMap implements IChangeObserver {
         int y = 80;
         blockPos.setXYZ(x, y, z);
         IBlockState blockState = chunk.getBlockState(blockPos);
-        if (blockState.getLightOpacity() == 0 && blockState.getBlock() != Blocks.LAVA) {
+        if (blockState.getBlock().getLightOpacity() == 0 && blockState.getBlock() != Blocks.lava) {
             while (y > bottomY) {
                 --y;
                 blockPos.setXYZ(x, y, z);
                 blockState = chunk.getBlockState(blockPos);
-                if (blockState.getLightOpacity() > 0 || blockState.getBlock() == Blocks.LAVA) {
+                if (blockState.getBlock().getLightOpacity() > 0 || blockState.getBlock() == Blocks.lava) {
                     return y + 1;
                 }
             }
@@ -440,7 +441,7 @@ public class PersistentMap implements IChangeObserver {
                 ++y;
                 blockPos.setXYZ(x, y, z);
                 blockState = chunk.getBlockState(blockPos);
-                if (blockState.getLightOpacity() == 0 && blockState.getBlock() != Blocks.LAVA) {
+                if (blockState.getBlock().getLightOpacity() == 0 && blockState.getBlock() != Blocks.lava) {
                     return y;
                 }
             }
@@ -457,7 +458,7 @@ public class PersistentMap implements IChangeObserver {
             blockPos.setXYZ(x, Math.max(Math.min(height, (256 - 1)), 0), z);
             int blockLight = world.getLightFor(EnumSkyBlock.BLOCK, blockPos) & 15;
             int skyLight = world.getLightFor(EnumSkyBlock.SKY, blockPos);
-            if (blockState.getBlock() == Blocks.LAVA || blockState.getBlock() == Blocks.MAGMA) {
+            if (blockState.getBlock() == Blocks.lava) {
                 blockLight = 14;
             }
 
@@ -494,9 +495,9 @@ public class PersistentMap implements IChangeObserver {
         int foliageColor = 0;
         blockPos = blockPos.withXYZ(mcX, 0, mcZ);
         int color24;
-        Biome biome = mapData.getBiome(imageX, imageY);
+        BiomeGenBase biome = mapData.getBiome(imageX, imageY);
         surfaceBlockState = mapData.getBlockstate(imageX, imageY);
-        if (surfaceBlockState != null && (surfaceBlockState.getBlock() != BlockRepository.air || mapData.getLight(imageX, imageY) != 0 || mapData.getHeight(imageX, imageY) != Short.MIN_VALUE || world.provider.isNether()) && biome != null) {
+        if (surfaceBlockState != null && (surfaceBlockState.getBlock() != BlockRepository.air || mapData.getLight(imageX, imageY) != 0 || mapData.getHeight(imageX, imageY) != Short.MIN_VALUE || world.provider.doesWaterVaporize()) && biome != null) {
             if (mapOptions.biomeOverlay == 1) {
                 color24 = ARGB.toABGR(BiomeRepository.getBiomeColor(biome) | 0xFF000000);
             } else {
@@ -510,7 +511,7 @@ public class PersistentMap implements IChangeObserver {
                 }
 
                 blockPos.setXYZ(mcX, surfaceHeight - 1, mcZ);
-                if (surfaceBlockState.getBlock() == Blocks.LAVA) {
+                if (surfaceBlockState.getBlock() == Blocks.lava) {
                     solid = false;
                 }
 
@@ -528,7 +529,7 @@ public class PersistentMap implements IChangeObserver {
                 surfaceColor = this.applyHeight(mapData, surfaceColor, underground, multi, imageX, imageY, surfaceHeight, solid, 1, flat);
                 int light = mapData.getLight(imageX, imageY);
                 if (solid) {
-                    surfaceColor = world.provider.isNether() ? 0xFF1A1C33 : 0;
+                    surfaceColor = world.provider.doesWaterVaporize() ? 0xFF1A1C33 : 0;
                 } else if (lit) {
                     int lightValue = this.getLight(light);
                     surfaceColor = ColorUtils.colorMultiplier(surfaceColor, lightValue);
@@ -692,7 +693,7 @@ public class PersistentMap implements IChangeObserver {
                                 IBlockState transparentBlockState = mapData.getTransparentBlockstate(imageX, imageY);
                                 if (transparentBlockState != null && transparentBlockState != BlockRepository.air.getDefaultState()) {
                                     Block block = transparentBlockState.getBlock();
-                                    if (block == Blocks.GLASS || block instanceof BlockStainedGlass) {
+                                    if (block == Blocks.glass || block instanceof BlockStainedGlass) {
                                         heightComp = mapData.getHeight(imageX - 1, imageY + 1);
                                     }
                                 }
@@ -717,7 +718,7 @@ public class PersistentMap implements IChangeObserver {
                                 IBlockState transparentBlockState = mapData.getTransparentBlockstate(imageX, imageY);
                                 if (transparentBlockState != null && transparentBlockState != BlockRepository.air.getDefaultState()) {
                                     Block block = transparentBlockState.getBlock();
-                                    if (block == Blocks.GLASS || block instanceof BlockStainedGlass) {
+                                    if (block == Blocks.glass || block instanceof BlockStainedGlass) {
                                         heightComp = mapData.getHeight(imageX + 1, imageY - 1);
                                     }
                                 }
@@ -887,7 +888,7 @@ public class PersistentMap implements IChangeObserver {
     @Override
     public void handleChangeInWorld(int chunkX, int chunkZ) {
         if (this.world != null) {
-            Chunk chunk = this.world.getChunkProvider().getLoadedChunk(chunkX, chunkZ);
+            Chunk chunk = Legacy.loadedChunk(this.world, chunkX, chunkZ);
             if (chunk != null && !chunk.isEmpty()) {
                 if (this.isChunkReady(this.world, chunk)) {
                     this.processChunk(chunk);
@@ -916,8 +917,8 @@ public class PersistentMap implements IChangeObserver {
                 return;
             }
 
-            int chunkX = chunk.getPos().x;
-            int chunkZ = chunk.getPos().z;
+            int chunkX = chunk.getChunkCoordIntPair().chunkXPos;
+            int chunkZ = chunk.getChunkCoordIntPair().chunkZPos;
             this.columnStore.capture(chunk, mapOptions);
             int regionX = (int) Math.floor(chunkX / 16.0);
             int regionZ = (int) Math.floor(chunkZ / 16.0);
@@ -955,7 +956,7 @@ public class PersistentMap implements IChangeObserver {
     }
 
     private boolean isChunkReady(WorldClient world, Chunk chunk) {
-        return this.chunkCache.isChunkSurroundedByLoaded(chunk.getPos().x, chunk.getPos().z);
+        return this.chunkCache.isChunkSurroundedByLoaded(chunk.getChunkCoordIntPair().chunkXPos, chunk.getChunkCoordIntPair().chunkZPos);
     }
 
     private volatile long cacheMissTime;
@@ -973,7 +974,7 @@ public class PersistentMap implements IChangeObserver {
         return region == null ? null : region.getMapData().getBlockstate(blockX - region.getX() * 256, blockZ - region.getZ() * 256);
     }
 
-    public Biome getSurfaceBiomeAt(int blockX, int blockZ) {
+    public BiomeGenBase getSurfaceBiomeAt(int blockX, int blockZ) {
         CachedRegion region = this.loadedRegion(blockX, blockZ);
         return region == null ? null : region.getMapData().getBiome(blockX - region.getX() * 256, blockZ - region.getZ() * 256);
     }
@@ -1034,7 +1035,7 @@ public class PersistentMap implements IChangeObserver {
         CompressibleMapData data = region.getMapData();
         int localX = blockX - regionX * 256;
         int localZ = blockZ - regionZ * 256;
-        if (data.getHeight(localX, localZ) == Short.MIN_VALUE && data.getLight(localX, localZ) == 0 && !world.provider.isNether()) {
+        if (data.getHeight(localX, localZ) == Short.MIN_VALUE && data.getLight(localX, localZ) == 0 && !world.provider.doesWaterVaporize()) {
             return 0;
         }
         MutableBlockPos blockPos = MutableBlockPosCache.get();

@@ -14,10 +14,10 @@ public record FluidModel(String stillMaterial, BlockTintSource tintSource) {
     private static final FluidModel MISSING = new FluidModel("missingno", null);
 
     public static FluidModel get(IBlockState fluid) {
-        if (fluid.getMaterial() == Material.WATER) {
+        if (fluid.getBlock().getMaterial() == Material.water) {
             return WATER;
         }
-        if (fluid.getMaterial() == Material.LAVA) {
+        if (fluid.getBlock().getMaterial() == Material.lava) {
             return LAVA;
         }
         return MISSING;

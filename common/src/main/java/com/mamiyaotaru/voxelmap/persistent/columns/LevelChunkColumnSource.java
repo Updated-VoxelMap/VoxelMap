@@ -10,8 +10,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.DimensionType;
+import net.minecraft.util.BlockPos;
+import com.mamiyaotaru.voxelmap.legacy.DimensionType;
 import net.minecraft.world.EnumSkyBlock;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.Chunk;
@@ -31,10 +31,10 @@ public final class LevelChunkColumnSource implements ColumnSource {
     public LevelChunkColumnSource(World level, Chunk chunk, NeighbourLookup neighbours, RegionPalette palette) {
         this.level = level;
         this.palette = palette;
-        this.baseX = chunk.getPos().getXStart();
-        this.baseZ = chunk.getPos().getZStart();
-        int chunkX = chunk.getPos().x;
-        int chunkZ = chunk.getPos().z;
+        this.baseX = chunk.getChunkCoordIntPair().getXStart();
+        this.baseZ = chunk.getChunkCoordIntPair().getZStart();
+        int chunkX = chunk.getChunkCoordIntPair().chunkXPos;
+        int chunkZ = chunk.getChunkCoordIntPair().chunkZPos;
         this.chunks[0] = chunk;
         this.chunks[1] = neighbours.get(chunkX - 1, chunkZ);
         this.chunks[2] = neighbours.get(chunkX + 1, chunkZ);
@@ -47,10 +47,10 @@ public final class LevelChunkColumnSource implements ColumnSource {
     }
 
     public static ColumnDimension dimension(World level) {
-        if (level.provider.getDimensionType() == DimensionType.NETHER) {
+        if (DimensionType.of(level.provider) == DimensionType.NETHER) {
             return ColumnDimension.NETHER;
         }
-        if (level.provider.getDimensionType() == DimensionType.THE_END) {
+        if (DimensionType.of(level.provider) == DimensionType.THE_END) {
             return ColumnDimension.END;
         }
         return ColumnDimension.OVERWORLD;
@@ -86,12 +86,12 @@ public final class LevelChunkColumnSource implements ColumnSource {
         if (chunk == null) {
             return MISSING;
         }
-        IBlockState state = chunk.getBlockState(this.pos.setPos(this.baseX + localX, y, this.baseZ + localZ));
+        IBlockState state = chunk.getBlockState(this.pos.set(this.baseX + localX, y, this.baseZ + localZ));
         Integer id = this.ids.get(state);
         if (id == null) {
-            id = state.getMaterial() == Material.AIR ? 0 : this.palette.idFor(stateName(state));
+            id = state.getBlock().getMaterial() == Material.air ? 0 : this.palette.idFor(stateName(state));
             this.ids.put(state, id);
-            if (state.isOpaqueCube()) {
+            if (state.getBlock().isOpaqueCube()) {
                 this.opaque.set(id);
             }
         }
@@ -105,7 +105,7 @@ public final class LevelChunkColumnSource implements ColumnSource {
 
     @Override
     public int light(int localX, int y, int localZ) {
-        this.pos.setPos(this.baseX + localX, y, this.baseZ + localZ);
+        this.pos.set(this.baseX + localX, y, this.baseZ + localZ);
         int sky = this.level.getLightFor(EnumSkyBlock.SKY, this.pos);
         int block = this.level.getLightFor(EnumSkyBlock.BLOCK, this.pos);
         return (sky & 0xF) << 4 | (block & 0xF);

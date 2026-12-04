@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import com.google.common.io.ByteStreams;
 
 import com.google.common.collect.BiMap;
@@ -22,10 +23,10 @@ import java.util.stream.IntStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import net.minecraft.client.multiplayer.WorldClient;
-import net.minecraft.world.biome.Biome;
+import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.world.chunk.Chunk;
-import net.minecraft.world.DimensionType;
+import com.mamiyaotaru.voxelmap.legacy.DimensionType;
 
 public class ComparisonCachedRegion {
     private final PersistentMap persistentMap;
@@ -56,7 +57,7 @@ public class ComparisonCachedRegion {
         }
         String dimensionName = VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(world).getStorageName();
         this.dimensionNamePathPart = TextUtils.scrubNameFile(dimensionName);
-        this.underground = world.provider.getDimensionType() != DimensionType.THE_END && !world.provider.hasSkyLight() || world.provider.isNether();
+        this.underground = DimensionType.of(world.provider) != DimensionType.THE_END && world.provider.getHasNoSky() || world.provider.doesWaterVaporize();
         this.x = x;
         this.z = z;
     }
@@ -66,7 +67,7 @@ public class ComparisonCachedRegion {
 
         for (int chunkX = 0; chunkX < 16; ++chunkX) {
             for (int chunkZ = 0; chunkZ < 16; ++chunkZ) {
-                Chunk chunk = this.world.getChunkProvider().getLoadedChunk(this.x * 16 + chunkX, this.z * 16 + chunkZ);
+                Chunk chunk = Legacy.loadedChunk(this.world, this.x * 16 + chunkX, this.z * 16 + chunkZ);
                 if (chunk != null && !chunk.isEmpty() && !this.isChunkEmpty(this.world, chunk)) {
                     this.loadChunkData(chunk, chunkX, chunkZ);
                     ++this.loadedChunks;
@@ -98,7 +99,7 @@ public class ComparisonCachedRegion {
             if (cachedRegionFile.exists()) {
                 try (FileInputStream fis = new FileInputStream(cachedRegionFile); ZipInputStream zis = new ZipInputStream(new BufferedInputStream(fis)); Scanner sc = new Scanner(zis)) {
                     BiMap<IBlockState, Integer> stateToInt = null;
-                    BiMap<Biome, Integer> biomeMap = null;
+                    BiMap<BiomeGenBase, Integer> biomeMap = null;
                     int version = 1;
 
                     ZipEntry ze;

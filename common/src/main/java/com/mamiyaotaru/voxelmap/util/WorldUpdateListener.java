@@ -2,22 +2,17 @@ package com.mamiyaotaru.voxelmap.util;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.interfaces.IChangeObserver;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.util.SoundCategory;
-import net.minecraft.util.SoundEvent;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.IWorldEventListener;
-import net.minecraft.world.World;
+import net.minecraft.util.BlockPos;
+import net.minecraft.world.ChunkCoordIntPair;
+import net.minecraft.world.IWorldAccess;
 
-public class WorldUpdateListener implements IWorldEventListener {
+public class WorldUpdateListener implements IWorldAccess {
     private final List<IChangeObserver> chunkProcessors = new ArrayList<>();
-    private final LongOpenHashSet lightNotified = new LongOpenHashSet();
+    private final java.util.HashSet<Long> lightNotified = new java.util.HashSet<>();
     private int lightNotifiedTick = Integer.MIN_VALUE;
 
     public void addListener(IChangeObserver chunkProcessor) {
@@ -48,7 +43,7 @@ public class WorldUpdateListener implements IWorldEventListener {
     }
 
     @Override
-    public void notifyBlockUpdate(World world, BlockPos pos, IBlockState oldState, IBlockState newState, int flags) {
+    public void markBlockForUpdate(BlockPos pos) {
         this.notifyBlockArea(pos);
     }
 
@@ -67,7 +62,7 @@ public class WorldUpdateListener implements IWorldEventListener {
 
         for (int x = minSectionX; x <= maxSectionX; ++x) {
             for (int z = minSectionZ; z <= maxSectionZ; ++z) {
-                if (this.lightNotified.add(ChunkPos.asLong(x, z))) {
+                if (this.lightNotified.add(ChunkCoordIntPair.chunkXZ2Int(x, z))) {
                     this.notifyObservers(x, z);
                 }
             }
@@ -84,19 +79,19 @@ public class WorldUpdateListener implements IWorldEventListener {
     }
 
     @Override
-    public void playSoundToAllNearExcept(EntityPlayer player, SoundEvent sound, SoundCategory category, double x, double y, double z, float volume, float pitch) {
+    public void playSound(String sound, double x, double y, double z, float volume, float pitch) {
     }
 
     @Override
-    public void playRecord(SoundEvent sound, BlockPos pos) {
+    public void playSoundToNearExcept(EntityPlayer player, String sound, double x, double y, double z, float volume, float pitch) {
+    }
+
+    @Override
+    public void playRecord(String sound, BlockPos pos) {
     }
 
     @Override
     public void spawnParticle(int particleID, boolean ignoreRange, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, int... parameters) {
-    }
-
-    @Override
-    public void spawnParticle(int id, boolean ignoreRange, boolean minimiseParticleLevel, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, int... parameters) {
     }
 
     @Override
@@ -112,7 +107,7 @@ public class WorldUpdateListener implements IWorldEventListener {
     }
 
     @Override
-    public void playEvent(EntityPlayer player, int type, BlockPos pos, int data) {
+    public void playAuxSFX(EntityPlayer player, int type, BlockPos pos, int data) {
     }
 
     @Override

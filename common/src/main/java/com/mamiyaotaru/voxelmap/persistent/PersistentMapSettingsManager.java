@@ -1,7 +1,7 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.MathHelper;
 import com.mamiyaotaru.voxelmap.gui.overridden.EnumOptionsMinimap;
 import com.mamiyaotaru.voxelmap.interfaces.ISubSettingsManager;
 import java.io.BufferedReader;
@@ -183,14 +183,14 @@ public class PersistentMapSettingsManager implements ISubSettingsManager {
     }
 
     public static int sliderToPower(float value) {
-        return MathHelper.clamp(Math.round(value * (MAX_ZOOM_POWER - MIN_ZOOM_POWER)) + MIN_ZOOM_POWER, MIN_ZOOM_POWER, MAX_ZOOM_POWER);
+        return MathHelper.clamp_int(Math.round(value * (MAX_ZOOM_POWER - MIN_ZOOM_POWER)) + MIN_ZOOM_POWER, MIN_ZOOM_POWER, MAX_ZOOM_POWER);
     }
 
     static int powerOf(float zoom) {
         if (!(zoom > 0.0F)) {
             return FULL_RES_MIN_POWER;
         }
-        return MathHelper.clamp(Math.round((float) (Math.log(zoom) / Math.log(2.0))), MIN_ZOOM_POWER, MAX_ZOOM_POWER);
+        return MathHelper.clamp_int(Math.round((float) (Math.log(zoom) / Math.log(2.0))), MIN_ZOOM_POWER, MAX_ZOOM_POWER);
     }
 
     static int minCacheSize(float zoom) {

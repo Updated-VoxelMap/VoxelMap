@@ -1,7 +1,7 @@
 package com.mamiyaotaru.voxelmap.util;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
-import net.minecraft.world.DimensionType;
+import com.mamiyaotaru.voxelmap.legacy.DimensionType;
 
 public final class DimensionScale {
     private DimensionScale() {

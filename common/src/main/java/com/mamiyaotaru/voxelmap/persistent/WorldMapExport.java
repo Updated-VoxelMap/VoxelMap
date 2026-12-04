@@ -228,7 +228,7 @@ final class WorldMapExport {
         try (OutputStream file = new BufferedOutputStream(new FileOutputStream(job.output()), 1 << 16); PngWriter png = new PngWriter(file, width, height)) {
             int py = 0;
             while (py < height) {
-                if (Minecraft.getMinecraft().world != job.world()) {
+                if (Minecraft.getMinecraft().theWorld != job.world()) {
                     throw new IOException("world changed during export");
                 }
                 int rz = Math.floorDiv(Math.min(blockAt(job.z1(), py, scale), job.z2()), 256);

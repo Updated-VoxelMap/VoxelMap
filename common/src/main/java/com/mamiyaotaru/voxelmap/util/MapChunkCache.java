@@ -3,7 +3,7 @@ package com.mamiyaotaru.voxelmap.util;
 import com.mamiyaotaru.voxelmap.DebugRenderState;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.interfaces.IChangeObserver;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.BlockPos;
 import net.minecraft.world.chunk.Chunk;
 
 public class MapChunkCache {
@@ -26,7 +26,7 @@ public class MapChunkCache {
     }
 
     public void centerChunks(BlockPos blockPos) {
-        Chunk currentChunk = VoxelConstants.getPlayer().world.getChunk(blockPos);
+        Chunk currentChunk = VoxelConstants.getPlayer().worldObj.getChunkFromBlockCoords(blockPos);
         if (currentChunk != this.lastCenterChunk) {
             if (this.lastCenterChunk == null) {
                 this.fillAllChunks(blockPos);
@@ -36,21 +36,21 @@ public class MapChunkCache {
 
             int middleX = this.width / 2;
             int middleZ = this.height / 2;
-            int movedX = currentChunk.getPos().x - this.lastCenterChunk.getPos().x;
-            int movedZ = currentChunk.getPos().z - this.lastCenterChunk.getPos().z;
+            int movedX = currentChunk.getChunkCoordIntPair().chunkXPos - this.lastCenterChunk.getChunkCoordIntPair().chunkXPos;
+            int movedZ = currentChunk.getChunkCoordIntPair().chunkZPos - this.lastCenterChunk.getChunkCoordIntPair().chunkZPos;
             if (Math.abs(movedX) < this.width && Math.abs(movedZ) < this.height && currentChunk.getWorld().equals(this.lastCenterChunk.getWorld())) {
                 this.moveX(movedX);
                 this.moveZ(movedZ);
 
                 for (int z = movedZ > 0 ? this.height - movedZ : 0; z < (movedZ > 0 ? this.height : -movedZ); ++z) {
                     for (int x = 0; x < this.width; ++x) {
-                        this.mapChunks[x + z * this.width] = new MapChunk(currentChunk.getPos().x - (middleX - x), currentChunk.getPos().z - (middleZ - z));
+                        this.mapChunks[x + z * this.width] = new MapChunk(currentChunk.getChunkCoordIntPair().chunkXPos - (middleX - x), currentChunk.getChunkCoordIntPair().chunkZPos - (middleZ - z));
                     }
                 }
 
                 for (int z = 0; z < this.height; ++z) {
                     for (int x = movedX > 0 ? this.width - movedX : 0; x < (movedX > 0 ? this.width : -movedX); ++x) {
-                        this.mapChunks[x + z * this.width] = new MapChunk(currentChunk.getPos().x - (middleX - x), currentChunk.getPos().z - (middleZ - z));
+                        this.mapChunks[x + z * this.width] = new MapChunk(currentChunk.getChunkCoordIntPair().chunkXPos - (middleX - x), currentChunk.getChunkCoordIntPair().chunkZPos - (middleZ - z));
                     }
                 }
             } else {
@@ -67,13 +67,13 @@ public class MapChunkCache {
     }
 
     private void fillAllChunks(BlockPos blockPos) {
-        Chunk currentChunk = VoxelConstants.getPlayer().world.getChunk(blockPos);
+        Chunk currentChunk = VoxelConstants.getPlayer().worldObj.getChunkFromBlockCoords(blockPos);
         int middleX = this.width / 2;
         int middleZ = this.height / 2;
 
         for (int z = 0; z < this.height; ++z) {
             for (int x = 0; x < this.width; ++x) {
-                this.mapChunks[x + z * this.width] = new MapChunk(currentChunk.getPos().x - (middleX - x), currentChunk.getPos().z - (middleZ - z));
+                this.mapChunks[x + z * this.width] = new MapChunk(currentChunk.getChunkCoordIntPair().chunkXPos - (middleX - x), currentChunk.getChunkCoordIntPair().chunkZPos - (middleZ - z));
             }
         }
 

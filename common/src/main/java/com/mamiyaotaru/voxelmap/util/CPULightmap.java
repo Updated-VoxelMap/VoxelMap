@@ -1,8 +1,9 @@
 package com.mamiyaotaru.voxelmap.util;
 
+import com.mamiyaotaru.voxelmap.legacy.DimensionType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.MathHelper;
 
 public class CPULightmap {
     private static final CPULightmap INSTANCE = new CPULightmap();
@@ -36,10 +37,10 @@ public class CPULightmap {
     }
 
     public void setup() {
-        world = MINECRAFT.world;
+        world = MINECRAFT.theWorld;
         brightnessTable = world.provider.getLightBrightnessTable();
         lightning = world.getLastLightningBolt() > 0;
-        end = world.provider.getDimensionType().getId() == 1;
+        end = DimensionType.of(world.provider).getId() == 1;
 
         float g = world.getSunBrightness(1.0F);
         sunBrightness = g;
@@ -79,14 +80,13 @@ public class CPULightmap {
         }
 
         float[] colors = {colorR, colorG, colorB};
-        world.provider.getLightmapColors(1.0F, sunBrightness, skyBrightness, blockBrightness, colors);
         colorR = colors[0];
         colorG = colors[1];
         colorB = colors[2];
 
-        colorR = MathHelper.clamp(colorR, 0.0F, 1.0F);
-        colorG = MathHelper.clamp(colorG, 0.0F, 1.0F);
-        colorB = MathHelper.clamp(colorB, 0.0F, 1.0F);
+        colorR = MathHelper.clamp_float(colorR, 0.0F, 1.0F);
+        colorG = MathHelper.clamp_float(colorG, 0.0F, 1.0F);
+        colorB = MathHelper.clamp_float(colorB, 0.0F, 1.0F);
 
         colorR = mix(colorR, notGamma(colorR), brightnessFactor);
         colorG = mix(colorG, notGamma(colorG), brightnessFactor);
@@ -96,9 +96,9 @@ public class CPULightmap {
         colorG = mix(colorG, 0.75F, 0.04F);
         colorB = mix(colorB, 0.75F, 0.04F);
 
-        colorR = MathHelper.clamp(colorR, 0.0F, 1.0F);
-        colorG = MathHelper.clamp(colorG, 0.0F, 1.0F);
-        colorB = MathHelper.clamp(colorB, 0.0F, 1.0F);
+        colorR = MathHelper.clamp_float(colorR, 0.0F, 1.0F);
+        colorG = MathHelper.clamp_float(colorG, 0.0F, 1.0F);
+        colorB = MathHelper.clamp_float(colorB, 0.0F, 1.0F);
 
         return ARGB.colorFromFloat(1.0F, colorB, colorG, colorR);
     }

@@ -1,16 +1,16 @@
 package com.mamiyaotaru.voxelmap.util;
 
 import com.mamiyaotaru.voxelmap.interfaces.AbstractMapData;
-import net.minecraft.world.biome.Biome;
+import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.block.state.IBlockState;
 
 public class BiomeMapData extends AbstractMapData {
-    private Biome[] data;
+    private BiomeGenBase[] data;
 
     public BiomeMapData(int width, int height) {
         this.width = width;
         this.height = height;
-        this.data = new Biome[width * height];
+        this.data = new BiomeGenBase[width * height];
     }
 
     @Override
@@ -94,11 +94,11 @@ public class BiomeMapData extends AbstractMapData {
     }
 
     @Override
-    public Biome getBiome(int x, int z) {
+    public BiomeGenBase getBiome(int x, int z) {
         return this.getData(x, z, 0);
     }
 
-    private Biome getData(int x, int z, int bit) {
+    private BiomeGenBase getData(int x, int z, int bit) {
         int index = (x + z * this.width) + bit;
         return this.data[index];
     }
@@ -168,11 +168,11 @@ public class BiomeMapData extends AbstractMapData {
     }
 
     @Override
-    public void setBiome(int x, int z, Biome id) {
+    public void setBiome(int x, int z, BiomeGenBase id) {
         this.setData(x, z, 0, id);
     }
 
-    private void setData(int x, int z, int bit, Biome value) {
+    private void setData(int x, int z, int bit, BiomeGenBase value) {
         int index = (x + z * this.width) + bit;
         this.data[index] = value;
     }

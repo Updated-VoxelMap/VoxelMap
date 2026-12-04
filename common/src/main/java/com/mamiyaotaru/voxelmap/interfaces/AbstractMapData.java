@@ -4,7 +4,7 @@ import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.util.BiomeRepository;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.world.biome.Biome;
+import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.block.state.IBlockState;
 
 public abstract class AbstractMapData {
@@ -122,7 +122,7 @@ public abstract class AbstractMapData {
 
     public abstract int getFoliageLight(int x, int z);
 
-    public abstract Biome getBiome(int x, int z);
+    public abstract BiomeGenBase getBiome(int x, int z);
 
     public abstract void setHeight(int x, int z, int height);
 
@@ -156,14 +156,14 @@ public abstract class AbstractMapData {
 
     public abstract void setFoliageLight(int x, int z, int light);
 
-    public abstract void setBiome(int x, int z, Biome biome);
+    public abstract void setBiome(int x, int z, BiomeGenBase biome);
 
     public abstract void moveX(int x);
 
     public abstract void moveZ(int z);
 
     public static class BiomeLabel {
-        public Biome biomeID = null;
+        public BiomeGenBase biomeID = null;
         public String name = "";
         public int segmentSize;
         public int x;
@@ -176,9 +176,9 @@ public abstract class AbstractMapData {
         public boolean inSegment;
         public boolean isCandidate;
         public int layer = -1;
-        public final Biome biomeID;
+        public final BiomeGenBase biomeID;
 
-        private Point(int x, int z, Biome biomeID) {
+        private Point(int x, int z, BiomeGenBase biomeID) {
             this.x = x;
             this.z = z;
 
@@ -193,7 +193,7 @@ public abstract class AbstractMapData {
     public class Segment {
         public final ArrayList<Point> memberPoints;
         ArrayList<Point> currentShell;
-        public final Biome biomeID;
+        public final BiomeGenBase biomeID;
         public String name;
         public int centerX;
         public int centerZ;
@@ -324,7 +324,7 @@ public abstract class AbstractMapData {
         }
 
         public void morphologicallyErode(boolean horizontalBias) {
-            float labelWidth = (VoxelConstants.getMinecraft().fontRenderer.getStringWidth(this.name) + 8);
+            float labelWidth = (VoxelConstants.getMinecraft().fontRendererObj.getStringWidth(this.name) + 8);
             float multi = (AbstractMapData.this.width / 32f);
             float shellWidth = 2.0F;
             float labelPadding = labelWidth / 16.0F * multi / shellWidth;

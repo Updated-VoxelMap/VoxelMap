@@ -56,7 +56,7 @@ public final class ColumnRegion {
 
     public synchronized IBlockState blockState(int id) {
         if (id <= 0 || id >= this.palette.size()) {
-            return Blocks.AIR.getDefaultState();
+            return Blocks.air.getDefaultState();
         }
         if (id >= this.blockStates.length) {
             this.blockStates = Arrays.copyOf(this.blockStates, this.palette.size());
@@ -67,7 +67,7 @@ public final class ColumnRegion {
             BlockStateParser.parseLine(id + " " + this.palette.name(id), parsed);
             state = parsed.inverse().get(id);
             if (state == null) {
-                state = Blocks.AIR.getDefaultState();
+                state = Blocks.air.getDefaultState();
             }
             this.blockStates[id] = state;
         }

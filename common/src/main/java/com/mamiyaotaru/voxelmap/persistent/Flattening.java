@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -10,7 +11,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import net.minecraft.block.Block;
-import net.minecraft.world.biome.Biome;
+import net.minecraft.world.biome.BiomeGenBase;
 
 public final class Flattening {
     private static final String[][] BLOCK_KEYWORDS = {
@@ -78,7 +79,7 @@ public final class Flattening {
             int id = Integer.parseInt(line.substring(0, eq));
             String name = line.substring(eq + 1);
             biomeForward.put(id, name);
-            if (Biome.getBiome(id) != null) {
+            if (BiomeGenBase.getBiome(id) != null) {
                 biomeReverse.putIfAbsent(name, id);
             }
         }
@@ -141,13 +142,13 @@ public final class Flattening {
     public static String stateKey(int state) {
         load();
         String modern = toModern.get(state);
-        Object registryName = Block.REGISTRY.getNameForObject(Block.getBlockById(state >> 4));
+        Object registryName = Block.blockRegistry.getNameForObject(Block.getBlockById(state >> 4));
         if (modern != null && registryName != null && registryName.toString().startsWith("minecraft:")) {
             int bracket = modern.indexOf('[');
             return bracket < 0 ? "Block{" + modern + "}" : "Block{" + modern.substring(0, bracket) + "}" + modern.substring(bracket);
         }
         Block block = Block.getBlockById(state >> 4);
-        Object name = Block.REGISTRY.getNameForObject(block);
+        Object name = Block.blockRegistry.getNameForObject(block);
         return "Block{" + (name == null ? "minecraft:air" : name) + "}[meta=" + (state & 15) + "]";
     }
 
@@ -163,8 +164,8 @@ public final class Flattening {
         int bracket = text.indexOf('[', Math.max(0, close));
         String props = bracket >= 0 ? text.substring(bracket) : "";
         if (props.startsWith("[meta=")) {
-            Object block = Block.REGISTRY.getObject(new net.minecraft.util.ResourceLocation(name));
-            if (block instanceof Block b && b != net.minecraft.init.Blocks.AIR) {
+            Object block = Block.blockRegistry.getObject(new net.minecraft.util.ResourceLocation(name));
+            if (block instanceof Block b && b != net.minecraft.init.Blocks.air) {
                 int meta = 0;
                 try {
                     meta = Integer.parseInt(props.substring(6, props.indexOf(']')));
@@ -177,9 +178,12 @@ public final class Flattening {
         if (state == null) {
             state = byName.get(name);
         }
+        if (state != null && state >> 4 != 0 && Block.getBlockById(state >> 4) == net.minecraft.init.Blocks.air) {
+            state = null;
+        }
         if (state == null) {
-            Object block = Block.REGISTRY.getObject(new net.minecraft.util.ResourceLocation(name));
-            if (block instanceof Block b && b != net.minecraft.init.Blocks.AIR) {
+            Object block = Block.blockRegistry.getObject(new net.minecraft.util.ResourceLocation(name));
+            if (block instanceof Block b && b != net.minecraft.init.Blocks.air) {
                 return Block.getIdFromBlock(b) << 4;
             }
             String path = name.substring(name.indexOf(':') + 1);
@@ -208,15 +212,24 @@ public final class Flattening {
 
     public static String biomeKey(int id) {
         load();
-        Biome biome = id < 0 || id > 255 ? null : Biome.getBiome(id);
-        if (biome != null && biome.getRegistryName() != null && !"minecraft".equals(biome.getRegistryName().getNamespace())) {
-            return biome.getRegistryName().toString();
+        BiomeGenBase biome = id < 0 || id > 255 ? null : BiomeGenBase.getBiome(id);
+        if (biome != null && !isVanilla(biome)) {
+            return moddedBiomeName(biome);
         }
         String name = biomeToModern.get(id);
         if (name != null) {
             return name;
         }
-        return biome == null || biome.getRegistryName() == null ? "minecraft:plains" : biome.getRegistryName().toString();
+        return biome == null ? "minecraft:plains" : moddedBiomeName(biome);
+    }
+
+    private static boolean isVanilla(BiomeGenBase biome) {
+        return biome.getClass().getName().startsWith("net.minecraft.");
+    }
+
+    private static String moddedBiomeName(BiomeGenBase biome) {
+        String name = biome.biomeName == null ? "biome_" + biome.biomeID : biome.biomeName;
+        return "minecraft:" + name.toLowerCase(Locale.ROOT).trim().replace(' ', '_').replaceAll("[^a-z0-9_./-]", "");
     }
 
     public static int parseBiome(String key) {
@@ -226,9 +239,9 @@ public final class Flattening {
         if (id != null) {
             return id;
         }
-        for (Biome biome : Biome.REGISTRY) {
-            if (biome.getRegistryName() != null && biome.getRegistryName().toString().equals(name)) {
-                return Biome.getIdForBiome(biome);
+        for (BiomeGenBase biome : Legacy.biomes()) {
+            if (!isVanilla(biome) && moddedBiomeName(biome).equals(name)) {
+                return biome.biomeID;
             }
         }
         String path = name.substring(name.indexOf(':') + 1);

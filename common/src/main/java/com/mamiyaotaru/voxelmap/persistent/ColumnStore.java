@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import com.mamiyaotaru.voxelmap.MapSettingsManager;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.overlay.OverlayManager;
@@ -181,8 +182,8 @@ public final class ColumnStore {
         if (currentLevel == null || chunk == null || chunk.isEmpty() || !this.captureEnabled(options)) {
             return;
         }
-        int chunkX = chunk.getPos().x;
-        int chunkZ = chunk.getPos().z;
+        int chunkX = chunk.getChunkCoordIntPair().chunkXPos;
+        int chunkZ = chunk.getChunkCoordIntPair().chunkZPos;
         if (options.map3dCapture == 2 && !this.nearPointOfInterest(chunkX * 16 + 8, chunkZ * 16 + 8)) {
             return;
         }
@@ -204,7 +205,7 @@ public final class ColumnStore {
                 if (region == null) {
                     return;
                 }
-                ColumnChunk encoded = LevelChunkColumnSource.encode(currentLevel, chunk, currentLevel.getChunkProvider()::getLoadedChunk, region);
+                ColumnChunk encoded = LevelChunkColumnSource.encode(currentLevel, chunk, (x, z) -> Legacy.loadedChunk(currentLevel, x, z), region);
                 synchronized (this) {
                     if (captureGeneration != this.generation) {
                         return;

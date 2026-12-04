@@ -2,20 +2,20 @@ package com.mamiyaotaru.voxelmap.util;
 
 import com.mamiyaotaru.voxelmap.interfaces.AbstractMapData;
 import java.util.Arrays;
-import net.minecraft.world.biome.Biome;
+import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.block.state.IBlockState;
 
 public class FullMapData extends AbstractMapData {
     private final static int LAYERS = 17;
 
     private int[] data;
-    private Biome[] biomes;
+    private BiomeGenBase[] biomes;
 
     public FullMapData(int width, int height) {
         this.width = width;
         this.height = height;
         this.data = new int[width * height * LAYERS];
-        this.biomes = new Biome[width * height];
+        this.biomes = new BiomeGenBase[width * height];
         Arrays.fill(this.data, 0);
     }
 
@@ -120,7 +120,7 @@ public class FullMapData extends AbstractMapData {
     }
 
     @Override
-    public Biome getBiome(int x, int z) {
+    public BiomeGenBase getBiome(int x, int z) {
         return this.biomes[x + z * this.width];
     }
 
@@ -226,7 +226,7 @@ public class FullMapData extends AbstractMapData {
     }
 
     @Override
-    public void setBiome(int x, int z, Biome biome) {
+    public void setBiome(int x, int z, BiomeGenBase biome) {
         this.biomes[x + z * this.width] = biome;
     }
 

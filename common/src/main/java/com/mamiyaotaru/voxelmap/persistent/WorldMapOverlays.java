@@ -2,7 +2,7 @@ package com.mamiyaotaru.voxelmap.persistent;
 
 import com.github.bsideup.jabel.Desugar;
 import com.mamiyaotaru.voxelmap.MapSettingsManager;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.MathHelper;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.WaypointManager;
 import com.mamiyaotaru.voxelmap.map3d.ObliqueMapView;
@@ -137,7 +137,7 @@ final class WorldMapOverlays {
         for (int i = 0; i + 5 < t.length; i += 6) {
             longest = Math.max(longest, Math.max(Math.hypot(t[i + 2] - t[i], t[i + 3] - t[i + 1]), Math.max(Math.hypot(t[i + 4] - t[i + 2], t[i + 5] - t[i + 3]), Math.hypot(t[i] - t[i + 4], t[i + 1] - t[i + 5]))));
         }
-        return MathHelper.clamp((int) Math.ceil(Math.log(Math.max(1.0, longest / step)) / Math.log(2.0)), 0, 7);
+        return MathHelper.clamp_int((int) Math.ceil(Math.log(Math.max(1.0, longest / step)) / Math.log(2.0)), 0, 7);
     }
 
     private static void drapedLine(GuiGraphics graphics, View view, float x0, float z0, float x1, float z1, int segments, float width, int color) {

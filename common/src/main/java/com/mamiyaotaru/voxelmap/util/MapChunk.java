@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.util;
 
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import com.mamiyaotaru.voxelmap.DebugRenderState;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.interfaces.IChangeObserver;
@@ -16,8 +17,8 @@ public class MapChunk {
     public MapChunk(int x, int z) {
         this.x = x;
         this.z = z;
-        this.chunk = VoxelConstants.getPlayer().world.getChunk(x, z);
-        this.isLoaded = this.chunk != null && !this.chunk.isEmpty() && VoxelConstants.getPlayer().world.getChunkProvider().isChunkGeneratedAt(x, z);
+        this.chunk = VoxelConstants.getPlayer().worldObj.getChunkFromChunkCoords(x, z);
+        this.isLoaded = this.chunk != null && !this.chunk.isEmpty() && Legacy.loadedChunk(VoxelConstants.getPlayer().worldObj, x, z) != null;
         this.isSurroundedByLoaded = false;
         this.isChanged = true;
     }
@@ -36,12 +37,12 @@ public class MapChunk {
     private boolean hasChunkLoadedOrUnloaded() {
         boolean hasChanged = false;
         if (!this.isLoaded) {
-            this.chunk = VoxelConstants.getPlayer().world.getChunk(this.x, this.z);
-            if (this.chunk != null && !this.chunk.isEmpty() && VoxelConstants.getPlayer().world.getChunkProvider().isChunkGeneratedAt(this.x, this.z)) {
+            this.chunk = VoxelConstants.getPlayer().worldObj.getChunkFromChunkCoords(this.x, this.z);
+            if (this.chunk != null && !this.chunk.isEmpty() && Legacy.loadedChunk(VoxelConstants.getPlayer().worldObj, this.x, this.z) != null) {
                 this.isLoaded = true;
                 hasChanged = true;
             }
-        } else if (this.chunk == null || this.chunk.isEmpty() || !VoxelConstants.getPlayer().world.getChunkProvider().isChunkGeneratedAt(this.x, this.z)) {
+        } else if (this.chunk == null || this.chunk.isEmpty() || Legacy.loadedChunk(VoxelConstants.getPlayer().worldObj, this.x, this.z) == null) {
             this.isLoaded = false;
             hasChanged = true;
         }
@@ -50,8 +51,8 @@ public class MapChunk {
     }
 
     public void checkIfChunkBecameSurroundedByLoaded(IChangeObserver changeObserver) {
-        this.chunk = VoxelConstants.getPlayer().world.getChunk(this.x, this.z);
-        this.isLoaded = this.chunk != null && !this.chunk.isEmpty() && VoxelConstants.getPlayer().world.getChunkProvider().isChunkGeneratedAt(this.x, this.z);
+        this.chunk = VoxelConstants.getPlayer().worldObj.getChunkFromChunkCoords(this.x, this.z);
+        this.isLoaded = this.chunk != null && !this.chunk.isEmpty() && Legacy.loadedChunk(VoxelConstants.getPlayer().worldObj, this.x, this.z) != null;
         if (this.isLoaded) {
             boolean formerSurroundedByLoaded = this.isSurroundedByLoaded;
             this.isSurroundedByLoaded = this.isSurroundedByLoaded();
@@ -65,14 +66,14 @@ public class MapChunk {
     }
 
     public boolean isSurroundedByLoaded() {
-        this.chunk = VoxelConstants.getPlayer().world.getChunk(this.x, this.z);
-        this.isLoaded = this.chunk != null && !this.chunk.isEmpty() && VoxelConstants.getPlayer().world.getChunkProvider().isChunkGeneratedAt(this.x, this.z);
+        this.chunk = VoxelConstants.getPlayer().worldObj.getChunkFromChunkCoords(this.x, this.z);
+        this.isLoaded = this.chunk != null && !this.chunk.isEmpty() && Legacy.loadedChunk(VoxelConstants.getPlayer().worldObj, this.x, this.z) != null;
         boolean neighborsLoaded = this.isLoaded;
 
         for (int t = this.x - 1; t <= this.x + 1 && neighborsLoaded; ++t) {
             for (int s = this.z - 1; s <= this.z + 1 && neighborsLoaded; ++s) {
-                Chunk neighborChunk = VoxelConstants.getPlayer().world.getChunk(t, s);
-                neighborsLoaded = neighborChunk != null && !neighborChunk.isEmpty() && VoxelConstants.getPlayer().world.getChunkProvider().isChunkGeneratedAt(t, s);
+                Chunk neighborChunk = VoxelConstants.getPlayer().worldObj.getChunkFromChunkCoords(t, s);
+                neighborsLoaded = neighborChunk != null && !neighborChunk.isEmpty() && Legacy.loadedChunk(VoxelConstants.getPlayer().worldObj, t, s) != null;
             }
         }
 

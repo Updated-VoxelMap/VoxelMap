@@ -2,7 +2,7 @@ package com.mamiyaotaru.voxelmap.util;
 
 import java.util.Objects;
 import net.minecraft.util.ResourceLocation;
-import net.minecraft.world.DimensionType;
+import com.mamiyaotaru.voxelmap.legacy.DimensionType;
 
 public class DimensionContainer implements Comparable<DimensionContainer> {
     public DimensionType type;
@@ -19,7 +19,7 @@ public class DimensionContainer implements Comparable<DimensionContainer> {
         if (Identifier == null) {
             return "UNKNOWN";
         }
-        return Identifier.getNamespace().equals("minecraft") ? Identifier.getPath() : Identifier.toString();
+        return Identifier.getResourceDomain().equals("minecraft") ? Identifier.getResourcePath() : Identifier.toString();
     }
 
     public String getDisplayName() { return TextUtils.prettify(this.name); }

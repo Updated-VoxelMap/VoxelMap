@@ -15,12 +15,12 @@ import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.util.ResourceLocation;
-import net.minecraft.world.biome.Biome;
+import net.minecraft.world.biome.BiomeGenBase;
 import org.jetbrains.annotations.NotNull;
 
 public final class BiomeRepository {
     private static final Random generator = new Random();
-    private static final ConcurrentHashMap<Biome, Integer> IDtoColor = new ConcurrentHashMap<>(256);
+    private static final ConcurrentHashMap<BiomeGenBase, Integer> IDtoColor = new ConcurrentHashMap<>(256);
     private static final TreeMap<String, Integer> nameToColor = new TreeMap<>();
     private static final Object colorLock = new Object();
     private static boolean dirty;
@@ -28,7 +28,7 @@ public final class BiomeRepository {
     private BiomeRepository() {}
 
     public static void loadBiomeColors() {
-        File saveDir = new File(VoxelConstants.getMinecraft().gameDir, "/voxelmap/");
+        File saveDir = new File(VoxelConstants.getMinecraft().mcDataDir, "/voxelmap/");
         File settingsFile = new File(saveDir, "biomecolors.txt");
         if (settingsFile.exists()) {
             try (BufferedReader br = new BufferedReader(new FileReader(settingsFile))) {
@@ -86,7 +86,7 @@ public final class BiomeRepository {
 
     public static void saveBiomeColors() {
         if (dirty) {
-            File saveDir = new File(VoxelConstants.getMinecraft().gameDir, "/voxelmap/");
+            File saveDir = new File(VoxelConstants.getMinecraft().mcDataDir, "/voxelmap/");
             if (!saveDir.exists()) {
                 saveDir.mkdirs();
             }
@@ -120,7 +120,7 @@ public final class BiomeRepository {
         dirty = false;
     }
 
-    public static int getBiomeColor(Biome biome) {
+    public static int getBiomeColor(BiomeGenBase biome) {
         Integer color = IDtoColor.get(biome);
 
         if (color != null) {
@@ -165,21 +165,21 @@ public final class BiomeRepository {
     }
 
     @NotNull
-    public static String getName(Biome biome) {
+    public static String getName(BiomeGenBase biome) {
         ResourceLocation Identifier = new ResourceLocation(BiomeParser.biomeName(biome));
-        String translationKey = "biome." + Identifier.getNamespace() + "." + Identifier.getPath();
+        String translationKey = "biome." + Identifier.getResourceDomain() + "." + Identifier.getResourcePath();
 
         String name = I18n.format(translationKey);
 
         if (name.equals(translationKey)) {
-            return TextUtils.prettify(Identifier.getPath());
+            return TextUtils.prettify(Identifier.getResourcePath());
         }
         return name;
     }
 
     @NotNull
     public static String getName(int biomeID) {
-        Biome biome = Biome.getBiome(biomeID);
+        BiomeGenBase biome = BiomeGenBase.getBiome(biomeID);
 
         if (biome != null) {
             return getName(biome);

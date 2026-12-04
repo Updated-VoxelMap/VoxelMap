@@ -70,7 +70,7 @@ public final class BlockStateParser {
     private static IBlockState parseStateString(String stateString) {
         int legacy = Flattening.parseStateKey(stateString);
         Block block = Block.getBlockById(legacy >> 4);
-        if (block == null || block == Blocks.AIR && legacy != 0) {
+        if (block == null || block == Blocks.air && legacy != 0) {
             return null;
         }
         try {

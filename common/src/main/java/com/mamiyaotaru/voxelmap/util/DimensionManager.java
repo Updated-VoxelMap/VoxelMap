@@ -1,9 +1,8 @@
 package com.mamiyaotaru.voxelmap.util;
 
 import java.util.ArrayList;
-import java.util.Locale;
 import net.minecraft.util.ResourceLocation;
-import net.minecraft.world.DimensionType;
+import com.mamiyaotaru.voxelmap.legacy.DimensionType;
 import net.minecraft.world.World;
 
 public class DimensionManager {
@@ -21,13 +20,7 @@ public class DimensionManager {
     }
 
     public static String dimensionPath(World world) {
-        int id = world.provider.getDimension();
-        if (id == 0 || id == -1 || id == 1) {
-            return id == 0 ? "overworld" : id == -1 ? "the_nether" : "the_end";
-        }
-        DimensionType type = world.provider.getDimensionType();
-        String name = type.getName() == null ? "dim" + id : type.getName().toLowerCase(Locale.ROOT).replace(' ', '_');
-        return net.minecraftforge.common.DimensionManager.getDimensions(type).length > 1 ? name + "_" + id : name;
+        return DimensionType.path(world.provider);
     }
 
     public static ResourceLocation identifier(World world) {
@@ -43,7 +36,7 @@ public class DimensionManager {
 
         for (ResourceLocation vanillaWorldKey : this.vanillaWorlds) {
             DimensionType dimensionType = vanillaWorldKey.equals(OVERWORLD) ? DimensionType.OVERWORLD : vanillaWorldKey.equals(NETHER) ? DimensionType.NETHER : DimensionType.THE_END;
-            DimensionContainer dimensionContainer = new DimensionContainer(dimensionType, vanillaWorldKey.getPath(), vanillaWorldKey);
+            DimensionContainer dimensionContainer = new DimensionContainer(dimensionType, vanillaWorldKey.getResourcePath(), vanillaWorldKey);
             this.dimensions.add(dimensionContainer);
         }
 
@@ -54,14 +47,14 @@ public class DimensionManager {
         ResourceLocation Identifier = identifier(world);
         DimensionContainer dim = this.getDimensionContainerByIdentifier(Identifier);
         if (dim == null) {
-            dim = new DimensionContainer(world.provider.getDimensionType(), Identifier.getPath(), Identifier);
+            dim = new DimensionContainer(DimensionType.of(world.provider), Identifier.getResourcePath(), Identifier);
             this.dimensions.add(dim);
             this.sort();
         }
 
         if (dim.type == null) {
             try {
-                dim.type = world.provider.getDimensionType();
+                dim.type = DimensionType.of(world.provider);
             } catch (RuntimeException ignored) {}
         }
 
@@ -83,7 +76,7 @@ public class DimensionManager {
         ResourceLocation Identifier = identifier(world);
         DimensionContainer dim = this.getDimensionContainerByIdentifier(Identifier);
         if (dim == null) {
-            dim = new DimensionContainer(world.provider.getDimensionType(), Identifier.getPath(), Identifier);
+            dim = new DimensionContainer(DimensionType.of(world.provider), Identifier.getResourcePath(), Identifier);
             this.dimensions.add(dim);
             this.sort();
         }
@@ -96,7 +89,7 @@ public class DimensionManager {
         ResourceLocation identifier = new ResourceLocation(ident);
         dim = this.getDimensionContainerByIdentifier(identifier);
         if (dim == null) {
-            dim = new DimensionContainer(null, identifier.getPath(), identifier);
+            dim = new DimensionContainer(null, identifier.getResourcePath(), identifier);
             this.dimensions.add(dim);
             this.sort();
         }

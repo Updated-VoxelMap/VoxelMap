@@ -1,48 +1,50 @@
 package com.mamiyaotaru.voxelmap.util;
 
 import com.github.bsideup.jabel.Desugar;
-import java.lang.reflect.Field;
-import java.util.Collections;
+import java.lang.reflect.Method;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import com.mamiyaotaru.voxelmap.legacy.Legacy;
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockRedstoneWire;
 import net.minecraft.block.state.IBlockState;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.color.BlockColors;
-import net.minecraft.client.renderer.color.IBlockColor;
 import net.minecraft.init.Blocks;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.BlockPos;
 import net.minecraft.world.IBlockAccess;
 
 @Desugar
-public record BlockTintSource(IBlockColor blockColor, int tintIndex) {
-    private static final IBlockColor TERRAIN_PARTICLES_ONLY = (state, level, pos, tintIndex) -> -1;
-    private static Field colorMapField;
+public record BlockTintSource(BlockColor blockColor, int tintIndex) {
+    private static final BlockColor TERRAIN_PARTICLES_ONLY = (state, level, pos, tintIndex) -> -1;
+    private static final Map<Class<?>, Boolean> TINTED = new ConcurrentHashMap<>();
 
-    @SuppressWarnings("unchecked")
-    private static Map<Object, IBlockColor> blockColorMap() {
-        BlockColors blockColors = Minecraft.getMinecraft().getBlockColors();
-        try {
-            if (colorMapField == null) {
-                Field field = BlockColors.class.getDeclaredField("blockColorMap");
-                field.setAccessible(true);
-                colorMapField = field;
+    private static boolean tinted(Class<?> type) {
+        return TINTED.computeIfAbsent(type, BlockTintSource::declaresTint);
+    }
+
+    private static boolean declaresTint(Class<?> type) {
+        for (Class<?> c = type; c != null && c != Block.class; c = c.getSuperclass()) {
+            for (Method method : c.getDeclaredMethods()) {
+                Class<?>[] params = method.getParameterTypes();
+                if (method.getReturnType() == int.class && params.length == 3 && params[0] == IBlockAccess.class && params[1] == BlockPos.class && params[2] == int.class) {
+                    return true;
+                }
             }
-            return (Map<Object, IBlockColor>) colorMapField.get(blockColors);
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            return Collections.emptyMap();
         }
+        return false;
     }
 
     public static BlockTintSource get(IBlockState state, int tintIndex) {
         Block block = state.getBlock();
-        IBlockColor blockColor = blockColorMap().get(block.delegate);
-        if (blockColor == null) {
+        if (!tinted(block.getClass())) {
             return null;
         }
-        if (block == Blocks.WATER || block == Blocks.FLOWING_WATER) {
-            blockColor = TERRAIN_PARTICLES_ONLY;
+        if (block == Blocks.water || block == Blocks.flowing_water) {
+            return new BlockTintSource(TERRAIN_PARTICLES_ONLY, tintIndex);
         }
-        return new BlockTintSource(blockColor, tintIndex);
+        if (block == Blocks.redstone_wire) {
+            return new BlockTintSource((blockState, level, pos, index) -> Legacy.redstoneColor(blockState.getValue(BlockRedstoneWire.POWER)), tintIndex);
+        }
+        return new BlockTintSource((blockState, level, pos, index) -> level == null || pos == null ? blockState.getBlock().getRenderColor(blockState) : blockState.getBlock().colorMultiplier(level, pos, index), tintIndex);
     }
 
     public int color(IBlockState state) {
@@ -51,5 +53,9 @@ public record BlockTintSource(IBlockColor blockColor, int tintIndex) {
 
     public int colorInWorld(IBlockState state, IBlockAccess level, BlockPos pos) {
         return this.blockColor.colorMultiplier(state, level, pos, this.tintIndex);
+    }
+
+    public interface BlockColor {
+        int colorMultiplier(IBlockState state, IBlockAccess level, BlockPos pos, int tintIndex);
     }
 }

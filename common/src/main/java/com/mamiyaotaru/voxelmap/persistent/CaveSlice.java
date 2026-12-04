@@ -2,7 +2,7 @@ package com.mamiyaotaru.voxelmap.persistent;
 
 import com.github.bsideup.jabel.Desugar;
 import java.util.Arrays;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.MathHelper;
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.persistent.columns.ColumnChunk;
@@ -118,7 +118,7 @@ final class CaveSlice {
                         int color = 0xFF101010;
                         if (solid != ColumnChunk.NONE) {
                             IBlockState state = region.blockState(chunk.stateAt(x, solid, z));
-                            float shade = MathHelper.clamp(1.0F - (y - solid) / 40.0F, 0.3F, 1.0F);
+                            float shade = MathHelper.clamp_float(1.0F - (y - solid) / 40.0F, 0.3F, 1.0F);
                             color = ARGB.scaleRGB(this.color(state), shade) | 0xFF000000;
                         }
                         image.setPixelRGBA(chunkX * 16 + x, chunkZ * 16 + z, ARGB.toABGR(color));

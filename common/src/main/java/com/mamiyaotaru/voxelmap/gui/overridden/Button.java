@@ -1,12 +1,13 @@
 package com.mamiyaotaru.voxelmap.gui.overridden;
 
+import org.lwjgl.opengl.GL11;
 import com.mamiyaotaru.voxelmap.legacy.PoseStack;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.MathHelper;
+import net.minecraft.util.IChatComponent;
 import org.lwjgl.input.Keyboard;
 
 public class Button extends AbstractWidget {
@@ -14,7 +15,7 @@ public class Button extends AbstractWidget {
     private Tooltip tooltip;
     protected final OnPress onPress;
 
-    public Button(int x, int y, int width, int height, ITextComponent message, OnPress onPress, CreateNarration createNarration) {
+    public Button(int x, int y, int width, int height, IChatComponent message, OnPress onPress, CreateNarration createNarration) {
         super(x, y, width, height, message);
         this.onPress = onPress;
     }
@@ -40,7 +41,7 @@ public class Button extends AbstractWidget {
         return true;
     }
 
-    public static Builder builder(ITextComponent message, OnPress onPress) {
+    public static Builder builder(IChatComponent message, OnPress onPress) {
         return new Builder(message, onPress);
     }
 
@@ -128,12 +129,12 @@ public class Button extends AbstractWidget {
         GlStateManager.color(1.0F, 1.0F, 1.0F, this.alpha);
         int image = this.getYImage(this.isHoveredOrFocused());
         GlStateManager.enableBlend();
-        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+        GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
         graphics.blit(WIDGETS_LOCATION, this.x, this.y, 0, 46 + image * 20, this.width / 2, this.height, 256, 256);
         graphics.blit(WIDGETS_LOCATION, this.x + this.width / 2, this.y, 200 - this.width / 2, 46 + image * 20, this.width / 2, this.height, 256, 256);
         this.renderBg(graphics.pose(), minecraft, mouseX, mouseY);
         int color = this.active ? 0xFFFFFF : 0xA0A0A0;
-        this.renderString(graphics, minecraft.fontRenderer, color | MathHelper.ceil(this.alpha * 255.0F) << 24);
+        this.renderString(graphics, minecraft.fontRendererObj, color | MathHelper.ceiling_float_int(this.alpha * 255.0F) << 24);
     }
 
     public void renderString(GuiGraphics graphics, FontRenderer font, int color) {
@@ -145,11 +146,11 @@ public class Button extends AbstractWidget {
     }
 
     public interface CreateNarration {
-        ITextComponent createNarrationMessage(Supplier<ITextComponent> defaultNarration);
+        IChatComponent createNarrationMessage(Supplier<IChatComponent> defaultNarration);
     }
 
     public static class Builder {
-        private final ITextComponent message;
+        private final IChatComponent message;
         private final OnPress onPress;
         private Tooltip tooltip;
         private int x;
@@ -158,7 +159,7 @@ public class Button extends AbstractWidget {
         private int height = 20;
         private CreateNarration createNarration = DEFAULT_NARRATION;
 
-        public Builder(ITextComponent message, OnPress onPress) {
+        public Builder(IChatComponent message, OnPress onPress) {
             this.message = message;
             this.onPress = onPress;
         }

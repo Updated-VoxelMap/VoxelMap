@@ -1,11 +1,11 @@
 package com.mamiyaotaru.voxelmap.gui.overridden;
 
-import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.IChatComponent;
 
 public class PopupGuiButton extends Button {
     final IPopupGuiScreen parentScreen;
 
-    public PopupGuiButton(int x, int y, int width, int height, ITextComponent message, OnPress onPress, IPopupGuiScreen parentScreen) {
+    public PopupGuiButton(int x, int y, int width, int height, IChatComponent message, OnPress onPress, IPopupGuiScreen parentScreen) {
         super(x, y, width, height, message, onPress, DEFAULT_NARRATION);
         this.parentScreen = parentScreen;
     }

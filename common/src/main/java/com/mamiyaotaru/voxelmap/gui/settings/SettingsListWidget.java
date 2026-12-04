@@ -2,7 +2,7 @@ package com.mamiyaotaru.voxelmap.gui.settings;
 
 import org.lwjgl.input.Keyboard;
 import de.voxelmap.voxelconfig.SettingsCategory;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.MathHelper;
 import de.voxelmap.voxelconfig.SettingsGroup;
 import de.voxelmap.voxelconfig.SettingsOption;
 import com.mamiyaotaru.voxelmap.MapSettingsManager;
@@ -13,8 +13,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
-import net.minecraft.util.text.Style;
-import net.minecraft.util.text.TextFormatting;
+import net.minecraft.util.ChatStyle;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.client.settings.KeyBinding;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
 import com.mamiyaotaru.voxelmap.gui.overridden.VoxelMapSelectionList;
@@ -24,9 +24,9 @@ import com.mamiyaotaru.voxelmap.gui.overridden.Button;
 import com.mamiyaotaru.voxelmap.gui.overridden.EditBox;
 import com.mamiyaotaru.voxelmap.gui.overridden.Tooltip;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiEventListener;
-import net.minecraft.util.text.TextComponentTranslation;
-import net.minecraft.util.text.TextComponentString;
-import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.IChatComponent;
 
 public final class SettingsListWidget extends VoxelMapSelectionList<SettingsListWidget.Entry> {
     private static final int OPTION_HEIGHT = 28;
@@ -53,13 +53,13 @@ public final class SettingsListWidget extends VoxelMapSelectionList<SettingsList
 
     /** Appends VoxelMap key binding entries to the list. Call after construction if needed. */
     public void addKeyBindings() {
-        addEntry(new GroupEntry(new TextComponentTranslation("options.voxelmap.group.keyBindings")), HEADER_HEIGHT);
+        addEntry(new GroupEntry(new ChatComponentTranslation("options.voxelmap.group.keyBindings")), HEADER_HEIGHT);
         KeyBinding[] mappings = VoxelConstants.getVoxelMapInstance().getMapOptions().keyBindings.clone();
         Arrays.sort(mappings);
         for (KeyBinding mapping : mappings) {
             addEntry(new KeyEntry(mapping), OPTION_HEIGHT);
         }
-        addEntry(new HelpEntry(new TextComponentTranslation("options.voxelmap.controls.unbindHelp")), HEADER_HEIGHT);
+        addEntry(new HelpEntry(new ChatComponentTranslation("options.voxelmap.controls.unbindHelp")), HEADER_HEIGHT);
     }
 
     @Override
@@ -82,7 +82,7 @@ public final class SettingsListWidget extends VoxelMapSelectionList<SettingsList
         if (editingKey != null) {
             MapSettingsManager map = VoxelConstants.getVoxelMapInstance().getMapOptions();
             if (keyCode == Keyboard.KEY_ESCAPE) {
-                if (!editingKey.conflicts(map.keyBindMenu))
+                if (!(editingKey.getKeyCode() == map.keyBindMenu.getKeyCode()))
                     map.setKeyBinding(editingKey, Keyboard.KEY_NONE);
             } else {
                 map.setKeyBinding(editingKey, keyCode);
@@ -131,23 +131,23 @@ public final class SettingsListWidget extends VoxelMapSelectionList<SettingsList
     }
 
     private final class GroupEntry extends Entry {
-        private final ITextComponent title;
+        private final IChatComponent title;
 
-        private GroupEntry(ITextComponent title) {
+        private GroupEntry(IChatComponent title) {
             this.title = title;
         }
 
         @Override
         public void renderContent(GuiGraphics graphics, int mouseX, int mouseY, boolean hovered, float delta) {
             graphics.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight() - 2, 0xAA202020);
-            graphics.drawString(screen.getFont(), title.createCopy().setStyle(new Style().setBold(true)), getX() + 8, getY() + 7, 0xFFFFFFFF);
+            graphics.drawString(screen.getFont(), title.createCopy().setChatStyle(new ChatStyle().setBold(true)), getX() + 8, getY() + 7, 0xFFFFFFFF);
         }
     }
 
     private final class HelpEntry extends Entry {
-        private final ITextComponent text;
+        private final IChatComponent text;
 
-        private HelpEntry(ITextComponent text) {
+        private HelpEntry(IChatComponent text) {
             this.text = text;
         }
 
@@ -168,13 +168,13 @@ public final class SettingsListWidget extends VoxelMapSelectionList<SettingsList
 
         private AbstractWidget createControl(SettingsOption<?> option) {
             return switch (option.controlType()) {
-                case TOGGLE -> Button.builder(new TextComponentString(""), button -> {
+                case TOGGLE -> Button.builder(new ChatComponentText(""), button -> {
                     setOption(option, !(Boolean) option.value());
                 }).bounds(0, 0, 110, 20).build();
-                case CHOICE -> Button.builder(new TextComponentString(""), button -> screen.cycleChoice(option)).bounds(0, 0, 140, 20).build();
+                case CHOICE -> Button.builder(new ChatComponentText(""), button -> screen.cycleChoice(option)).bounds(0, 0, 140, 20).build();
                 case SLIDER -> new OptionSlider(castDouble(option));
                 case TEXT -> new CommitEditBox(castString(option));
-                case ACTION -> Button.builder(new TextComponentString(""), button -> {
+                case ACTION -> Button.builder(new ChatComponentText(""), button -> {
                     setOption(option, null);
                 }).bounds(0, 0, 140, 20).build();
             };
@@ -184,7 +184,7 @@ public final class SettingsListWidget extends VoxelMapSelectionList<SettingsList
         public void renderContent(GuiGraphics graphics, int mouseX, int mouseY, boolean hovered, float delta) {
             boolean enabled = option.enabled();
             int indent = option.indentation() * 12;
-            int controlWidth = MathHelper.clamp(getWidth() / 2, 105, 190);
+            int controlWidth = MathHelper.clamp_int(getWidth() / 2, 105, 190);
             control.setWidth(controlWidth);
             control.x = getX() + getWidth() - controlWidth - 8;
             control.y = getY() + 4;
@@ -199,9 +199,9 @@ public final class SettingsListWidget extends VoxelMapSelectionList<SettingsList
             if (control instanceof CommitEditBox editBox)
                 editBox.syncIfIdle();
 
-            ITextComponent tooltip = enabled || option.disabledReason().getUnformattedText().isEmpty()
+            IChatComponent tooltip = enabled || option.disabledReason().getUnformattedText().isEmpty()
                     ? option.tooltip()
-                    : new TextComponentString("").appendSibling(option.tooltip()).appendText("\n").appendSibling(option.disabledReason().createCopy().setStyle(new Style().setColor(TextFormatting.YELLOW)));
+                    : new ChatComponentText("").appendSibling(option.tooltip()).appendText("\n").appendSibling(option.disabledReason().createCopy().setChatStyle(new ChatStyle().setColor(EnumChatFormatting.YELLOW)));
             Tooltip.set(control, tooltip.getUnformattedText().isEmpty() ? null : Tooltip.create(tooltip));
 
             int labelColor = enabled ? 0xFFFFFFFF : 0xFF808080;
@@ -246,7 +246,7 @@ public final class SettingsListWidget extends VoxelMapSelectionList<SettingsList
         private final SettingsOption<Double> option;
 
         private OptionSlider(SettingsOption<Double> option) {
-            super(0, 0, 140, 20, new TextComponentString(""), normalize(option, option.value()));
+            super(0, 0, 140, 20, new ChatComponentText(""), normalize(option, option.value()));
             this.option = option;
             updateMessage();
         }
@@ -278,7 +278,7 @@ public final class SettingsListWidget extends VoxelMapSelectionList<SettingsList
             this.option = option;
             setMaxLength(256);
             setFromOption();
-            setHint(new TextComponentTranslation("options.voxelmap.value.enterText"));
+            setHint(new ChatComponentTranslation("options.voxelmap.value.enterText"));
             setResponder(ignored -> {
                 if (!syncing)
                     dirty = true;
@@ -330,8 +330,8 @@ public final class SettingsListWidget extends VoxelMapSelectionList<SettingsList
 
         private KeyEntry(KeyBinding mapping) {
             this.mapping = mapping;
-            bindButton = Button.builder(new TextComponentString(""), button -> editingKey = mapping).bounds(0, 0, 100, 20).build();
-            resetButton = Button.builder(new TextComponentTranslation("controls.reset"), button -> {
+            bindButton = Button.builder(new ChatComponentText(""), button -> editingKey = mapping).bounds(0, 0, 100, 20).build();
+            resetButton = Button.builder(new ChatComponentTranslation("controls.reset"), button -> {
                 VoxelConstants.getVoxelMapInstance().getMapOptions().setKeyBinding(mapping, mapping.getKeyCodeDefault());
                 KeyBinding.resetKeyBindingArrayAndHash();
             }).bounds(0, 0, 55, 20).build();
@@ -345,21 +345,21 @@ public final class SettingsListWidget extends VoxelMapSelectionList<SettingsList
             resetButton.setPosition(getX() + getWidth() - resetWidth - 8, getY() + 4);
             bindButton.setWidth(bindWidth);
             bindButton.setPosition(resetButton.getX() - bindWidth - 4, getY() + 4);
-            resetButton.active = !mapping.isSetToDefaultValue();
+            resetButton.active = !(mapping.getKeyCode() == mapping.getKeyCodeDefault());
 
-            ITextComponent keyText = new TextComponentString(mapping.getDisplayName());
+            IChatComponent keyText = new ChatComponentText(net.minecraft.client.settings.GameSettings.getKeyDisplayString(mapping.getKeyCode()));
             if (editingKey == mapping)
-                keyText = new TextComponentString("> ").setStyle(new Style().setColor(TextFormatting.YELLOW)).appendSibling(keyText).appendText(" <");
-            ITextComponent duplicate = duplicateTooltip(mapping);
+                keyText = new ChatComponentText("> ").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.YELLOW)).appendSibling(keyText).appendText(" <");
+            IChatComponent duplicate = duplicateTooltip(mapping);
             if (duplicate != null && editingKey != mapping) {
-                keyText = new TextComponentString("[ ").setStyle(new Style().setColor(TextFormatting.YELLOW)).appendSibling(keyText).appendText(" ]");
+                keyText = new ChatComponentText("[ ").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.YELLOW)).appendSibling(keyText).appendText(" ]");
                 bindButton.setTooltip(Tooltip.create(duplicate));
             } else
                 bindButton.setTooltip(null);
 
             bindButton.setMessage(keyText);
             int labelWidth = bindButton.getX() - getX() - 16;
-            String label = screen.getFont().trimStringToWidth(new TextComponentTranslation(mapping.getKeyDescription()).getUnformattedText(), Math.max(20, labelWidth));
+            String label = screen.getFont().trimStringToWidth(new ChatComponentTranslation(mapping.getKeyDescription()).getUnformattedText(), Math.max(20, labelWidth));
             graphics.drawString(screen.getFont(), label, getX() + 10, getY() + 10, 0xFFFFFFFF);
             bindButton.render(graphics, mouseX, mouseY, delta);
             resetButton.render(graphics, mouseX, mouseY, delta);
@@ -377,18 +377,18 @@ public final class SettingsListWidget extends VoxelMapSelectionList<SettingsList
         }
     }
 
-    private ITextComponent duplicateTooltip(KeyBinding mapping) {
+    private IChatComponent duplicateTooltip(KeyBinding mapping) {
         List<KeyBinding> duplicates = Arrays.stream(VoxelConstants.getMinecraft().gameSettings.keyBindings)
-                .filter(other -> other != mapping && mapping.getKeyCode() != Keyboard.KEY_NONE && mapping.conflicts(other)).collect(Collectors.toList());
+                .filter(other -> other != mapping && mapping.getKeyCode() != Keyboard.KEY_NONE && (mapping.getKeyCode() == other.getKeyCode())).collect(Collectors.toList());
         if (duplicates.isEmpty())
             return null;
-        ITextComponent names = new TextComponentString("");
+        IChatComponent names = new ChatComponentText("");
         for (int i = 0; i < duplicates.size(); i++) {
             if (i > 0)
                 names.appendText(", ");
-            names.appendSibling(new TextComponentTranslation(duplicates.get(i).getKeyDescription()));
+            names.appendSibling(new ChatComponentTranslation(duplicates.get(i).getKeyDescription()));
         }
-        return new TextComponentTranslation("controls.keybinds.duplicateKeybinds", names);
+        return new ChatComponentTranslation("controls.keybinds.duplicateKeybinds", names);
     }
 
     @SuppressWarnings("unchecked")
@@ -397,7 +397,7 @@ public final class SettingsListWidget extends VoxelMapSelectionList<SettingsList
     }
 
     @SuppressWarnings("unchecked")
-    private static ITextComponent formatOption(SettingsOption<?> option) {
+    private static IChatComponent formatOption(SettingsOption<?> option) {
         SettingsOption<Object> typed = (SettingsOption<Object>) option;
         return typed.format(typed.value());
     }
@@ -419,6 +419,6 @@ public final class SettingsListWidget extends VoxelMapSelectionList<SettingsList
     private static double denormalize(SettingsOption<Double> option, double normalized) {
         double raw = option.minimum() + normalized * (option.maximum() - option.minimum());
         double stepped = Math.round(raw / option.step()) * option.step();
-        return MathHelper.clamp(stepped, option.minimum(), option.maximum());
+        return MathHelper.clamp_double(stepped, option.minimum(), option.maximum());
     }
 }

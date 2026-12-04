@@ -9,7 +9,7 @@ import net.minecraft.client.gui.FontRenderer;
 import com.mamiyaotaru.voxelmap.rendering.RenderPipelines;
 import net.minecraft.util.ResourceLocation;
 import com.mamiyaotaru.voxelmap.util.ARGB;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.MathHelper;
 
 public class GuiColorPickerFull extends AbstractColorPicker {
     private static final int SLIDER_WIDTH = 14;
@@ -120,7 +120,7 @@ public class GuiColorPickerFull extends AbstractColorPicker {
         graphics.pose().popPose();
 
         // render texts
-        FontRenderer font = VoxelConstants.getMinecraft().fontRenderer;
+        FontRenderer font = VoxelConstants.getMinecraft().fontRendererObj;
         graphics.drawString(font, "H", wheelX - wheelRadius, wheelY + wheelRadius - 9, 0xFFFFFFFF);
         graphics.drawString(font, "S", sSliderX - (SLIDER_WIDTH / 2) - font.getStringWidth("S") - 4, sSliderY + wheelRadius - 9, 0xFFFFFFFF);
         graphics.drawString(font, "V", vSliderX - (SLIDER_WIDTH / 2) - font.getStringWidth("V") - 4, vSliderY + wheelRadius - 9, 0xFFFFFFFF);
@@ -134,14 +134,14 @@ public class GuiColorPickerFull extends AbstractColorPicker {
             // calculate v
             double dy = getValueSliderY() - mouseY;
 
-            v = (float) MathHelper.clamp((dy + wheelRadius) / (wheelRadius * 2.0), 0.0, 1.0);
+            v = (float) MathHelper.clamp_double((dy + wheelRadius) / (wheelRadius * 2.0), 0.0, 1.0);
         }
 
         if (pickingSat) {
             // calculate s
             double dy = getSatSliderY() - mouseY;
 
-            s = (float) MathHelper.clamp((dy + wheelRadius) / (wheelRadius * 2.0), 0.0, 1.0);
+            s = (float) MathHelper.clamp_double((dy + wheelRadius) / (wheelRadius * 2.0), 0.0, 1.0);
         }
 
         if (pickingHue) {
@@ -150,7 +150,7 @@ public class GuiColorPickerFull extends AbstractColorPicker {
             double dy = getHueWheelY() - mouseY;
             double degrees = Math.toDegrees(Math.atan2(dy, dx)) + 180.0F;
 
-            h = (float) MathHelper.clamp((degrees / 360.0F), 0.0, 1.0);
+            h = (float) MathHelper.clamp_double((degrees / 360.0F), 0.0, 1.0);
         }
 
         updateColor(Color.getHSBColor(h, s, v).getRGB());

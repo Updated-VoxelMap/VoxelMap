@@ -9,17 +9,14 @@ import com.mamiyaotaru.voxelmap.textures.Sprite;
 import com.mamiyaotaru.voxelmap.util.VoxelMapMobCategory;
 import java.util.ArrayList;
 import java.util.Iterator;
-import net.minecraft.client.gui.chat.NarratorChatListener;
-import net.minecraft.util.text.ChatType;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
 import com.mamiyaotaru.voxelmap.gui.overridden.VoxelMapSelectionList;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.text.ITextComponent;
-import net.minecraft.util.text.TextComponentString;
-import net.minecraft.util.text.TextComponentTranslation;
-import net.minecraftforge.fml.common.registry.ForgeRegistries;
+import net.minecraft.util.IChatComponent;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChatComponentTranslation;
 import org.apache.logging.log4j.Level;
 
 class GuiListMobs extends VoxelMapSelectionList<GuiListMobs.MobItem> {
@@ -28,10 +25,10 @@ class GuiListMobs extends VoxelMapSelectionList<GuiListMobs.MobItem> {
     private final GuiMobs parentGui;
     private final RadarSettingsManager options;
 
-    static final ITextComponent ENABLED = new TextComponentTranslation("options.minimap.mobs.enabled");
-    static final ITextComponent DISABLED = new TextComponentTranslation("options.minimap.mobs.disabled");
-    static final ITextComponent TOOLTIP_ENABLE = new TextComponentTranslation("options.minimap.mobs.enableTooltip");
-    static final ITextComponent TOOLTIP_DISABLE = new TextComponentTranslation("options.minimap.mobs.disableTooltip");
+    static final IChatComponent ENABLED = new ChatComponentTranslation("options.minimap.mobs.enabled");
+    static final IChatComponent DISABLED = new ChatComponentTranslation("options.minimap.mobs.disabled");
+    static final IChatComponent TOOLTIP_ENABLE = new ChatComponentTranslation("options.minimap.mobs.enableTooltip");
+    static final IChatComponent TOOLTIP_DISABLE = new ChatComponentTranslation("options.minimap.mobs.disableTooltip");
 
     GuiListMobs(GuiMobs parentGui) {
         super(VoxelConstants.getMinecraft(), parentGui.getWidth(), parentGui.getHeight() - 110, 40, 18);
@@ -40,16 +37,16 @@ class GuiListMobs extends VoxelMapSelectionList<GuiListMobs.MobItem> {
         options = parentGui.options;
 
         mobs = new ArrayList<>();
-        ForgeRegistries.ENTITIES.getValuesCollection().forEach(entry -> {
+        EntityTypes.all().forEach(type -> {
             try {
-                if (EntityTypes.create(entry.getEntityClass(), VoxelConstants.getMinecraft().world) instanceof EntityLivingBase) {
-                    VoxelMapMobCategory category = VoxelMapMobCategory.forEntityType(entry.getEntityClass());
+                if (EntityTypes.create(type, VoxelConstants.getMinecraft().theWorld) instanceof EntityLivingBase) {
+                    VoxelMapMobCategory category = VoxelMapMobCategory.forEntityType(type);
                     if ((category == VoxelMapMobCategory.HOSTILE && options.showHostiles) || (category == VoxelMapMobCategory.NEUTRAL && options.showNeutrals)) {
-                        mobs.add(new MobItem(parentGui, entry.getEntityClass(), EntityTypes.getKey(entry.getEntityClass())));
+                        mobs.add(new MobItem(parentGui, type, EntityTypes.getKey(type)));
                     }
                 }
             } catch (Exception e) {
-                VoxelConstants.getLogger().log(Level.WARN, "GuiListMobs: Could not create entity of type " + entry.getRegistryName());
+                VoxelConstants.getLogger().log(Level.WARN, "GuiListMobs: Could not create entity of type " + EntityTypes.getKey(type));
             }
         });
 
@@ -68,10 +65,6 @@ class GuiListMobs extends VoxelMapSelectionList<GuiListMobs.MobItem> {
     @Override
     public void setSelected(MobItem entry) {
         super.setSelected(entry);
-        if (getSelected() != null) {
-            NarratorChatListener.INSTANCE.say(ChatType.SYSTEM, new TextComponentTranslation("narrator.select", getSelected().name));
-        }
-
         parentGui.setSelectedMob(entry.id);
     }
 
@@ -100,7 +93,7 @@ class GuiListMobs extends VoxelMapSelectionList<GuiListMobs.MobItem> {
         private final GuiMobs parentGui;
         private final Class<? extends Entity> type;
         private final ResourceLocation id;
-        private final ITextComponent name;
+        private final IChatComponent name;
         private final String nameString;
         private final VoxelMapMobCategory category;
         private final GuiIconButton mobIcon;
@@ -113,7 +106,7 @@ class GuiListMobs extends VoxelMapSelectionList<GuiListMobs.MobItem> {
 
             this.type = type;
             this.id = id;
-            name = new TextComponentString(EntityTypes.getDescription(type));
+            name = new ChatComponentText(EntityTypes.getDescription(type));
             nameString = name.getUnformattedText();
             category = VoxelMapMobCategory.forEntityType(type);
 

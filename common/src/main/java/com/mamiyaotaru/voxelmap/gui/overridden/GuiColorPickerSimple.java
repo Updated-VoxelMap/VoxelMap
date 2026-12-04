@@ -7,7 +7,7 @@ import net.minecraft.client.gui.FontRenderer;
 import com.mamiyaotaru.voxelmap.rendering.RenderPipelines;
 import net.minecraft.util.ResourceLocation;
 import com.mamiyaotaru.voxelmap.util.ARGB;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.MathHelper;
 
 public class GuiColorPickerSimple extends AbstractColorPicker {
     private static final int SLIDER_WIDTH = 14;
@@ -108,7 +108,7 @@ public class GuiColorPickerSimple extends AbstractColorPicker {
         VoxelMapGuiGraphics.blitFloat(graphics, RenderPipelines.GUI_TEXTURED, roundHandleTint, wheelHandleX - 4, wheelHandleY - 4, 8, 8, 0.0F, 1.0F, 0.0F, 1.0F, hsColor);
 
         // render texts
-        FontRenderer font = VoxelConstants.getMinecraft().fontRenderer;
+        FontRenderer font = VoxelConstants.getMinecraft().fontRendererObj;
         graphics.drawString(font, "H/S", wheelX - wheelRadius, wheelY + wheelRadius - 9, 0xFFFFFFFF);
         graphics.drawString(font, "V", sliderX - (SLIDER_WIDTH / 2) - font.getStringWidth("V") - 4, sliderY + wheelRadius - 9, 0xFFFFFFFF);
 
@@ -121,7 +121,7 @@ public class GuiColorPickerSimple extends AbstractColorPicker {
             // calculate v
             double dy = getValueSliderY() - mouseY;
 
-            v = (float) MathHelper.clamp((dy + wheelRadius) / (wheelRadius * 2.0), 0.0, 1.0);
+            v = (float) MathHelper.clamp_double((dy + wheelRadius) / (wheelRadius * 2.0), 0.0, 1.0);
         }
 
         if (pickingHueSat) {
@@ -131,8 +131,8 @@ public class GuiColorPickerSimple extends AbstractColorPicker {
             double degrees = Math.toDegrees(Math.atan2(dy, dx)) + 180.0F;
             double distance = Math.sqrt(dx * dx + dy * dy);
 
-            h = (float) MathHelper.clamp((degrees / 360.0F), 0.0, 1.0);
-            s = (float) MathHelper.clamp((distance / wheelRadius), 0.0, 1.0);
+            h = (float) MathHelper.clamp_double((degrees / 360.0F), 0.0, 1.0);
+            s = (float) MathHelper.clamp_double((distance / wheelRadius), 0.0, 1.0);
         }
 
         updateColor(Color.getHSBColor(h, s, v).getRGB());

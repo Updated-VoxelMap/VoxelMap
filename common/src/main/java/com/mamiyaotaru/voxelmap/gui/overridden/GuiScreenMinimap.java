@@ -14,8 +14,8 @@ import net.minecraft.client.shader.Framebuffer;
 import net.minecraft.client.shader.ShaderGroup;
 import net.minecraft.util.ChatAllowedCharacters;
 import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.text.ITextComponent;
-import net.minecraft.util.text.TextComponentString;
+import net.minecraft.util.IChatComponent;
+import net.minecraft.util.ChatComponentText;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
@@ -30,7 +30,7 @@ public class GuiScreenMinimap extends GuiScreen implements ContainerEventHandler
     private static int blurWidth;
     private static int blurHeight;
     private final List<Widget> renderables = new ArrayList<>();
-    protected final ITextComponent title;
+    protected final IChatComponent title;
     protected final List<GuiEventListener> children = new ArrayList<>();
     protected final List<AbstractWidget> buttons = new ArrayList<>();
     protected Minecraft minecraft;
@@ -41,13 +41,13 @@ public class GuiScreenMinimap extends GuiScreen implements ContainerEventHandler
     private double lastMouseX;
     private double lastMouseY;
 
-    protected GuiScreenMinimap() { this (new TextComponentString("")); }
+    protected GuiScreenMinimap() { this (new ChatComponentText("")); }
 
-    protected GuiScreenMinimap(ITextComponent title) {
+    protected GuiScreenMinimap(IChatComponent title) {
         this.title = title;
     }
 
-    public ITextComponent getTitle() {
+    public IChatComponent getTitle() {
         return this.title;
     }
 
@@ -59,7 +59,7 @@ public class GuiScreenMinimap extends GuiScreen implements ContainerEventHandler
     public void init(Minecraft minecraft, int width, int height) {
         renderables.clear();
         this.minecraft = minecraft;
-        this.font = minecraft.fontRenderer;
+        this.font = minecraft.fontRendererObj;
         this.width = width;
         this.height = height;
         this.buttons.clear();
@@ -90,7 +90,7 @@ public class GuiScreenMinimap extends GuiScreen implements ContainerEventHandler
     public void setWorldAndResolution(Minecraft mc, int width, int height) {
         this.mc = mc;
         this.itemRender = mc.getRenderItem();
-        this.fontRenderer = mc.fontRenderer;
+        this.fontRendererObj = mc.fontRendererObj;
         added();
         Keyboard.enableRepeatEvents(true);
         init(mc, width, height);
@@ -299,7 +299,7 @@ public class GuiScreenMinimap extends GuiScreen implements ContainerEventHandler
     }
 
     public void renderScreenBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        if (this.minecraft.world == null) {
+        if (this.minecraft.theWorld == null) {
             graphics.fillGradient(0, 0, this.width, this.height, 0xFF1C2129, 0xFF0B0D11);
         }
         renderBlurredBackground(delta);
@@ -337,7 +337,7 @@ public class GuiScreenMinimap extends GuiScreen implements ContainerEventHandler
         GlStateManager.matrixMode(GL11.GL_TEXTURE);
         GlStateManager.pushMatrix();
         GlStateManager.loadIdentity();
-        blur.render(partialTick);
+        blur.loadShaderGroup(partialTick);
         GlStateManager.popMatrix();
         GlStateManager.matrixMode(GL11.GL_MODELVIEW);
         target.bindFramebuffer(true);
@@ -354,7 +354,7 @@ public class GuiScreenMinimap extends GuiScreen implements ContainerEventHandler
         graphics.fillGradient(0, 0, this.width, this.height, 0xC0101010, 0xD0101010);
     }
 
-    public void renderTooltip(GuiGraphics graphics, ITextComponent text, int x, int y) {
+    public void renderTooltip(GuiGraphics graphics, IChatComponent text, int x, int y) {
         if (!(text != null && text.getUnformattedText() != null && !text.getUnformattedText().isEmpty())) {
             return;
         }

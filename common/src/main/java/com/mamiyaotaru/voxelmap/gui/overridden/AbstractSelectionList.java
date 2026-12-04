@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.MathHelper;
 
 public abstract class AbstractSelectionList<E extends AbstractSelectionList.Entry<E>> extends AbstractContainerEventHandler implements Widget {
     protected final Minecraft minecraft;
@@ -108,7 +108,7 @@ public abstract class AbstractSelectionList<E extends AbstractSelectionList.Entr
         int center = this.x0 + this.width / 2;
         int left = center - halfRow;
         int right = center + halfRow;
-        int relY = MathHelper.floor(mouseY - this.y0) - this.headerHeight + (int) this.getScrollAmount() - 4;
+        int relY = MathHelper.floor_double(mouseY - this.y0) - this.headerHeight + (int) this.getScrollAmount() - 4;
         int index = relY / this.itemHeight;
         return mouseX < this.getScrollbarPosition() && mouseX >= left && mouseX <= right && index >= 0 && relY >= 0 && index < this.getItemCount() ? this.children().get(index) : null;
     }
@@ -160,7 +160,7 @@ public abstract class AbstractSelectionList<E extends AbstractSelectionList.Entr
         if (maxScroll > 0) {
             GuiGraphics graphics = new GuiGraphics(pose);
             int barHeight = (int) ((float) ((this.y1 - this.y0) * (this.y1 - this.y0)) / this.getMaxPosition());
-            barHeight = MathHelper.clamp(barHeight, 32, this.y1 - this.y0 - 8);
+            barHeight = MathHelper.clamp_int(barHeight, 32, this.y1 - this.y0 - 8);
             int barTop = (int) this.getScrollAmount() * (this.y1 - this.y0 - barHeight) / maxScroll + this.y0;
             if (barTop < this.y0) {
                 barTop = this.y0;
@@ -198,7 +198,7 @@ public abstract class AbstractSelectionList<E extends AbstractSelectionList.Entr
     }
 
     public void setScrollAmount(double amount) {
-        this.scrollAmount = MathHelper.clamp(amount, 0.0, this.getMaxScroll());
+        this.scrollAmount = MathHelper.clamp_double(amount, 0.0, this.getMaxScroll());
     }
 
     public int getMaxScroll() {
@@ -254,7 +254,7 @@ public abstract class AbstractSelectionList<E extends AbstractSelectionList.Entr
             } else {
                 double max = Math.max(1, this.getMaxScroll());
                 int span = this.y1 - this.y0;
-                int bar = MathHelper.clamp((int) ((float) (span * span) / this.getMaxPosition()), 32, span - 8);
+                int bar = MathHelper.clamp_int((int) ((float) (span * span) / this.getMaxPosition()), 32, span - 8);
                 double factor = Math.max(1.0, max / (span - bar));
                 this.setScrollAmount(this.getScrollAmount() + dragY * factor);
             }
@@ -300,7 +300,7 @@ public abstract class AbstractSelectionList<E extends AbstractSelectionList.Entr
         if (!this.children().isEmpty()) {
             int index = this.children().indexOf(this.getSelected());
             while (true) {
-                int next = MathHelper.clamp(index + step, 0, this.getItemCount() - 1);
+                int next = MathHelper.clamp_int(index + step, 0, this.getItemCount() - 1);
                 if (index == next) {
                     break;
                 }

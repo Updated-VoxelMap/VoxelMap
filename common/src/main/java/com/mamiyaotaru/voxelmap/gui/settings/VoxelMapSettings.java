@@ -13,9 +13,9 @@ import com.mamiyaotaru.voxelmap.persistent.PersistentMapSettingsManager;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
-import net.minecraft.util.text.TextComponentTranslation;
-import net.minecraft.util.text.TextComponentString;
-import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.IChatComponent;
 
 public final class VoxelMapSettings {
     private VoxelMapSettings() {
@@ -112,11 +112,11 @@ public final class VoxelMapSettings {
                         slider("waypoints.distance", "options.minimap.waypoints.distance", map,
                                 () -> map.maxWaypointDisplayDistance < 0 ? 10050.0 : (double) map.maxWaypointDisplayDistance,
                                 value -> map.maxWaypointDisplayDistance = value > 10000 ? -1 : value.intValue(), 50, 10050, 50,
-                                value -> value > 10000 ? new TextComponentTranslation("options.minimap.waypoints.infinite") : new TextComponentString(value.intValue() + " m"),
+                                value -> value > 10000 ? new ChatComponentTranslation("options.minimap.waypoints.infinite") : new ChatComponentText(value.intValue() + " m"),
                                 () -> map.waypointsAllowed, requires("options.voxelmap.requires.waypoints"), 1),
                         slider("waypoints.scale", "options.minimap.waypoints.waypointSignScale", map, () -> (double) map.waypointSignScale,
                                 value -> map.waypointSignScale = value.floatValue(), 0.5, 1.5, 0.01,
-                                value -> new TextComponentString(String.format(Locale.ROOT, "%.2fx", value)),
+                                value -> new ChatComponentText(String.format(Locale.ROOT, "%.2fx", value)),
                                 () -> map.waypointsAllowed && map.showWaypointSigns, requires("options.voxelmap.requires.waypointSigns"), 1),
                         choice("waypoints.layout", "options.minimap.waypoints.signLayout", map, () -> map.waypointSignLayout,
                                 value -> map.waypointSignLayout = value, value(0, "options.off"),
@@ -170,9 +170,9 @@ public final class VoxelMapSettings {
                         dependentRadarToggle("radar.mobHelmets", "options.minimap.radar.showMobHelmets", radar, () -> radar.showMobHelmets, value -> radar.showMobHelmets = value, () -> radar.radarMode == 2 && (radar.showHostiles || radar.showNeutrals)),
                         dependentRadarToggle("radar.fullNames", "options.minimap.radar.showFullEntityNames", radar, () -> radar.showFullEntityNames, value -> radar.showFullEntityNames = value, () -> radar.radarMode == 2 && (radar.showHostiles || radar.showNeutrals)),
                         SettingsOption.action("radar.individualEntities", "options.voxelmap.radar.individualEntities", tooltip("radar.individualEntities"),
-                                new TextComponentTranslation("options.voxelmap.action.open"), openEntityTypeDialog,
+                                new ChatComponentTranslation("options.voxelmap.action.open"), openEntityTypeDialog,
                                 () -> radarEnabled(radar) && radar.radarMobsAllowed && (radar.showHostiles || radar.showNeutrals),
-                                () -> new TextComponentTranslation(!radar.radarAllowed || !radar.radarMobsAllowed
+                                () -> new ChatComponentTranslation(!radar.radarAllowed || !radar.radarMobsAllowed
                                         ? "options.voxelmap.managed.serverDisabled"
                                         : "options.voxelmap.requires.entityCategory"))),
                 group("options.voxelmap.group.iconDisplay",
@@ -183,14 +183,14 @@ public final class VoxelMapSettings {
     private static SettingsCategory worldMap(MapSettingsManager map, PersistentMapSettingsManager world) {
         return new SettingsCategory("worldmap", "options.voxelmap.category.worldmap", ImmutableList.of(
                 group("options.voxelmap.group.worldmapDisplay",
-                        persistentToggle("worldmap.coordinates", "options.worldmap.showCoordinates", world, EnumOptionsMinimap.SHOW_WORLDMAP_COORDS, () -> true, () -> new TextComponentString(""), 0),
+                        persistentToggle("worldmap.coordinates", "options.worldmap.showCoordinates", world, EnumOptionsMinimap.SHOW_WORLDMAP_COORDS, () -> true, () -> new ChatComponentText(""), 0),
                         persistentToggle("worldmap.waypoints", "options.worldmap.showWaypoints", world, EnumOptionsMinimap.SHOW_WAYPOINTS, () -> map.waypointsAllowed, serverDisabled(), 0),
                         persistentToggle("worldmap.names", "options.worldmap.showWaypointNames", world, EnumOptionsMinimap.SHOW_WAYPOINT_NAMES, () -> map.waypointsAllowed && world.showWaypoints, requires("options.voxelmap.requires.worldmapWaypoints"), 1),
                         persistentToggle("worldmap.distant", "options.worldmap.showDistantWaypoints", world, EnumOptionsMinimap.SHOW_DISTANT_WAYPOINTS, () -> map.waypointsAllowed && world.showWaypoints, requires("options.voxelmap.requires.worldmapWaypoints"), 1),
                         toggle("worldmap.otherDimension", "options.voxelmap.worldmap.otherDimension", map, () -> map.showOtherDimensionWaypoints, value -> map.showOtherDimensionWaypoints = value,
                                 () -> map.waypointsAllowed && world.showWaypoints, requires("options.voxelmap.requires.worldmapWaypoints"), 1),
                         toggle("worldmap.pathTrail", "options.voxelmap.worldmap.pathTrail", map, () -> map.pathTrail, value -> map.pathTrail = value),
-                        persistentToggle("worldmap.grid", "options.voxelmap.worldmap.grid", world, EnumOptionsMinimap.SHOW_WORLDMAP_GRID, () -> true, () -> new TextComponentString(""), 0),
+                        persistentToggle("worldmap.grid", "options.voxelmap.worldmap.grid", world, EnumOptionsMinimap.SHOW_WORLDMAP_GRID, () -> true, () -> new ChatComponentText(""), 0),
                         SettingsOption.choice("worldmap.nightLighting", "options.voxelmap.worldmap.nightLighting", tooltip("worldmap.nightLighting"),
                                 () -> world.realisticNight, value -> world.realisticNight = value,
                                 ImmutableList.of(value(false, "options.voxelmap.worldmap.nightLighting.moonlight"), value(true, "options.voxelmap.worldmap.nightLighting.realistic")))),
@@ -206,22 +206,22 @@ public final class VoxelMapSettings {
                         choice("worldmap.map3dTextured", "options.voxelmap.worldmap.map3dTextured", map, () -> map.map3dTextured, value -> map.map3dTextured = value,
                                 value(true, "options.voxelmap.worldmap.map3dTextured.textures"), value(false, "options.voxelmap.worldmap.map3dTextured.colors")),
                         slider("worldmap.map3dRadius", "options.voxelmap.worldmap.map3dRadius", map, () -> (double) map.map3dRadius, value -> map.map3dRadius = value.intValue(), 2, 16, 1,
-                                value -> new TextComponentTranslation("options.voxelmap.value.chunks", value.intValue()), () -> map.map3dAllowed, serverDisabled(), 0)),
+                                value -> new ChatComponentTranslation("options.voxelmap.value.chunks", value.intValue()), () -> map.map3dAllowed, serverDisabled(), 0)),
                 group("options.voxelmap.group.nether",
                         slider("worldmap.netherScale", "options.voxelmap.worldmap.netherScale", map,
                                 () -> map.netherScaleOverride(), value -> map.netherScale = value, 0, 64, 1,
-                                value -> value < 1 ? new TextComponentTranslation("options.voxelmap.value.auto") : new TextComponentString(String.format(Locale.ROOT, "1:%d", value.intValue())),
-                                () -> map.serverNetherScale == null, () -> new TextComponentTranslation("options.voxelmap.managed.server"), 0)),
+                                value -> value < 1 ? new ChatComponentTranslation("options.voxelmap.value.auto") : new ChatComponentText(String.format(Locale.ROOT, "1:%d", value.intValue())),
+                                () -> map.serverNetherScale == null, () -> new ChatComponentTranslation("options.voxelmap.managed.server"), 0)),
                 group("options.voxelmap.group.zoomCache",
                         SettingsOption.slider("worldmap.farthestZoom", "options.voxelmap.worldmap.farthestZoom", tooltip("worldmap.farthestZoom"),
                                 () -> (double) world.getFloatValue(EnumOptionsMinimap.MIN_ZOOM), value -> world.setFloatValue(EnumOptionsMinimap.MIN_ZOOM, PersistentMapSettingsManager.powerToSlider((int) Math.round(value))),
-                                PersistentMapSettingsManager.MIN_ZOOM_POWER, PersistentMapSettingsManager.MAX_ZOOM_POWER, 1, VoxelMapSettings::zoomLabel, () -> true, () -> new TextComponentString(""), 0),
+                                PersistentMapSettingsManager.MIN_ZOOM_POWER, PersistentMapSettingsManager.MAX_ZOOM_POWER, 1, VoxelMapSettings::zoomLabel, () -> true, () -> new ChatComponentText(""), 0),
                         SettingsOption.slider("worldmap.nearestZoom", "options.voxelmap.worldmap.nearestZoom", tooltip("worldmap.nearestZoom"),
                                 () -> (double) world.getFloatValue(EnumOptionsMinimap.MAX_ZOOM), value -> world.setFloatValue(EnumOptionsMinimap.MAX_ZOOM, PersistentMapSettingsManager.powerToSlider((int) Math.round(value))),
-                                PersistentMapSettingsManager.MIN_ZOOM_POWER, PersistentMapSettingsManager.MAX_ZOOM_POWER, 1, VoxelMapSettings::zoomLabel, () -> true, () -> new TextComponentString(""), 0),
+                                PersistentMapSettingsManager.MIN_ZOOM_POWER, PersistentMapSettingsManager.MAX_ZOOM_POWER, 1, VoxelMapSettings::zoomLabel, () -> true, () -> new ChatComponentText(""), 0),
                         SettingsOption.slider("worldmap.cache", "options.worldmap.cacheSize", tooltip("worldmap.cache"),
                                 () -> (double) world.getFloatValue(EnumOptionsMinimap.CACHE_SIZE), value -> world.setFloatValue(EnumOptionsMinimap.CACHE_SIZE, (float) (value / 5000.0)),
-                                30, 5000, 10, value -> new TextComponentTranslation("options.voxelmap.value.regions", value.intValue()), () -> true, () -> new TextComponentString(""), 0))));
+                                30, 5000, 10, value -> new ChatComponentTranslation("options.voxelmap.value.regions", value.intValue()), () -> true, () -> new ChatComponentText(""), 0))));
     }
 
     private static SettingsCategory advanced(VoxelMap voxelMap, MapSettingsManager map, RadarSettingsManager radar, Runnable openServerAliases) {
@@ -230,7 +230,7 @@ public final class VoxelMapSettings {
                         SettingsOption.text("advanced.dataName", "options.voxelmap.advanced.dataName", tooltip("advanced.dataName"),
                                 () -> voxelMap.getWaypointManager().getCurrentWorldName(), value -> { },
                                 () -> false,
-                                () -> new TextComponentTranslation(voxelMap.getWaypointManager().getServerWorldIdentity().isEmpty()
+                                () -> new ChatComponentTranslation(voxelMap.getWaypointManager().getServerWorldIdentity().isEmpty()
                                         ? "options.voxelmap.managed.dataNameLocal"
                                         : "options.voxelmap.managed.dataNameServer")),
                         SettingsOption.text("advanced.seed", "options.minimap.worldSeed", tooltip("advanced.seed"), voxelMap::getWorldSeed,
@@ -239,7 +239,7 @@ public final class VoxelMapSettings {
                                     voxelMap.getMap().forceFullRender(true);
                                 },
                                 VoxelMapSettings::isRemoteServerConnected,
-                                () -> new TextComponentTranslation(VoxelConstants.getMinecraft().isIntegratedServerRunning()
+                                () -> new ChatComponentTranslation(VoxelConstants.getMinecraft().isIntegratedServerRunning()
                                         ? "options.voxelmap.managed.singleplayerSeed"
                                         : "options.voxelmap.managed.multiplayerOnly")),
                         SettingsOption.text("advanced.teleport", "options.minimap.teleportCommand", tooltip("advanced.teleport"),
@@ -249,13 +249,13 @@ public final class VoxelMapSettings {
                                     map.markChanged();
                                 },
                                 () -> canEditServerValue(isRemoteServerConnected(), map.serverTeleportCommand != null),
-                                () -> new TextComponentTranslation(map.serverTeleportCommand != null
+                                () -> new ChatComponentTranslation(map.serverTeleportCommand != null
                                         ? "options.voxelmap.managed.server"
                                         : "options.voxelmap.managed.multiplayerOnly")),
                         SettingsOption.action("advanced.aliases", "options.voxelmap.advanced.aliases", tooltip("advanced.aliases"),
-                                new TextComponentTranslation("options.voxelmap.action.edit"), openServerAliases,
+                                new ChatComponentTranslation("options.voxelmap.action.edit"), openServerAliases,
                                 () -> canEditServerValue(isRemoteServerConnected(), serverIdentityProvided(voxelMap)),
-                                () -> new TextComponentTranslation(serverIdentityProvided(voxelMap)
+                                () -> new ChatComponentTranslation(serverIdentityProvided(voxelMap)
                                         ? "options.voxelmap.managed.dataNameServer"
                                         : "options.voxelmap.managed.multiplayerOnly"))),
                 group("options.voxelmap.group.interface",
@@ -270,8 +270,8 @@ public final class VoxelMapSettings {
 
     private static boolean isRemoteServerConnected() {
         return isRemoteServerConnected(
-                VoxelConstants.getMinecraft().world != null,
-                VoxelConstants.getMinecraft().getConnection() != null,
+                VoxelConstants.getMinecraft().theWorld != null,
+                VoxelConstants.getMinecraft().getNetHandler() != null,
                 VoxelConstants.getMinecraft().isIntegratedServerRunning());
     }
 
@@ -297,7 +297,7 @@ public final class VoxelMapSettings {
     }
 
     private static SettingsOption<Boolean> persistentToggle(String id, String key, PersistentMapSettingsManager manager, EnumOptionsMinimap option,
-            java.util.function.BooleanSupplier enabled, java.util.function.Supplier<ITextComponent> reason, int indentation) {
+            java.util.function.BooleanSupplier enabled, java.util.function.Supplier<IChatComponent> reason, int indentation) {
         return SettingsOption.toggle(id, key, tooltip(id), () -> manager.getBooleanValue(option), value -> {
             if (manager.getBooleanValue(option) != value)
                 manager.toggleBooleanValue(option);
@@ -305,16 +305,16 @@ public final class VoxelMapSettings {
     }
 
     private static SettingsOption<Boolean> toggle(String id, String key, MapSettingsManager manager, java.util.function.Supplier<Boolean> getter, Consumer<Boolean> setter) {
-        return toggle(id, key, manager, getter, setter, () -> true, () -> new TextComponentString(""), 0);
+        return toggle(id, key, manager, getter, setter, () -> true, () -> new ChatComponentText(""), 0);
     }
 
     private static SettingsOption<Boolean> toggle(String id, String key, MapSettingsManager manager, java.util.function.Supplier<Boolean> getter,
-            Consumer<Boolean> setter, java.util.function.BooleanSupplier enabled, java.util.function.Supplier<ITextComponent> reason, int indentation) {
+            Consumer<Boolean> setter, java.util.function.BooleanSupplier enabled, java.util.function.Supplier<IChatComponent> reason, int indentation) {
         return SettingsOption.toggle(id, key, tooltip(id), getter, value -> changed(manager, setter, value), enabled, reason, indentation);
     }
 
     private static SettingsOption<Boolean> toggle(String id, String key, RadarSettingsManager manager, java.util.function.Supplier<Boolean> getter,
-            Consumer<Boolean> setter, java.util.function.BooleanSupplier enabled, java.util.function.Supplier<ITextComponent> reason, int indentation) {
+            Consumer<Boolean> setter, java.util.function.BooleanSupplier enabled, java.util.function.Supplier<IChatComponent> reason, int indentation) {
         return SettingsOption.toggle(id, key, tooltip(id), getter, value -> {
             setter.accept(value);
             manager.markChanged();
@@ -323,7 +323,7 @@ public final class VoxelMapSettings {
 
     private static SettingsOption<Boolean> toggle(String id, String key, RadarSettingsManager manager, java.util.function.Supplier<Boolean> getter,
             Consumer<Boolean> setter) {
-        return toggle(id, key, manager, getter, setter, () -> true, () -> new TextComponentString(""), 0);
+        return toggle(id, key, manager, getter, setter, () -> true, () -> new ChatComponentText(""), 0);
     }
 
     @SafeVarargs
@@ -343,8 +343,8 @@ public final class VoxelMapSettings {
     }
 
     private static SettingsOption<Double> slider(String id, String key, MapSettingsManager manager, java.util.function.Supplier<Double> getter,
-            Consumer<Double> setter, double min, double max, double step, java.util.function.Function<Double, ITextComponent> formatter,
-            java.util.function.BooleanSupplier enabled, java.util.function.Supplier<ITextComponent> reason, int indentation) {
+            Consumer<Double> setter, double min, double max, double step, java.util.function.Function<Double, IChatComponent> formatter,
+            java.util.function.BooleanSupplier enabled, java.util.function.Supplier<IChatComponent> reason, int indentation) {
         return SettingsOption.slider(id, key, tooltip(id), getter, value -> changed(manager, setter, value), min, max, step, formatter, enabled, reason, indentation);
     }
 
@@ -353,27 +353,27 @@ public final class VoxelMapSettings {
     }
 
     private static <T> SettingsOption.Choice<T> value(T value, String key) {
-        return new SettingsOption.Choice<>(value, new TextComponentTranslation(key));
+        return new SettingsOption.Choice<>(value, new ChatComponentTranslation(key));
     }
 
     private static String tooltip(String id) {
         return "options.voxelmap." + id + ".tooltip";
     }
 
-    private static java.util.function.Supplier<ITextComponent> requires(String key) {
-        return () -> new TextComponentTranslation(key);
+    private static java.util.function.Supplier<IChatComponent> requires(String key) {
+        return () -> new ChatComponentTranslation(key);
     }
 
-    private static java.util.function.Supplier<ITextComponent> serverDisabled() {
+    private static java.util.function.Supplier<IChatComponent> serverDisabled() {
         return requires("options.voxelmap.managed.serverDisabled");
     }
 
-    private static ITextComponent countLabel(Double value) {
-        return value > 50 ? new TextComponentTranslation("options.voxelmap.value.all") : new TextComponentString(Integer.toString(value.intValue()));
+    private static IChatComponent countLabel(Double value) {
+        return value > 50 ? new ChatComponentTranslation("options.voxelmap.value.all") : new ChatComponentText(Integer.toString(value.intValue()));
     }
 
-    private static ITextComponent zoomLabel(Double power) {
-        return new TextComponentString(power < 0 ? String.format(Locale.ROOT, "1/%dx", 1 << -Math.round(power)) : String.format(Locale.ROOT, "%.3gx", Math.pow(2.0, power)));
+    private static IChatComponent zoomLabel(Double power) {
+        return new ChatComponentText(power < 0 ? String.format(Locale.ROOT, "1/%dx", 1 << -Math.round(power)) : String.format(Locale.ROOT, "%.3gx", Math.pow(2.0, power)));
     }
 
     private static <T> void changed(MapSettingsManager manager, Consumer<T> setter, T value) {

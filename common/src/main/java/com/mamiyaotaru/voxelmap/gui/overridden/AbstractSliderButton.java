@@ -4,15 +4,15 @@ import com.mamiyaotaru.voxelmap.legacy.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.SoundHandler;
 import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.MathHelper;
+import net.minecraft.util.IChatComponent;
 import org.lwjgl.input.Keyboard;
 
 public abstract class AbstractSliderButton extends AbstractWidget {
     private Tooltip tooltip;
     protected double value;
 
-    public AbstractSliderButton(int x, int y, int width, int height, ITextComponent message, double value) {
+    public AbstractSliderButton(int x, int y, int width, int height, IChatComponent message, double value) {
         super(x, y, width, height, message);
         this.value = value;
     }
@@ -96,7 +96,7 @@ public abstract class AbstractSliderButton extends AbstractWidget {
 
     private void setValue(double value) {
         double previous = this.value;
-        this.value = MathHelper.clamp(value, 0.0, 1.0);
+        this.value = MathHelper.clamp_double(value, 0.0, 1.0);
         if (previous != this.value) {
             this.applyValue();
         }

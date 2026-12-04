@@ -5,8 +5,8 @@ import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
 import com.mamiyaotaru.voxelmap.gui.overridden.Button;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.resources.I18n;
-import net.minecraft.util.text.TextComponentTranslation;
-import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.IChatComponent;
 
 public class GuiMinimapControls extends GuiScreenMinimap {
     protected String screenTitle = "Controls";
@@ -17,7 +17,7 @@ public class GuiMinimapControls extends GuiScreenMinimap {
     }
 
     public void init() {
-        this.addRenderableWidget(new Button.Builder(new TextComponentTranslation("gui.done"), button -> this.onClose()).bounds(this.getWidth() / 2 - 100, this.getHeight() - 26, 200, 20).build());
+        this.addRenderableWidget(new Button.Builder(new ChatComponentTranslation("gui.done"), button -> this.onClose()).bounds(this.getWidth() / 2 - 100, this.getHeight() - 26, 200, 20).build());
         this.screenTitle = I18n.format("key.category.voxelmap.controls.title");
 
         this.keymapList = new GuiListKeys(this);

@@ -2,69 +2,83 @@ package com.mamiyaotaru.voxelmap.tutorial;
 
 import com.mamiyaotaru.voxelmap.MapSettingsManager;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
-import net.minecraft.util.text.Style;
-import net.minecraft.util.text.TextFormatting;
+import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.toasts.TutorialToast;
-import net.minecraft.client.tutorial.Tutorial;
-import net.minecraft.client.tutorial.ITutorialStep;
-import net.minecraft.client.tutorial.TutorialSteps;
-import net.minecraft.util.text.TextComponentString;
-import net.minecraft.util.text.TextComponentTranslation;
-import net.minecraft.util.text.ITextComponent;
+import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.settings.GameSettings;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.ChatStyle;
+import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.IChatComponent;
 
-public final class OpenMapTutorialStep implements ITutorialStep {
+public final class OpenMapTutorialStep {
     private static final int DISPLAY_DELAY_TICKS = 5 * 20;
-    // private static final int DISPLAY_TIME_MILLISECONDS = 60 * 1000;
+    private static final int WIDTH = 160;
+    private static final int HEIGHT = 32;
+    private static final long SLIDE_MILLISECONDS = 600L;
+    private static OpenMapTutorialStep active;
 
-    private final Tutorial tutorial;
-    private TutorialToast toast;
     private int ticks;
+    private long shownAt = -1L;
 
-    public OpenMapTutorialStep(Tutorial tutorial) {
-        this.tutorial = tutorial;
+    private OpenMapTutorialStep() {
         ModTutorialSignals.reset();
     }
 
-    @Override
-    public void update() {
-        Minecraft minecraft = tutorial.getMinecraft();
-        if (minecraft.player == null || minecraft.world == null) {
+    public static void tick(Minecraft minecraft, boolean pending) {
+        if (!pending) {
+            active = null;
             return;
         }
+        if (minecraft.thePlayer == null || minecraft.theWorld == null) {
+            return;
+        }
+        if (active == null) {
+            active = new OpenMapTutorialStep();
+        }
+        active.update();
+    }
 
+    private void update() {
         ticks++;
         if (ticks == DISPLAY_DELAY_TICKS) {
-            showToast(minecraft);
+            shownAt = Minecraft.getSystemTime();
         }
 
         if (ModTutorialSignals.consumeMenuOpened()) {
-            complete();
+            VoxelConstants.getVoxelMapInstance().getMapOptions().completeWelcomeTutorial();
+            active = null;
         }
     }
 
-    private void showToast(Minecraft minecraft) {
+    public static void render(Minecraft minecraft) {
+        OpenMapTutorialStep step = active;
+        if (step == null || step.shownAt < 0L || minecraft.theWorld == null || minecraft.gameSettings.hideGUI) {
+            return;
+        }
+        ScaledResolution resolution = new ScaledResolution(minecraft);
+        minecraft.entityRenderer.setupOverlayRendering();
+        float slide = Math.min(1.0F, (Minecraft.getSystemTime() - step.shownAt) / (float) SLIDE_MILLISECONDS);
+        int x = resolution.getScaledWidth() - (int) (WIDTH * slide);
+        int y = 0;
+        GlStateManager.disableDepth();
+        GlStateManager.enableBlend();
+        Gui.drawRect(x, y, x + WIDTH, y + HEIGHT, 0xFF3F3F3F);
+        Gui.drawRect(x + 1, y + 1, x + WIDTH - 1, y + HEIGHT - 1, 0xFFF0F0F0);
+        FontRenderer font = minecraft.fontRendererObj;
         MapSettingsManager options = VoxelConstants.getVoxelMapInstance().getMapOptions();
-        ITextComponent keyName = new TextComponentString(options.keyBindMenu.getDisplayName()).setStyle(new Style().setColor(TextFormatting.YELLOW));
-        toast = new TutorialToast(
-                TutorialToast.Icons.RECIPE_BOOK,
-                new TextComponentTranslation("tutorial.voxelmap.open_menu.title"),
-                new TextComponentTranslation("tutorial.voxelmap.open_menu.description", keyName),
-                false);
-        minecraft.getToastGui().add(toast);
-    }
-
-    private void complete() {
-        VoxelConstants.getVoxelMapInstance().getMapOptions().completeWelcomeTutorial();
-        tutorial.setStep(TutorialSteps.NONE);
-    }
-
-    @Override
-    public void onStop() {
-        ModTutorialSignals.reset();
-        if (toast != null) {
-            toast.hide();
-            toast = null;
+        IChatComponent keyName = new ChatComponentText(GameSettings.getKeyDisplayString(options.keyBindMenu.getKeyCode())).setChatStyle(new ChatStyle().setColor(EnumChatFormatting.YELLOW));
+        String title = new ChatComponentTranslation("tutorial.voxelmap.open_menu.title").getFormattedText();
+        String description = new ChatComponentTranslation("tutorial.voxelmap.open_menu.description", keyName).getFormattedText();
+        font.drawString(title, x + 8, y + 7, 0xFF500050);
+        List<String> lines = font.listFormattedStringToWidth(description, WIDTH - 16);
+        if (!lines.isEmpty()) {
+            font.drawString(lines.get(0), x + 8, y + 18, 0xFF000000);
         }
+        GlStateManager.enableDepth();
     }
 }

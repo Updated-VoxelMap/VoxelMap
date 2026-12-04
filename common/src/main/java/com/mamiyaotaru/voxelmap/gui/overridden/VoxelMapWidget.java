@@ -2,12 +2,12 @@ package com.mamiyaotaru.voxelmap.gui.overridden;
 
 import com.mamiyaotaru.voxelmap.legacy.PoseStack;
 import java.util.function.Consumer;
-import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.IChatComponent;
 
 public abstract class VoxelMapWidget extends AbstractWidget {
     private Tooltip tooltip;
 
-    public VoxelMapWidget(int x, int y, int width, int height, ITextComponent message) {
+    public VoxelMapWidget(int x, int y, int width, int height, IChatComponent message) {
         super(x, y, width, height, message);
     }
 

@@ -1,14 +1,14 @@
 package com.mamiyaotaru.voxelmap.gui.overridden;
 
+import org.lwjgl.opengl.GL11;
 import com.mamiyaotaru.voxelmap.legacy.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.audio.SoundHandler;
 import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.init.SoundEvents;
 import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.MathHelper;
+import net.minecraft.util.IChatComponent;
 
 public abstract class AbstractWidget implements Widget, GuiEventListener {
     public static final ResourceLocation WIDGETS_LOCATION = new ResourceLocation("textures/gui/widgets.png");
@@ -16,14 +16,14 @@ public abstract class AbstractWidget implements Widget, GuiEventListener {
     protected int height;
     public int x;
     public int y;
-    private ITextComponent message;
+    private IChatComponent message;
     protected boolean isHovered;
     public boolean active = true;
     public boolean visible = true;
     protected float alpha = 1.0F;
     private boolean focused;
 
-    public AbstractWidget(int x, int y, int width, int height, ITextComponent message) {
+    public AbstractWidget(int x, int y, int width, int height, IChatComponent message) {
         this.x = x;
         this.y = y;
         this.width = width;
@@ -59,12 +59,12 @@ public abstract class AbstractWidget implements Widget, GuiEventListener {
         GlStateManager.color(1.0F, 1.0F, 1.0F, this.alpha);
         int image = this.getYImage(this.isHovered());
         GlStateManager.enableBlend();
-        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+        GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
         graphics.blit(WIDGETS_LOCATION, this.x, this.y, 0, 46 + image * 20, this.width / 2, this.height, 256, 256);
         graphics.blit(WIDGETS_LOCATION, this.x + this.width / 2, this.y, 200 - this.width / 2, 46 + image * 20, this.width / 2, this.height, 256, 256);
         this.renderBg(pose, minecraft, mouseX, mouseY);
         int color = this.active ? 0xFFFFFF : 0xA0A0A0;
-        graphics.drawCenteredString(minecraft.fontRenderer, this.getMessage(), this.x + this.width / 2, this.y + (this.height - 8) / 2, color | MathHelper.ceil(this.alpha * 255.0F) << 24);
+        graphics.drawCenteredString(minecraft.fontRendererObj, this.getMessage(), this.x + this.width / 2, this.y + (this.height - 8) / 2, color | MathHelper.ceiling_float_int(this.alpha * 255.0F) << 24);
     }
 
     protected void renderBg(PoseStack pose, Minecraft minecraft, int mouseX, int mouseY) {
@@ -138,7 +138,7 @@ public abstract class AbstractWidget implements Widget, GuiEventListener {
     }
 
     public void playDownSound(SoundHandler soundManager) {
-        soundManager.playSound(PositionedSoundRecord.getMasterRecord(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        soundManager.playSound(PositionedSoundRecord.create(new net.minecraft.util.ResourceLocation("gui.button.press"), 1.0F));
     }
 
     public int getWidth() {
@@ -153,11 +153,11 @@ public abstract class AbstractWidget implements Widget, GuiEventListener {
         this.alpha = alpha;
     }
 
-    public void setMessage(ITextComponent message) {
+    public void setMessage(IChatComponent message) {
         this.message = message;
     }
 
-    public ITextComponent getMessage() {
+    public IChatComponent getMessage() {
         return this.message;
     }
 

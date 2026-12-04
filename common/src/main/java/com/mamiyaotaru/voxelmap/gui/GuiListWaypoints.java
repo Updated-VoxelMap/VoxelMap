@@ -13,13 +13,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Iterator;
-import net.minecraft.client.gui.chat.NarratorChatListener;
-import net.minecraft.util.text.ChatType;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
 import com.mamiyaotaru.voxelmap.gui.overridden.VoxelMapSelectionList;
-import net.minecraft.util.text.TextComponentTranslation;
-import net.minecraft.util.text.TextComponentString;
-import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.IChatComponent;
 import net.minecraft.util.ResourceLocation;
 
 class GuiListWaypoints extends VoxelMapSelectionList<GuiListWaypoints.WaypointItem> {
@@ -31,10 +29,10 @@ class GuiListWaypoints extends VoxelMapSelectionList<GuiListWaypoints.WaypointIt
     private String filterString = "";
     private final TextureAtlas textureAtlas;
 
-    private static final ITextComponent TOOLTIP_ENABLE = new TextComponentTranslation("minimap.waypoints.enableTooltip");
-    private static final ITextComponent TOOLTIP_DISABLE = new TextComponentTranslation("minimap.waypoints.disableTooltip");
-    private static final ITextComponent TOOLTIP_HIGHLIGHT = new TextComponentTranslation("minimap.waypoints.highlightTooltip");
-    private static final ITextComponent TOOLTIP_UNHIGHLIGHT = new TextComponentTranslation("minimap.waypoints.removeHighlightTooltip");
+    private static final IChatComponent TOOLTIP_ENABLE = new ChatComponentTranslation("minimap.waypoints.enableTooltip");
+    private static final IChatComponent TOOLTIP_DISABLE = new ChatComponentTranslation("minimap.waypoints.disableTooltip");
+    private static final IChatComponent TOOLTIP_HIGHLIGHT = new ChatComponentTranslation("minimap.waypoints.highlightTooltip");
+    private static final IChatComponent TOOLTIP_UNHIGHLIGHT = new ChatComponentTranslation("minimap.waypoints.removeHighlightTooltip");
 
     GuiListWaypoints(GuiWaypoints parentGui) {
         super(VoxelConstants.getMinecraft(), parentGui.getWidth(), parentGui.getHeight() - 140, 54, 18);
@@ -56,9 +54,6 @@ class GuiListWaypoints extends VoxelMapSelectionList<GuiListWaypoints.WaypointIt
     @Override
     public void setSelected(WaypointItem entry) {
         super.setSelected(entry);
-        if (getSelected() != null) {
-            NarratorChatListener.INSTANCE.say(ChatType.SYSTEM, new TextComponentTranslation("narrator.select", getSelected().waypoint.name));
-        }
 
         parentGui.setSelectedWaypoint(entry.waypoint);
     }
@@ -157,7 +152,7 @@ class GuiListWaypoints extends VoxelMapSelectionList<GuiListWaypoints.WaypointIt
                 parentGui.setTooltip(waypoint.enabled ? GuiListWaypoints.TOOLTIP_DISABLE : GuiListWaypoints.TOOLTIP_ENABLE);
 
             } else if (mouseX >= getX() && mouseX <= getX() + getWidth() && mouseY >= getY() && mouseY <= getY() + getHeight()) {
-                parentGui.setTooltip(new TextComponentString("X: " + waypoint.getX() + ", Y: " + waypoint.getY() + ", Z: " + waypoint.getZ()));
+                parentGui.setTooltip(new ChatComponentText("X: " + waypoint.getX() + ", Y: " + waypoint.getY() + ", Z: " + waypoint.getZ()));
 
             }
         }

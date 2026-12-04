@@ -7,8 +7,8 @@ import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
 import com.mamiyaotaru.voxelmap.gui.overridden.Button;
 import com.mamiyaotaru.voxelmap.gui.overridden.ConfirmScreen;
 import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.util.text.TextComponentTranslation;
-import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.IChatComponent;
 
 public class GuiDataMigration extends GuiScreenMinimap {
     public enum Choice {
@@ -17,13 +17,13 @@ public class GuiDataMigration extends GuiScreenMinimap {
         DELETE
     }
 
-    private final ITextComponent titleText;
-    private final ITextComponent descriptionText;
+    private final IChatComponent titleText;
+    private final IChatComponent descriptionText;
     private final Consumer<Choice> onChoice;
     private final Runnable onCancel;
     private final boolean showKeepLegacy;
 
-    public GuiDataMigration(GuiScreen parent, ITextComponent titleText, ITextComponent descriptionText, boolean showKeepLegacy, Consumer<Choice> onChoice, Runnable onCancel) {
+    public GuiDataMigration(GuiScreen parent, IChatComponent titleText, IChatComponent descriptionText, boolean showKeepLegacy, Consumer<Choice> onChoice, Runnable onCancel) {
         this.lastScreen = parent;
         this.titleText = titleText;
         this.descriptionText = descriptionText;
@@ -39,33 +39,33 @@ public class GuiDataMigration extends GuiScreenMinimap {
         int buttonY = this.getHeight() / 2;
 
         int offset = 0;
-        this.addRenderableWidget(new Button.Builder(new TextComponentTranslation("voxelmap.migration.option.copy"), button -> this.onChoice.accept(Choice.COPY))
+        this.addRenderableWidget(new Button.Builder(new ChatComponentTranslation("voxelmap.migration.option.copy"), button -> this.onChoice.accept(Choice.COPY))
                 .bounds(centerX - 155, buttonY + offset, 310, 20).build());
         offset += 24;
 
         if (this.showKeepLegacy) {
-            this.addRenderableWidget(new Button.Builder(new TextComponentTranslation("voxelmap.migration.option.keepLegacy"), button -> this.onChoice.accept(Choice.KEEP_LEGACY))
+            this.addRenderableWidget(new Button.Builder(new ChatComponentTranslation("voxelmap.migration.option.keepLegacy"), button -> this.onChoice.accept(Choice.KEEP_LEGACY))
                     .bounds(centerX - 155, buttonY + offset, 310, 20).build());
             offset += 24;
         }
 
-        this.addRenderableWidget(new Button.Builder(new TextComponentTranslation("voxelmap.migration.option.delete"), button -> this.confirmDelete())
+        this.addRenderableWidget(new Button.Builder(new ChatComponentTranslation("voxelmap.migration.option.delete"), button -> this.confirmDelete())
                 .bounds(centerX - 155, buttonY + offset, 310, 20).build());
 
-        this.addRenderableWidget(new Button.Builder(new TextComponentTranslation("gui.cancel"), button -> this.onClose())
+        this.addRenderableWidget(new Button.Builder(new ChatComponentTranslation("gui.cancel"), button -> this.onClose())
                 .bounds(centerX - 100, this.getHeight() - 30, 200, 20).build());
     }
 
     private void confirmDelete() {
-        ITextComponent title = new TextComponentTranslation("voxelmap.migration.deleteConfirm.title");
-        ITextComponent explanation = new TextComponentTranslation("voxelmap.migration.deleteConfirm.text");
+        IChatComponent title = new ChatComponentTranslation("voxelmap.migration.deleteConfirm.title");
+        IChatComponent explanation = new ChatComponentTranslation("voxelmap.migration.deleteConfirm.text");
         ConfirmScreen confirmScreen = new ConfirmScreen(confirmed -> {
             if (confirmed) {
                 this.onChoice.accept(Choice.DELETE);
             } else {
                 VoxelConstants.getMinecraft().displayGuiScreen(this);
             }
-        }, title, explanation, new TextComponentTranslation("selectServer.deleteButton"), new TextComponentTranslation("gui.cancel"));
+        }, title, explanation, new ChatComponentTranslation("selectServer.deleteButton"), new ChatComponentTranslation("gui.cancel"));
         VoxelConstants.getMinecraft().displayGuiScreen(confirmScreen);
     }
 

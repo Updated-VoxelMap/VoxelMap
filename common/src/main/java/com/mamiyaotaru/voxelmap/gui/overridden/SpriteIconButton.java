@@ -4,7 +4,7 @@ import com.mamiyaotaru.voxelmap.rendering.GuiSprites;
 import com.mamiyaotaru.voxelmap.rendering.RenderPipelines;
 import com.mamiyaotaru.voxelmap.rendering.VoxelMapGuiGraphics;
 import net.minecraft.client.gui.FontRenderer;
-import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.IChatComponent;
 import net.minecraft.util.ResourceLocation;
 
 public class SpriteIconButton extends Button {
@@ -12,14 +12,14 @@ public class SpriteIconButton extends Button {
     private final int spriteWidth;
     private final int spriteHeight;
 
-    private SpriteIconButton(int width, int height, ITextComponent message, OnPress onPress, ResourceLocation sprite, int spriteWidth, int spriteHeight) {
+    private SpriteIconButton(int width, int height, IChatComponent message, OnPress onPress, ResourceLocation sprite, int spriteWidth, int spriteHeight) {
         super(0, 0, width, height, message, onPress, DEFAULT_NARRATION);
         this.sprite = sprite;
         this.spriteWidth = spriteWidth;
         this.spriteHeight = spriteHeight;
     }
 
-    public static Builder builder(ITextComponent message, OnPress onPress, boolean iconOnly) {
+    public static Builder builder(IChatComponent message, OnPress onPress, boolean iconOnly) {
         return new Builder(message, onPress);
     }
 
@@ -43,7 +43,7 @@ public class SpriteIconButton extends Button {
     }
 
     public static class Builder {
-        private final ITextComponent message;
+        private final IChatComponent message;
         private final OnPress onPress;
         private ResourceLocation sprite;
         private int spriteWidth;
@@ -51,7 +51,7 @@ public class SpriteIconButton extends Button {
         private int width = 150;
         private int height = 20;
 
-        private Builder(ITextComponent message, OnPress onPress) {
+        private Builder(IChatComponent message, OnPress onPress) {
             this.message = message;
             this.onPress = onPress;
         }

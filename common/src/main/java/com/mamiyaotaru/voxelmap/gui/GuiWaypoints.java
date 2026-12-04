@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.gui;
 
+import com.mamiyaotaru.voxelmap.legacy.DimensionType;
 import org.lwjgl.input.Keyboard;
 import com.mamiyaotaru.voxelmap.util.DimensionScale;
 import com.mamiyaotaru.voxelmap.MapSettingsManager;
@@ -20,14 +21,14 @@ import com.mamiyaotaru.voxelmap.gui.overridden.ConfirmScreen;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.server.integrated.IntegratedServer;
-import net.minecraft.util.text.TextComponentTranslation;
-import net.minecraft.util.text.TextComponentString;
-import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.IChatComponent;
 
 public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
     protected final MapSettingsManager options;
     protected final WaypointManager waypointManager;
-    protected ITextComponent screenTitle;
+    protected IChatComponent screenTitle;
     private GuiListWaypoints waypointList;
     private Button buttonEdit;
     private boolean editClicked;
@@ -42,7 +43,7 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
     private Button buttonSortColor;
     protected EditBox filter;
     private boolean addClicked;
-    private ITextComponent tooltip;
+    private IChatComponent tooltip;
     static boolean showDeaths = true;
     private Button buttonDeaths;
     protected Waypoint selectedWaypoint;
@@ -67,17 +68,17 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
     public void init() {
         String filterValue = filter == null ? "" : filter.getValue();
 
-        screenTitle = new TextComponentTranslation("minimap.waypoints.title");
+        screenTitle = new ChatComponentTranslation("minimap.waypoints.title");
         waypointList = new GuiListWaypoints(this);
 
         addRenderableWidget(waypointList);
-        addRenderableWidget(buttonSortName = new Button.Builder(new TextComponentTranslation("minimap.waypoints.sortByName"), button -> sortClicked(2)).bounds(getWidth() / 2 - 154, 34, 77, 20).build());
-        addRenderableWidget(buttonSortDistance = new Button.Builder(new TextComponentTranslation("minimap.waypoints.sortByDistance"), button -> sortClicked(3)).bounds(getWidth() / 2 - 77, 34, 77, 20).build());
-        addRenderableWidget(buttonSortCreated = new Button.Builder(new TextComponentTranslation("minimap.waypoints.sortByCreated"), button -> sortClicked(1)).bounds(getWidth() / 2, 34, 77, 20).build());
-        addRenderableWidget(buttonSortColor = new Button.Builder(new TextComponentTranslation("minimap.waypoints.sortByColor"), button -> sortClicked(4)).bounds(getWidth() / 2 + 77, 34, 77, 20).build());
+        addRenderableWidget(buttonSortName = new Button.Builder(new ChatComponentTranslation("minimap.waypoints.sortByName"), button -> sortClicked(2)).bounds(getWidth() / 2 - 154, 34, 77, 20).build());
+        addRenderableWidget(buttonSortDistance = new Button.Builder(new ChatComponentTranslation("minimap.waypoints.sortByDistance"), button -> sortClicked(3)).bounds(getWidth() / 2 - 77, 34, 77, 20).build());
+        addRenderableWidget(buttonSortCreated = new Button.Builder(new ChatComponentTranslation("minimap.waypoints.sortByCreated"), button -> sortClicked(1)).bounds(getWidth() / 2, 34, 77, 20).build());
+        addRenderableWidget(buttonSortColor = new Button.Builder(new ChatComponentTranslation("minimap.waypoints.sortByColor"), button -> sortClicked(4)).bounds(getWidth() / 2 + 77, 34, 77, 20).build());
 
         int filterStringWidth = getFont().getStringWidth(I18n.format("minimap.waypoints.filter") + ":");
-        filter = new EditBox(getFont(), getWidth() / 2 - 153 + filterStringWidth + 5, getHeight() - 78, 305 - filterStringWidth - 5 - 82, 20, new TextComponentString(""));
+        filter = new EditBox(getFont(), getWidth() / 2 - 153 + filterStringWidth + 5, getHeight() - 78, 305 - filterStringWidth - 5 - 82, 20, new ChatComponentText(""));
         filter.setMaxLength(35);
         filter.setResponder(this::filterUpdated);
         filter.setValue(filterValue);
@@ -89,14 +90,14 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
             waypointList.updateFilter(filter.getValue().toLowerCase());
         }).bounds(getWidth() / 2 + 154 - 78, getHeight() - 78, 78, 20).build());
         setFocused(filter);
-        addRenderableWidget(new Button.Builder(new TextComponentTranslation("minimap.waypoints.add"), button -> addWaypoint()).bounds(getWidth() / 2 - 154, getHeight() - 50, 74, 20).build());
-        addRenderableWidget(buttonEdit = new Button.Builder(new TextComponentTranslation("selectServer.edit"), button -> editWaypoint(selectedWaypoint)).bounds(getWidth() / 2 - 76, getHeight() - 50, 74, 20).build());
-        addRenderableWidget(buttonDelete = new Button.Builder(new TextComponentTranslation("selectServer.delete"), button -> deleteClicked()).bounds(getWidth() / 2 + 2, getHeight() - 50, 74, 20).build());
-        addRenderableWidget(buttonHighlight = new Button.Builder(new TextComponentTranslation("minimap.waypoints.highlight"), button -> setHighlightedWaypoint()).bounds(getWidth() / 2 + 80, getHeight() - 50, 74, 20).build());
-        addRenderableWidget(buttonTeleport = new Button.Builder(new TextComponentTranslation("minimap.waypoints.teleportTo"), button -> teleportClicked()).bounds(getWidth() / 2 - 154, getHeight() - 26, 74, 20).build());
-        addRenderableWidget(buttonShare = new Button.Builder(new TextComponentTranslation("minimap.waypoints.share"), button -> CommandUtils.sendWaypoint(selectedWaypoint)).bounds(getWidth() / 2 - 76, getHeight() - 26, 74, 20).build());
-        addRenderableWidget(new Button.Builder(new TextComponentTranslation("menu.options"), button -> VoxelConstants.getMinecraft().displayGuiScreen(new GuiMinimapOptions(this, "waypoints"))).bounds(getWidth() / 2 + 2, getHeight() - 26, 74, 20).build());
-        addRenderableWidget(new Button.Builder(new TextComponentTranslation("gui.done"), button -> onClose()).bounds(getWidth() / 2 + 80, getHeight() - 26, 74, 20).build());
+        addRenderableWidget(new Button.Builder(new ChatComponentTranslation("minimap.waypoints.add"), button -> addWaypoint()).bounds(getWidth() / 2 - 154, getHeight() - 50, 74, 20).build());
+        addRenderableWidget(buttonEdit = new Button.Builder(new ChatComponentTranslation("selectServer.edit"), button -> editWaypoint(selectedWaypoint)).bounds(getWidth() / 2 - 76, getHeight() - 50, 74, 20).build());
+        addRenderableWidget(buttonDelete = new Button.Builder(new ChatComponentTranslation("selectServer.delete"), button -> deleteClicked()).bounds(getWidth() / 2 + 2, getHeight() - 50, 74, 20).build());
+        addRenderableWidget(buttonHighlight = new Button.Builder(new ChatComponentTranslation("minimap.waypoints.highlight"), button -> setHighlightedWaypoint()).bounds(getWidth() / 2 + 80, getHeight() - 50, 74, 20).build());
+        addRenderableWidget(buttonTeleport = new Button.Builder(new ChatComponentTranslation("minimap.waypoints.teleportTo"), button -> teleportClicked()).bounds(getWidth() / 2 - 154, getHeight() - 26, 74, 20).build());
+        addRenderableWidget(buttonShare = new Button.Builder(new ChatComponentTranslation("minimap.waypoints.share"), button -> CommandUtils.sendWaypoint(selectedWaypoint)).bounds(getWidth() / 2 - 76, getHeight() - 26, 74, 20).build());
+        addRenderableWidget(new Button.Builder(new ChatComponentTranslation("menu.options"), button -> VoxelConstants.getMinecraft().displayGuiScreen(new GuiMinimapOptions(this, "waypoints"))).bounds(getWidth() / 2 + 2, getHeight() - 26, 74, 20).build());
+        addRenderableWidget(new Button.Builder(new ChatComponentTranslation("gui.done"), button -> onClose()).bounds(getWidth() / 2 + 80, getHeight() - 26, 74, 20).build());
 
         boolean isSomethingSelected = selectedWaypoint != null;
         buttonEdit.active = isSomethingSelected;
@@ -108,8 +109,8 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
         sort();
     }
 
-    private static ITextComponent deathsLabel() {
-        return new TextComponentTranslation("minimap.waypoints.deathsFilter", new TextComponentTranslation(showDeaths ? "options.on" : "options.off"));
+    private static IChatComponent deathsLabel() {
+        return new ChatComponentTranslation("minimap.waypoints.deathsFilter", new ChatComponentTranslation(showDeaths ? "options.on" : "options.off"));
     }
 
     private void sort() {
@@ -119,27 +120,27 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
         String arrow = ascending ? "↑" : "↓";
 
         if (sortKey == 1) {
-            buttonSortCreated.setMessage(new TextComponentString(arrow + " " + I18n.format("minimap.waypoints.sortByCreated") + " " + arrow));
+            buttonSortCreated.setMessage(new ChatComponentText(arrow + " " + I18n.format("minimap.waypoints.sortByCreated") + " " + arrow));
         } else {
-            buttonSortCreated.setMessage(new TextComponentTranslation("minimap.waypoints.sortByCreated"));
+            buttonSortCreated.setMessage(new ChatComponentTranslation("minimap.waypoints.sortByCreated"));
         }
 
         if (sortKey == 2) {
-            buttonSortName.setMessage(new TextComponentString(arrow + " " + I18n.format("minimap.waypoints.sortByName") + " " + arrow));
+            buttonSortName.setMessage(new ChatComponentText(arrow + " " + I18n.format("minimap.waypoints.sortByName") + " " + arrow));
         } else {
-            buttonSortName.setMessage(new TextComponentTranslation("minimap.waypoints.sortByName"));
+            buttonSortName.setMessage(new ChatComponentTranslation("minimap.waypoints.sortByName"));
         }
 
         if (sortKey == 3) {
-            buttonSortDistance.setMessage(new TextComponentString(arrow + " " + I18n.format("minimap.waypoints.sortByDistance") + " " + arrow));
+            buttonSortDistance.setMessage(new ChatComponentText(arrow + " " + I18n.format("minimap.waypoints.sortByDistance") + " " + arrow));
         } else {
-            buttonSortDistance.setMessage(new TextComponentTranslation("minimap.waypoints.sortByDistance"));
+            buttonSortDistance.setMessage(new ChatComponentTranslation("minimap.waypoints.sortByDistance"));
         }
 
         if (sortKey == 4) {
-            buttonSortColor.setMessage(new TextComponentString(arrow + " " + I18n.format("minimap.waypoints.sortByColor") + " " + arrow));
+            buttonSortColor.setMessage(new ChatComponentText(arrow + " " + I18n.format("minimap.waypoints.sortByColor") + " " + arrow));
         } else {
-            buttonSortColor.setMessage(new TextComponentTranslation("minimap.waypoints.sortByColor"));
+            buttonSortColor.setMessage(new ChatComponentTranslation("minimap.waypoints.sortByColor"));
         }
     }
 
@@ -148,19 +149,19 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
         if (waypointName != null) {
             deleteClicked = true;
 
-            ITextComponent title = new TextComponentTranslation("minimap.waypoints.deleteConfirm");
-            ITextComponent explanation = new TextComponentTranslation("selectServer.deleteWarning", waypointName);
-            ITextComponent affirm = new TextComponentTranslation("selectServer.deleteButton");
-            ITextComponent deny = new TextComponentTranslation("gui.cancel");
+            IChatComponent title = new ChatComponentTranslation("minimap.waypoints.deleteConfirm");
+            IChatComponent explanation = new ChatComponentTranslation("selectServer.deleteWarning", waypointName);
+            IChatComponent affirm = new ChatComponentTranslation("selectServer.deleteButton");
+            IChatComponent deny = new ChatComponentTranslation("gui.cancel");
 
             VoxelConstants.getMinecraft().displayGuiScreen(new ConfirmScreen(this, title, explanation, affirm, deny));
         }
     }
 
     private void teleportClicked() {
-        boolean hasCeiling = VoxelConstants.getPlayer().world.provider.isNether();
+        boolean hasCeiling = VoxelConstants.getPlayer().worldObj.provider.doesWaterVaporize();
         int minY = 0;
-        int maxY = (VoxelConstants.getPlayer().world.getHeight() - 1);
+        int maxY = (VoxelConstants.getPlayer().worldObj.getHeight() - 1);
         int targetY = selectedWaypoint.getY() > minY ? selectedWaypoint.getY() : (!hasCeiling ? maxY : 64);
 
         VoxelConstants.playerRunTeleportCommand(selectedWaypoint.getX(), targetY, selectedWaypoint.getZ());
@@ -222,7 +223,7 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
         buttonEdit.active = isSomethingSelected;
         buttonDelete.active = isSomethingSelected;
         buttonHighlight.active = isSomethingSelected;
-        buttonHighlight.setMessage(new TextComponentTranslation(isSomethingSelected && selectedWaypoint == highlightedWaypoint ? "minimap.waypoints.removeHighlight" : "minimap.waypoints.highlight"));
+        buttonHighlight.setMessage(new ChatComponentTranslation(isSomethingSelected && selectedWaypoint == highlightedWaypoint ? "minimap.waypoints.removeHighlight" : "minimap.waypoints.highlight"));
         buttonShare.active = isSomethingSelected;
         buttonTeleport.active = isSomethingSelected && canTeleport();
     }
@@ -232,7 +233,7 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
         highlightedWaypoint = waypointManager.getHighlightedWaypoint();
 
         boolean isSomethingSelected = selectedWaypoint != null;
-        buttonHighlight.setMessage(new TextComponentTranslation(isSomethingSelected && selectedWaypoint == highlightedWaypoint ? "minimap.waypoints.removeHighlight" : "minimap.waypoints.highlight"));
+        buttonHighlight.setMessage(new ChatComponentTranslation(isSomethingSelected && selectedWaypoint == highlightedWaypoint ? "minimap.waypoints.removeHighlight" : "minimap.waypoints.highlight"));
     }
 
     protected void editWaypoint(Waypoint waypoint) {
@@ -256,9 +257,9 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
         }
 
         TreeSet<DimensionContainer> dimensions = new TreeSet<>();
-        dimensions.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().world));
+        dimensions.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().worldObj));
 
-        double dimensionScale = DimensionScale.of(VoxelConstants.getPlayer().world.provider.getDimensionType());
+        double dimensionScale = DimensionScale.of(DimensionType.of(VoxelConstants.getPlayer().worldObj.provider));
         int scaledX = (int) (GameVariableAccessShim.xCoord() * dimensionScale);
         int scaledZ = (int) (GameVariableAccessShim.zCoord() * dimensionScale);
         int scaledY = (int) (GameVariableAccessShim.yCoord() * 1.0F);
@@ -311,7 +312,7 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
         return super.charTyped(codePoint, modifiers);
     }
 
-    protected void setTooltip(ITextComponent tooltip) {
+    protected void setTooltip(IChatComponent tooltip) {
         this.tooltip = tooltip;
     }
 
@@ -323,9 +324,9 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
         }
 
         try {
-            return integratedServer.get().getPlayerList().canSendCommands(VoxelConstants.getPlayer().getGameProfile());
+            return integratedServer.get().getConfigurationManager().canSendCommands(VoxelConstants.getPlayer().getGameProfile());
         } catch (RuntimeException exception) {
-            return integratedServer.get().worlds[0].getWorldInfo().areCommandsAllowed();
+            return integratedServer.get().worldServers[0].getWorldInfo().areCommandsAllowed();
         }
     }
 

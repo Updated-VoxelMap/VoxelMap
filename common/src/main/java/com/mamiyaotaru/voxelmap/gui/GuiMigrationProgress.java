@@ -3,14 +3,14 @@ package com.mamiyaotaru.voxelmap.gui;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiScreenMinimap;
 import com.mamiyaotaru.voxelmap.persistent.VoxelMapMigration;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
-import net.minecraft.util.text.TextComponentTranslation;
-import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.IChatComponent;
 
 public class GuiMigrationProgress extends GuiScreenMinimap {
-    private final ITextComponent titleText;
+    private final IChatComponent titleText;
     private final VoxelMapMigration.Progress progress;
 
-    public GuiMigrationProgress(ITextComponent titleText, VoxelMapMigration.Progress progress) {
+    public GuiMigrationProgress(IChatComponent titleText, VoxelMapMigration.Progress progress) {
         this.titleText = titleText;
         this.progress = progress;
     }
@@ -51,7 +51,7 @@ public class GuiMigrationProgress extends GuiScreenMinimap {
         graphics.fill(barX, barY, barX + (int) (barWidth * fraction), barY + barHeight, 0xFF4CAF50);
 
         String status = this.progress.copiedFiles.get() + " / " + this.progress.totalFiles + " "
-                + new TextComponentTranslation("voxelmap.migration.progress.files").getUnformattedText()
+                + new ChatComponentTranslation("voxelmap.migration.progress.files").getUnformattedText()
                 + "  (" + humanBytes(copied) + " / " + humanBytes(total) + ")";
         graphics.drawCenteredString(this.getFont(), status, centerX, barY + barHeight + 8, 0xFFA0A0A0);
 

@@ -11,13 +11,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.client.renderer.BufferBuilder;
+import net.minecraft.client.renderer.WorldRenderer;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.IChatComponent;
 import net.minecraftforge.fml.client.config.GuiUtils;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
@@ -73,11 +73,11 @@ public class GuiGraphics {
         }
     }
 
-    public int drawString(FontRenderer font, ITextComponent text, int x, int y, int color) {
+    public int drawString(FontRenderer font, IChatComponent text, int x, int y, int color) {
         return drawString(font, text, x, y, color, true);
     }
 
-    public int drawString(FontRenderer font, ITextComponent text, int x, int y, int color, boolean shadow) {
+    public int drawString(FontRenderer font, IChatComponent text, int x, int y, int color, boolean shadow) {
         return drawString(font, text.getFormattedText(), x, y, color, shadow);
     }
 
@@ -85,11 +85,11 @@ public class GuiGraphics {
         drawString(font, text, x - font.getStringWidth(text) / 2, y, color);
     }
 
-    public void drawCenteredString(FontRenderer font, ITextComponent text, int x, int y, int color) {
+    public void drawCenteredString(FontRenderer font, IChatComponent text, int x, int y, int color) {
         drawCenteredString(font, text.getFormattedText(), x, y, color);
     }
 
-    public void drawWordWrap(FontRenderer font, ITextComponent text, int x, int y, int width, int color) {
+    public void drawWordWrap(FontRenderer font, IChatComponent text, int x, int y, int width, int color) {
         for (String line : font.listFormattedStringToWidth(text.getFormattedText(), width)) {
             drawString(font, line, x, y, color, false);
             y += 9;
@@ -107,10 +107,10 @@ public class GuiGraphics {
         GlStateManager.disableTexture2D();
         GlStateManager.enableBlend();
         GlStateManager.disableAlpha();
-        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+        GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
         GlStateManager.shadeModel(GL11.GL_SMOOTH);
         Tessellator tessellator = Tessellator.getInstance();
-        BufferBuilder buffer = tessellator.getBuffer();
+        WorldRenderer buffer = tessellator.getWorldRenderer();
         buffer.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
         buffer.pos(x1, y0, 0.0).color(colorFrom >> 16 & 0xFF, colorFrom >> 8 & 0xFF, colorFrom & 0xFF, colorFrom >>> 24).endVertex();
         buffer.pos(x0, y0, 0.0).color(colorFrom >> 16 & 0xFF, colorFrom >> 8 & 0xFF, colorFrom & 0xFF, colorFrom >>> 24).endVertex();

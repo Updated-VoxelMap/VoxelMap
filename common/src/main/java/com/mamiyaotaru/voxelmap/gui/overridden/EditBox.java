@@ -6,19 +6,19 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.renderer.BufferBuilder;
+import net.minecraft.client.renderer.WorldRenderer;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.util.ChatAllowedCharacters;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.MathHelper;
+import net.minecraft.util.IChatComponent;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
 
 public class EditBox extends AbstractWidget {
     private final FontRenderer font;
-    private ITextComponent hint;
+    private IChatComponent hint;
     private Tooltip tooltip;
     private boolean bordered = true;
     private String value = "";
@@ -35,11 +35,11 @@ public class EditBox extends AbstractWidget {
     private Consumer<String> responder;
     private Predicate<String> filter = Objects::nonNull;
 
-    public EditBox(FontRenderer font, int x, int y, int width, int height, ITextComponent message) {
+    public EditBox(FontRenderer font, int x, int y, int width, int height, IChatComponent message) {
         this(font, x, y, width, height, null, message);
     }
 
-    public EditBox(FontRenderer font, int x, int y, int width, int height, EditBox previous, ITextComponent message) {
+    public EditBox(FontRenderer font, int x, int y, int width, int height, EditBox previous, IChatComponent message) {
         super(x, y, width, height, message);
         this.font = font;
         if (previous != null) {
@@ -99,7 +99,7 @@ public class EditBox extends AbstractWidget {
         this.bordered = bordered;
     }
 
-    public void setHint(ITextComponent hint) {
+    public void setHint(IChatComponent hint) {
         this.hint = hint;
     }
 
@@ -246,7 +246,7 @@ public class EditBox extends AbstractWidget {
     }
 
     private int getCursorPos(int amount) {
-        return MathHelper.clamp(this.cursorPos + amount, 0, this.value.length());
+        return MathHelper.clamp_int(this.cursorPos + amount, 0, this.value.length());
     }
 
     public void moveCursorTo(int pos) {
@@ -258,7 +258,7 @@ public class EditBox extends AbstractWidget {
     }
 
     public void setCursorPosition(int pos) {
-        this.cursorPos = MathHelper.clamp(pos, 0, this.value.length());
+        this.cursorPos = MathHelper.clamp_int(pos, 0, this.value.length());
     }
 
     public void moveCursorToStart() {
@@ -361,7 +361,7 @@ public class EditBox extends AbstractWidget {
             this.setFocus(inside);
         }
         if (this.isFocused() && inside && button == 0) {
-            int offset = MathHelper.floor(mouseX) - this.x;
+            int offset = MathHelper.floor_double(mouseX) - this.x;
             if (this.bordered) {
                 offset -= 4;
             }
@@ -449,11 +449,11 @@ public class EditBox extends AbstractWidget {
         }
         graphics.applyPose();
         Tessellator tessellator = Tessellator.getInstance();
-        BufferBuilder buffer = tessellator.getBuffer();
+        WorldRenderer buffer = tessellator.getWorldRenderer();
         GlStateManager.color(0.0F, 0.0F, 255.0F, 255.0F);
         GlStateManager.disableTexture2D();
         GlStateManager.enableColorLogic();
-        GlStateManager.colorLogicOp(GlStateManager.LogicOp.OR_REVERSE);
+        GlStateManager.colorLogicOp(GL11.GL_OR_REVERSE);
         buffer.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION);
         buffer.pos(x0, y1, 0.0).endVertex();
         buffer.pos(x1, y1, 0.0).endVertex();
@@ -513,7 +513,7 @@ public class EditBox extends AbstractWidget {
 
     public void setHighlightPos(int pos) {
         int length = this.value.length();
-        this.highlightPos = MathHelper.clamp(pos, 0, length);
+        this.highlightPos = MathHelper.clamp_int(pos, 0, length);
         if (this.font != null) {
             if (this.displayPos > length) {
                 this.displayPos = length;
@@ -529,7 +529,7 @@ public class EditBox extends AbstractWidget {
             } else if (this.highlightPos <= this.displayPos) {
                 this.displayPos = this.displayPos - (this.displayPos - this.highlightPos);
             }
-            this.displayPos = MathHelper.clamp(this.displayPos, 0, length);
+            this.displayPos = MathHelper.clamp_int(this.displayPos, 0, length);
         }
     }
 

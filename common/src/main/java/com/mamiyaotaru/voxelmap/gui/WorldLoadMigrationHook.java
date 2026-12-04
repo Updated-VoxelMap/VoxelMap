@@ -6,8 +6,8 @@ import com.mamiyaotaru.voxelmap.persistent.VoxelMapMigration;
 import java.io.File;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.util.text.ITextComponent;
-import net.minecraft.util.text.TextComponentTranslation;
+import net.minecraft.util.IChatComponent;
+import net.minecraft.util.ChatComponentTranslation;
 
 public final class WorldLoadMigrationHook {
     private static boolean bypass;
@@ -23,7 +23,7 @@ public final class WorldLoadMigrationHook {
         Runnable onCancel = () -> minecraft.displayGuiScreen(lastScreen);
         File saveFolder;
         try {
-            saveFolder = new File(new File(minecraft.gameDir, "saves"), levelId);
+            saveFolder = new File(new File(minecraft.mcDataDir, "saves"), levelId);
         } catch (RuntimeException e) {
             VoxelConstants.getLogger().error("Could not resolve save folder for " + levelId + ", skipping migration check", e);
             return false;
@@ -48,8 +48,8 @@ public final class WorldLoadMigrationHook {
         }
 
         GuiScreen parent = minecraft.currentScreen;
-        ITextComponent title = new TextComponentTranslation("voxelmap.migration.singleplayer.title");
-        ITextComponent description = new TextComponentTranslation("voxelmap.migration.singleplayer.description", saveId);
+        IChatComponent title = new ChatComponentTranslation("voxelmap.migration.singleplayer.title");
+        IChatComponent description = new ChatComponentTranslation("voxelmap.migration.singleplayer.description", saveId);
         VoxelMapMigrationFlow.start(parent, title, description, job, false, new VoxelMapMigrationFlow.Handler() {
             @Override
             public void onKeepLegacy() {

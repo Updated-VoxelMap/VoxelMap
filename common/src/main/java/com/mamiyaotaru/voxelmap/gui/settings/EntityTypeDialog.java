@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
-import net.minecraft.util.text.TextFormatting;
+import net.minecraft.util.EnumChatFormatting;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
 import com.mamiyaotaru.voxelmap.gui.overridden.VoxelMapSelectionList;
 import com.mamiyaotaru.voxelmap.gui.overridden.AbstractWidget;
@@ -28,11 +28,10 @@ import com.mamiyaotaru.voxelmap.gui.overridden.GuiEventListener;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.text.ITextComponent;
-import net.minecraft.util.text.Style;
-import net.minecraft.util.text.TextComponentString;
-import net.minecraft.util.text.TextComponentTranslation;
-import net.minecraftforge.fml.common.registry.ForgeRegistries;
+import net.minecraft.util.IChatComponent;
+import net.minecraft.util.ChatStyle;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChatComponentTranslation;
 import org.apache.logging.log4j.Level;
 
 public final class EntityTypeDialog extends VoxelMapWidget implements ContainerEventHandler {
@@ -53,7 +52,7 @@ public final class EntityTypeDialog extends VoxelMapWidget implements ContainerE
     }
 
     public EntityTypeDialog(GuiMinimapOptions screen, Runnable closeAction, String initialFilter, Consumer<String> filterChanged) {
-        super(0, 0, screen.getWidth(), screen.getHeight(), new TextComponentTranslation("options.voxelmap.entityDialog.title"));
+        super(0, 0, screen.getWidth(), screen.getHeight(), new ChatComponentTranslation("options.voxelmap.entityDialog.title"));
         this.screen = screen;
         this.dialogWidth = Math.min(500, Math.max(180, screen.getWidth() - 24));
         this.dialogHeight = Math.min(360, Math.max(150, screen.getHeight() - 24));
@@ -63,15 +62,15 @@ public final class EntityTypeDialog extends VoxelMapWidget implements ContainerE
         int innerX = dialogX + 12;
         int innerWidth = dialogWidth - 24;
         this.list = new EntityList(innerX, dialogY + 56, innerWidth, dialogHeight - 90);
-        this.filter = new EditBox(screen.getFont(), innerX, dialogY + 30, innerWidth, 20, new TextComponentTranslation("options.voxelmap.entityDialog.search"));
-        this.filter.setHint(new TextComponentTranslation("options.voxelmap.entityDialog.search"));
+        this.filter = new EditBox(screen.getFont(), innerX, dialogY + 30, innerWidth, 20, new ChatComponentTranslation("options.voxelmap.entityDialog.search"));
+        this.filter.setHint(new ChatComponentTranslation("options.voxelmap.entityDialog.search"));
         this.filter.setMaxLength(128);
         this.filter.setResponder(value -> {
             list.filter(value);
             filterChanged.accept(value);
         });
         this.filter.setValue(initialFilter);
-        this.done = Button.builder(new TextComponentTranslation("gui.done"), ignored -> closeAction.run())
+        this.done = Button.builder(new ChatComponentTranslation("gui.done"), ignored -> closeAction.run())
                 .bounds(dialogX + dialogWidth / 2 - 75, dialogY + dialogHeight - 26, 150, 20).build();
         this.children = ImmutableList.of(filter, list, done);
         setFocused(filter);
@@ -83,7 +82,7 @@ public final class EntityTypeDialog extends VoxelMapWidget implements ContainerE
         graphics.fill(0, 0, screen.getWidth(), screen.getHeight(), 0x99000000);
         graphics.fill(dialogX, dialogY, dialogX + dialogWidth, dialogY + dialogHeight, 0xFF181818);
         graphics.fill(dialogX, dialogY, dialogX + dialogWidth, dialogY + 24, 0xFF303030);
-        graphics.drawCenteredString(screen.getFont(), getMessage().createCopy().setStyle(new Style().setBold(true)), screen.getWidth() / 2, dialogY + 8, 0xFFFFFFFF);
+        graphics.drawCenteredString(screen.getFont(), getMessage().createCopy().setChatStyle(new ChatStyle().setBold(true)), screen.getWidth() / 2, dialogY + 8, 0xFFFFFFFF);
 
         filter.render(graphics, mouseX, mouseY, delta);
         list.render(graphics, mouseX, mouseY, delta);
@@ -158,19 +157,18 @@ public final class EntityTypeDialog extends VoxelMapWidget implements ContainerE
 
         private void loadEntries() {
             RadarSettingsManager radar = VoxelConstants.getVoxelMapInstance().getRadarOptions();
-            if (VoxelConstants.getMinecraft().world == null)
+            if (VoxelConstants.getMinecraft().theWorld == null)
                 return;
 
-            ForgeRegistries.ENTITIES.getValuesCollection().forEach(registryEntry -> {
-                Class<? extends Entity> type = registryEntry.getEntityClass();
+            EntityTypes.all().forEach(type -> {
                 VoxelMapMobCategory category = VoxelMapMobCategory.forEntityType(type);
                 try {
-                    boolean living = EntityTypes.create(type, VoxelConstants.getMinecraft().world) instanceof EntityLivingBase;
+                    boolean living = EntityTypes.create(type, VoxelConstants.getMinecraft().theWorld) instanceof EntityLivingBase;
                     if (EntityTypeSelection.includes(category, living, radar.showHostiles, radar.showNeutrals)) {
                         allEntries.add(new EntityEntry(type, EntityTypes.getKey(type), category));
                     }
                 } catch (Exception e) {
-                    VoxelConstants.getLogger().log(Level.WARN, "EntityTypeDialog$EntityList: Could not create entity of type " + registryEntry.getRegistryName());
+                    VoxelConstants.getLogger().log(Level.WARN, "EntityTypeDialog$EntityList: Could not create entity of type " + EntityTypes.getKey(type));
                 }
             });
             allEntries.sort(Comparator.comparing(EntityEntry::category).thenComparing(entry -> entry.name.getUnformattedText(), String.CASE_INSENSITIVE_ORDER));
@@ -199,7 +197,7 @@ public final class EntityTypeDialog extends VoxelMapWidget implements ContainerE
         public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
             super.renderWidget(graphics, mouseX, mouseY, delta);
             if (getItemCount() == 0) {
-                graphics.drawCenteredString(screen.getFont(), new TextComponentTranslation("options.voxelmap.entityDialog.empty"),
+                graphics.drawCenteredString(screen.getFont(), new ChatComponentTranslation("options.voxelmap.entityDialog.empty"),
                         getX() + getWidth() / 2, getY() + 12, 0xFFA0A0A0);
             }
         }
@@ -209,7 +207,7 @@ public final class EntityTypeDialog extends VoxelMapWidget implements ContainerE
         private final Class<? extends Entity> type;
         private final ResourceLocation id;
         private final VoxelMapMobCategory category;
-        private final ITextComponent name;
+        private final IChatComponent name;
         private final Button toggle;
         private final GuiIconButton icon;
         private Sprite sprite;
@@ -219,8 +217,8 @@ public final class EntityTypeDialog extends VoxelMapWidget implements ContainerE
             this.type = type;
             this.id = id;
             this.category = category;
-            this.name = new TextComponentString(EntityTypes.getDescription(type));
-            this.toggle = Button.builder(new TextComponentString(""), ignored -> toggleVisibility()).bounds(0, 0, 92, 20).build();
+            this.name = new ChatComponentText(EntityTypes.getDescription(type));
+            this.toggle = Button.builder(new ChatComponentText(""), ignored -> toggleVisibility()).bounds(0, 0, 92, 20).build();
             this.icon = new GuiIconButton(0, 0, 20, 20, ignored -> {
             });
         }
@@ -241,8 +239,8 @@ public final class EntityTypeDialog extends VoxelMapWidget implements ContainerE
             boolean shown = !radar.hiddenMobs.contains(id);
             toggle.setWidth(92);
             toggle.setPosition(getX() + getWidth() - 100, getY() + 4);
-            toggle.setMessage(new TextComponentTranslation(shown ? "options.voxelmap.mob.shown" : "options.voxelmap.mob.hidden").setStyle(new Style().setColor(shown ? TextFormatting.GREEN : TextFormatting.RED)));
-            toggle.setTooltip(Tooltip.create(new TextComponentTranslation(shown ? "options.minimap.mobs.disableTooltip" : "options.minimap.mobs.enableTooltip")));
+            toggle.setMessage(new ChatComponentTranslation(shown ? "options.voxelmap.mob.shown" : "options.voxelmap.mob.hidden").setChatStyle(new ChatStyle().setColor(shown ? EnumChatFormatting.GREEN : EnumChatFormatting.RED)));
+            toggle.setTooltip(Tooltip.create(new ChatComponentTranslation(shown ? "options.minimap.mobs.disableTooltip" : "options.minimap.mobs.enableTooltip")));
 
             if (!requested) {
                 requested = true;
@@ -258,7 +256,7 @@ public final class EntityTypeDialog extends VoxelMapWidget implements ContainerE
                 icon.render(graphics, mouseX, mouseY, delta);
             }
 
-            ITextComponent categoryLabel = new TextComponentTranslation(category == VoxelMapMobCategory.HOSTILE
+            IChatComponent categoryLabel = new ChatComponentTranslation(category == VoxelMapMobCategory.HOSTILE
                     ? "options.voxelmap.entityCategory.hostile"
                     : "options.voxelmap.entityCategory.nonHostile");
             int categoryColor = category == VoxelMapMobCategory.HOSTILE ? 0xFFFF8080 : 0xFF80FF80;

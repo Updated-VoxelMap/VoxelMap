@@ -2,16 +2,16 @@ package com.mamiyaotaru.voxelmap.gui.overridden;
 
 import org.lwjgl.input.Keyboard;
 import net.minecraft.client.gui.FontRenderer;
-import net.minecraft.util.text.TextComponentString;
-import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.IChatComponent;
 
 public class GuiButtonText extends Button {
     private boolean editing;
     private final EditBox textField;
 
-    public GuiButtonText(FontRenderer fontRenderer, int x, int y, int width, int height, ITextComponent message, OnPress onPress) {
+    public GuiButtonText(FontRenderer fontRenderer, int x, int y, int width, int height, IChatComponent message, OnPress onPress) {
         super (x, y, width, height, message, onPress, DEFAULT_NARRATION);
-        this.textField = new EditBox(fontRenderer, x + 1, y + 1, width - 2, height - 2, new TextComponentString(""));
+        this.textField = new EditBox(fontRenderer, x + 1, y + 1, width - 2, height - 2, new ChatComponentText(""));
     }
 
 

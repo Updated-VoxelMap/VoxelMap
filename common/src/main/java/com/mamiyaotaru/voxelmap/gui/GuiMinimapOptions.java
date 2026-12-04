@@ -2,7 +2,7 @@ package com.mamiyaotaru.voxelmap.gui;
 
 import org.lwjgl.input.Keyboard;
 import de.voxelmap.voxelconfig.SettingsCategory;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.MathHelper;
 import de.voxelmap.voxelconfig.SettingsOption;
 import com.mamiyaotaru.voxelmap.MapSettingsManager;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
@@ -12,14 +12,14 @@ import com.mamiyaotaru.voxelmap.gui.settings.SettingsListWidget;
 import com.mamiyaotaru.voxelmap.gui.settings.VoxelMapSettings;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.util.text.Style;
-import net.minecraft.util.text.TextFormatting;
+import net.minecraft.util.ChatStyle;
+import net.minecraft.util.EnumChatFormatting;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
 import com.mamiyaotaru.voxelmap.gui.overridden.Button;
 import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.util.text.TextComponentTranslation;
-import net.minecraft.util.text.TextComponentString;
-import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.IChatComponent;
 
 public class GuiMinimapOptions extends GuiScreenMinimap {
     private static final int HEADER_HEIGHT = 32;
@@ -65,7 +65,7 @@ public class GuiMinimapOptions extends GuiScreenMinimap {
         contentHeight = Math.max(80, height - HEADER_HEIGHT - FOOTER_HEIGHT);
         contentX = (width - contentWidth) / 2;
         contentY = HEADER_HEIGHT;
-        categoryWidth = MathHelper.clamp(contentWidth / 5, 92, 132);
+        categoryWidth = MathHelper.clamp_int(contentWidth / 5, 92, 132);
 
         for (int i = 0; i < categories.size(); i++) {
             int index = i;
@@ -79,7 +79,7 @@ public class GuiMinimapOptions extends GuiScreenMinimap {
             categoryButtons.add(addRenderableWidget(button));
         }
 
-        addRenderableWidget(Button.builder(new TextComponentTranslation("gui.done"), ignored -> onClose())
+        addRenderableWidget(Button.builder(new ChatComponentTranslation("gui.done"), ignored -> onClose())
                 .bounds(width / 2 - 100, height - 27, 200, 20).build());
 
         rebuildContent();
@@ -222,7 +222,7 @@ public class GuiMinimapOptions extends GuiScreenMinimap {
             boolean selected = i == selectedCategory;
             button.active = !selected;
             button.setMessage(selected
-                    ? new TextComponentString("◆ ").setStyle(new Style().setColor(TextFormatting.AQUA)).appendSibling(categories.get(i).title())
+                    ? new ChatComponentText("◆ ").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.AQUA)).appendSibling(categories.get(i).title())
                     : categories.get(i).title());
         }
     }
@@ -249,7 +249,7 @@ public class GuiMinimapOptions extends GuiScreenMinimap {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         super.render(graphics, mouseX, mouseY, delta);
         if (entityTypeDialog == null)
-            graphics.drawCenteredString(getFont(), new TextComponentTranslation("options.minimap.title"), width / 2, 12, 0xFFFFFFFF);
+            graphics.drawCenteredString(getFont(), new ChatComponentTranslation("options.minimap.title"), width / 2, 12, 0xFFFFFFFF);
     }
 
     @Override
@@ -260,7 +260,7 @@ public class GuiMinimapOptions extends GuiScreenMinimap {
     }
 
     private static class CategoryButton extends Button {
-        private CategoryButton(int x, int y, int width, int height, ITextComponent message, Button.OnPress onPress) {
+        private CategoryButton(int x, int y, int width, int height, IChatComponent message, Button.OnPress onPress) {
             super(x, y, width, height, message, onPress, DEFAULT_NARRATION);
         }
     }

@@ -4,8 +4,8 @@ import com.mamiyaotaru.voxelmap.rendering.VoxelMapGuiGraphics;
 import com.mamiyaotaru.voxelmap.textures.Sprite;
 import com.mamiyaotaru.voxelmap.rendering.RenderPipelines;
 import net.minecraft.client.audio.SoundHandler;
-import net.minecraft.util.text.TextComponentString;
-import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.IChatComponent;
 import net.minecraft.util.ResourceLocation;
 
 public class GuiIconButton extends Button {
@@ -19,7 +19,7 @@ public class GuiIconButton extends Button {
     private int color;
 
     public GuiIconButton(int x, int y, int width, int height, Button.OnPress onPress) {
-        super(x, y, width, height, new TextComponentString(""), onPress, DEFAULT_NARRATION);
+        super(x, y, width, height, new ChatComponentText(""), onPress, DEFAULT_NARRATION);
     }
 
     public void clearIcon() {

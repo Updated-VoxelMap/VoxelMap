@@ -7,19 +7,19 @@ import com.mamiyaotaru.voxelmap.gui.overridden.Button;
 import com.mamiyaotaru.voxelmap.gui.overridden.EditBox;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.resources.I18n;
-import net.minecraft.util.text.TextComponentTranslation;
-import net.minecraft.util.text.TextComponentString;
-import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.IChatComponent;
 import net.minecraft.util.ResourceLocation;
 
 public class GuiMobs extends GuiScreenMinimap {
     protected final RadarSettingsManager options;
-    protected ITextComponent screenTitle;
+    protected IChatComponent screenTitle;
     private GuiListMobs mobsList;
     private Button buttonEnable;
     private Button buttonDisable;
     protected EditBox filter;
-    private ITextComponent tooltip;
+    private IChatComponent tooltip;
     protected ResourceLocation selectedMobId;
 
     public GuiMobs(GuiScreen parentScreen, RadarSettingsManager options) {
@@ -35,11 +35,11 @@ public class GuiMobs extends GuiScreenMinimap {
     public void init() {
         String filterValue = filter == null ? "" : filter.getValue();
 
-        screenTitle = new TextComponentTranslation("options.minimap.mobs.title");
+        screenTitle = new ChatComponentTranslation("options.minimap.mobs.title");
 
         mobsList = new GuiListMobs(this);
         int filterStringWidth = getFont().getStringWidth(I18n.format("minimap.waypoints.filter") + ":");
-        filter = new EditBox(getFont(), getWidth() / 2 - 153 + filterStringWidth + 5, getHeight() - 54, 305 - filterStringWidth - 5, 20, new TextComponentString(""));
+        filter = new EditBox(getFont(), getWidth() / 2 - 153 + filterStringWidth + 5, getHeight() - 54, 305 - filterStringWidth - 5, 20, new ChatComponentText(""));
         filter.setMaxLength(35);
         filter.setResponder(this::filterUpdated);
         filter.setValue(filterValue);
@@ -47,9 +47,9 @@ public class GuiMobs extends GuiScreenMinimap {
         addRenderableWidget(mobsList);
         addRenderableWidget(filter);
         setFocused(filter);
-        addRenderableWidget(buttonEnable = new Button.Builder(new TextComponentTranslation("options.minimap.mobs.enable"), button -> setMobEnabled(selectedMobId, true)).bounds(getWidth() / 2 - 154, getHeight() - 26, 100, 20).build());
-        addRenderableWidget(buttonDisable = new Button.Builder(new TextComponentTranslation("options.minimap.mobs.disable"), button -> setMobEnabled(selectedMobId, false)).bounds(getWidth() / 2 - 50, getHeight() - 26, 100, 20).build());
-        addRenderableWidget(new Button.Builder(new TextComponentTranslation("gui.done"), button -> onClose()).bounds(getWidth() / 2 + 4 + 50, getHeight() - 26, 100, 20).build());
+        addRenderableWidget(buttonEnable = new Button.Builder(new ChatComponentTranslation("options.minimap.mobs.enable"), button -> setMobEnabled(selectedMobId, true)).bounds(getWidth() / 2 - 154, getHeight() - 26, 100, 20).build());
+        addRenderableWidget(buttonDisable = new Button.Builder(new ChatComponentTranslation("options.minimap.mobs.disable"), button -> setMobEnabled(selectedMobId, false)).bounds(getWidth() / 2 - 50, getHeight() - 26, 100, 20).build());
+        addRenderableWidget(new Button.Builder(new ChatComponentTranslation("gui.done"), button -> onClose()).bounds(getWidth() / 2 + 4 + 50, getHeight() - 26, 100, 20).build());
 
         boolean isSomethingSelected = selectedMobId != null;
         buttonEnable.active = isSomethingSelected;
@@ -98,7 +98,7 @@ public class GuiMobs extends GuiScreenMinimap {
         }
     }
 
-    protected void setTooltip(ITextComponent tooltip) {
+    protected void setTooltip(IChatComponent tooltip) {
         this.tooltip = tooltip;
     }
 }

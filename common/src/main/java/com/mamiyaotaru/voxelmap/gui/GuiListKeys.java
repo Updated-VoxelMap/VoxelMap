@@ -7,23 +7,23 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
-import net.minecraft.util.text.Style;
-import net.minecraft.util.text.TextFormatting;
+import net.minecraft.util.ChatStyle;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.client.settings.KeyBinding;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
 import com.mamiyaotaru.voxelmap.gui.overridden.VoxelMapSelectionList;
 import com.mamiyaotaru.voxelmap.gui.overridden.Button;
 import com.mamiyaotaru.voxelmap.gui.overridden.Tooltip;
-import net.minecraft.util.text.TextComponentTranslation;
-import net.minecraft.util.text.TextComponentString;
-import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.IChatComponent;
 
 public class GuiListKeys extends VoxelMapSelectionList<GuiListKeys.RowItem> {
     private final MapSettingsManager options;
     private final GuiMinimapControls parentGui;
     private final ArrayList<RowItem> rowItems = new ArrayList<>();
     private KeyBinding keyForEdit;
-    private final HashMap<KeyBinding, ITextComponent> duplicateKeys = new HashMap<>();
+    private final HashMap<KeyBinding, IChatComponent> duplicateKeys = new HashMap<>();
 
     public GuiListKeys(GuiMinimapControls parentScreen) {
         super(VoxelConstants.getMinecraft(), parentScreen.getWidth(), parentScreen.getHeight() - 114, 40, 20);
@@ -32,8 +32,8 @@ public class GuiListKeys extends VoxelMapSelectionList<GuiListKeys.RowItem> {
         for (int i = 0; i < this.options.keyBindings.length; ++i) {
             int ii = i;
             this.rowItems.add(new RowItem(this.parentGui,
-                    new Button.Builder(new TextComponentString(""), button -> this.keyForEdit = this.options.keyBindings[ii]).bounds(0, 0, 75, 20).build(),
-                    new Button.Builder(new TextComponentTranslation("controls.reset"), button -> this.resetKeyBinding(ii)).bounds(0, 0, 50, 20).build(),
+                    new Button.Builder(new ChatComponentText(""), button -> this.keyForEdit = this.options.keyBindings[ii]).bounds(0, 0, 75, 20).build(),
+                    new Button.Builder(new ChatComponentTranslation("controls.reset"), button -> this.resetKeyBinding(ii)).bounds(0, 0, 50, 20).build(),
                     this.options.keyBindings[i]));
         }
         this.rowItems.sort(Comparator.comparing(entry -> entry.keyMapping));
@@ -69,7 +69,7 @@ public class GuiListKeys extends VoxelMapSelectionList<GuiListKeys.RowItem> {
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (this.keyEditing()) {
             if (keyCode == Keyboard.KEY_ESCAPE) {
-                boolean isMenuKey = this.keyForEdit.conflicts(this.options.keyBindMenu);
+                boolean isMenuKey = (this.keyForEdit.getKeyCode() == this.options.keyBindMenu.getKeyCode());
                 if (!isMenuKey) {
                     this.options.setKeyBinding(this.keyForEdit, Keyboard.KEY_NONE);
                 }
@@ -89,19 +89,19 @@ public class GuiListKeys extends VoxelMapSelectionList<GuiListKeys.RowItem> {
         this.duplicateKeys.clear();
         for (KeyBinding key : this.options.keyBindings) {
             if (key.getKeyCode() != Keyboard.KEY_NONE) {
-                KeyBinding[] duplicates = Arrays.stream(minecraft.gameSettings.keyBindings).filter(compare -> key != compare && key.conflicts(compare)).toArray(KeyBinding[]::new);
+                KeyBinding[] duplicates = Arrays.stream(minecraft.gameSettings.keyBindings).filter(compare -> key != compare && (key.getKeyCode() == compare.getKeyCode())).toArray(KeyBinding[]::new);
                 if (duplicates.length > 0) {
                     boolean bl = false;
-                    ITextComponent details = new TextComponentString("");
+                    IChatComponent details = new ChatComponentText("");
                     for (KeyBinding duplicate : duplicates) {
                         if (bl) {
                             details.appendText(", ");
                         }
                         bl = true;
-                        details.appendSibling(new TextComponentTranslation(duplicate.getKeyDescription()));
+                        details.appendSibling(new ChatComponentTranslation(duplicate.getKeyDescription()));
                     }
 
-                    this.duplicateKeys.put(key, new TextComponentTranslation("controls.keybinds.duplicateKeybinds", details));
+                    this.duplicateKeys.put(key, new ChatComponentTranslation("controls.keybinds.duplicateKeybinds", details));
                 }
             }
         }
@@ -128,22 +128,22 @@ public class GuiListKeys extends VoxelMapSelectionList<GuiListKeys.RowItem> {
         @Override
         public void renderContent(GuiGraphics graphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
             if (this.button != null && this.buttonReset != null) {
-                graphics.drawString(this.parentGui.getFont(), new TextComponentTranslation(this.keyMapping.getKeyDescription()), getX() + 5, getY() + 5, 0xFFFFFFFF);
+                graphics.drawString(this.parentGui.getFont(), new ChatComponentTranslation(this.keyMapping.getKeyDescription()), getX() + 5, getY() + 5, 0xFFFFFFFF);
 
-                ITextComponent tooltip = null;
+                IChatComponent tooltip = null;
 
-                ITextComponent keyText = new TextComponentString(this.keyMapping.getDisplayName());
+                IChatComponent keyText = new ChatComponentText(net.minecraft.client.settings.GameSettings.getKeyDisplayString(this.keyMapping.getKeyCode()));
                 if (GuiListKeys.this.keyForEdit != null && GuiListKeys.this.keyForEdit == this.keyMapping) {
-                    keyText = new TextComponentString("")
-                            .appendSibling(new TextComponentString("> ").setStyle(new Style().setColor(TextFormatting.YELLOW)))
-                            .appendSibling(keyText.createCopy().setStyle(new Style().setColor(TextFormatting.WHITE)))
-                            .appendSibling(new TextComponentString(" <").setStyle(new Style().setColor(TextFormatting.YELLOW)));
+                    keyText = new ChatComponentText("")
+                            .appendSibling(new ChatComponentText("> ").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.YELLOW)))
+                            .appendSibling(keyText.createCopy().setChatStyle(new ChatStyle().setColor(EnumChatFormatting.WHITE)))
+                            .appendSibling(new ChatComponentText(" <").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.YELLOW)));
 
                 } else if (GuiListKeys.this.duplicateKeys.containsKey(this.keyMapping)) {
-                    keyText = new TextComponentString("")
-                            .appendSibling(new TextComponentString("[ ").setStyle(new Style().setColor(TextFormatting.YELLOW)))
-                            .appendSibling(keyText.createCopy().setStyle(new Style().setColor(TextFormatting.WHITE)))
-                            .appendSibling(new TextComponentString(" ]").setStyle(new Style().setColor(TextFormatting.YELLOW)));
+                    keyText = new ChatComponentText("")
+                            .appendSibling(new ChatComponentText("[ ").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.YELLOW)))
+                            .appendSibling(keyText.createCopy().setChatStyle(new ChatStyle().setColor(EnumChatFormatting.WHITE)))
+                            .appendSibling(new ChatComponentText(" ]").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.YELLOW)));
 
                     tooltip = GuiListKeys.this.duplicateKeys.get(this.keyMapping);
                 }
@@ -159,7 +159,7 @@ public class GuiListKeys extends VoxelMapSelectionList<GuiListKeys.RowItem> {
                 this.button.setY(getY());
                 this.button.render(graphics, mouseX, mouseY, tickDelta);
 
-                this.buttonReset.active = !this.keyMapping.isSetToDefaultValue();
+                this.buttonReset.active = !(this.keyMapping.getKeyCode() == this.keyMapping.getKeyCodeDefault());
                 this.buttonReset.setX(getX() + getWidth() - 55);
                 this.buttonReset.setY(getY());
                 this.buttonReset.render(graphics, mouseX, mouseY, tickDelta);

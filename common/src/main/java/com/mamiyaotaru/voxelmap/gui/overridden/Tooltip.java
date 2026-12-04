@@ -2,25 +2,25 @@ package com.mamiyaotaru.voxelmap.gui.overridden;
 
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.IChatComponent;
 
 public final class Tooltip {
     private static final int MAX_WIDTH = 170;
     private static Tooltip pending;
-    private final ITextComponent message;
+    private final IChatComponent message;
     private List<String> cachedLines;
 
-    private Tooltip(ITextComponent message) {
+    private Tooltip(IChatComponent message) {
         this.message = message;
     }
 
-    public static Tooltip create(ITextComponent message) {
+    public static Tooltip create(IChatComponent message) {
         return new Tooltip(message);
     }
 
     public List<String> toCharSequence(Minecraft minecraft) {
         if (cachedLines == null) {
-            cachedLines = minecraft.fontRenderer.listFormattedStringToWidth(message.getFormattedText(), MAX_WIDTH);
+            cachedLines = minecraft.fontRendererObj.listFormattedStringToWidth(message.getFormattedText(), MAX_WIDTH);
         }
         return cachedLines;
     }
@@ -39,7 +39,7 @@ public final class Tooltip {
         Tooltip tooltip = pending;
         pending = null;
         if (tooltip != null) {
-            graphics.renderTooltip(Minecraft.getMinecraft().fontRenderer, tooltip.toCharSequence(Minecraft.getMinecraft()), mouseX, mouseY);
+            graphics.renderTooltip(Minecraft.getMinecraft().fontRendererObj, tooltip.toCharSequence(Minecraft.getMinecraft()), mouseX, mouseY);
         }
     }
 

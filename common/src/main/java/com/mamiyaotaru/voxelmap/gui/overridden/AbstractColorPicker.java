@@ -1,14 +1,14 @@
 package com.mamiyaotaru.voxelmap.gui.overridden;
 
 import net.minecraft.client.audio.SoundHandler;
-import net.minecraft.util.text.TextComponentString;
+import net.minecraft.util.ChatComponentText;
 
 public abstract class AbstractColorPicker extends VoxelMapWidget {
     private final OnColorChange onColorChange;
     protected int color;
 
     public AbstractColorPicker(int x, int y, int width, int height, OnColorChange onColorChange) {
-        super(x, y, width, height, new TextComponentString(""));
+        super(x, y, width, height, new ChatComponentText(""));
         this.onColorChange = onColorChange;
     }
 

@@ -98,6 +98,15 @@ tasks.shadowJar {
 
     from(tasks.jar.map { zipTree(it.archiveFile) })
     exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "module-info.class")
+
+    val slimJar = tasks.jar.flatMap { it.archiveFile }
+    doLast {
+        ant.withGroovyBuilder {
+            "zip"("destfile" to archiveFile.get().asFile, "update" to true) {
+                "zipfileset"("src" to slimJar.get().asFile, "includes" to "META-INF/jarjar/*.jar")
+            }
+        }
+    }
 }
 
 tasks.assemble {

@@ -1,0 +1,27 @@
+modLoader = "javafml"
+loaderVersion = "[43,)"
+license = "All Rights Reserved"
+issueTrackerURL = "https://github.com/fantahund/Voxelmap/issues"
+
+[[mods]]
+modId = "voxelmap"
+version = "${version}"
+displayName = "VoxelMap"
+logoFile = "icon.png"
+authors = "Lahwran, Zaneris, MamiyaOtaru, fantahund, Brokkonaut, TheAlgorithm476, Algamja11"
+description = "Minimap and world map"
+displayURL = "https://github.com/fantahund/Voxelmap"
+
+[[dependencies.voxelmap]]
+modId = "forge"
+mandatory = true
+versionRange = "[43,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.voxelmap]]
+modId = "minecraft"
+mandatory = true
+versionRange = "[1.19.2]"
+ordering = "NONE"
+side = "BOTH"

@@ -1,28 +1,83 @@
-name: VoxelMap
+name: VoxelMap Build and Release
 
-on: [push]
+on:
+  push:
+    branches: [ master, snapshot ]
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
+    permissions:
+      contents: write
+
     steps:
-      - uses: actions/checkout@v2
-      - name: Set up JDK 1.17
-        uses: actions/setup-java@v1
+      - name: Checkout VoxelMap
+        uses: actions/checkout@v4
+
+      - name: Checkout VoxelConfig
+        uses: actions/checkout@v4
         with:
-          java-version: 1.17
-      - name: Build with Gradle
+          repository: Updated-VoxelMap/VoxelConfig
+          ref: backport/1.19.2
+          path: VoxelConfig
+
+      - name: Set up Temurin JDK 17 and 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: |
+            17
+            21
+          distribution: 'temurin'
+
+      - name: Extract Versions from build.gradle.kts
+        id: versions
+        run: |
+          MINECRAFT_VERSION=$(grep -oP 'val minecraftVersion by extra { "\K[^"]+' build.gradle.kts)
+          VOXELMAP_VERSION=$(grep -oP 'val voxelMapVersion by extra { "\K[^"]+' build.gradle.kts)
+          FULL_VERSION="${MINECRAFT_VERSION}-${VOXELMAP_VERSION}"
+          
+          echo "minecraft_version=$MINECRAFT_VERSION" >> $GITHUB_OUTPUT
+          echo "voxelmap_version=$VOXELMAP_VERSION" >> $GITHUB_OUTPUT
+          echo "full_version=$FULL_VERSION" >> $GITHUB_OUTPUT
+          echo "Extracted:"
+          echo "MINECRAFT_VERSION: $MINECRAFT_VERSION"
+          echo "VOXELMAP_VERSION: $VOXELMAP_VERSION"
+          echo "FULL_VERSION: $FULL_VERSION"
+
+      - name: Build & Publish VoxelConfig locally
+        run: |
+          cd VoxelConfig
+          ./gradlew publishToMavenLocal
+
+      - name: Build VoxelMap with Gradle
         run: ./gradlew build
-      - uses: actions/upload-artifact@v2
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4.4.0
         with:
           name: voxelMap
           path: build/libs/*
-      - uses: "marvinpinto/action-automatic-releases@latest"
+
+      - name: Create Master Release
+        if: github.ref == 'refs/heads/master'
+        uses: "marvinpinto/action-automatic-releases@latest"
         with:
           repo_token: "${{ secrets.GITHUB_TOKEN }}"
-          automatic_release_tag: "latest"
+          automatic_release_tag: "v${{ steps.versions.outputs.full_version }}+${{ github.run_id }}"
           prerelease: false
-          title: "VoxelMap"
+          title: "VoxelMap for Minecraft ${{ steps.versions.outputs.minecraft_version }} (v${{ steps.versions.outputs.full_version }}, Build ${{ github.run_id }})"
           files: |
-            build/libs/voxelmap-*([0-9\.\-]).jar
+            build/libs/voxelmap-*.jar
+
+      - name: Create Snapshot Pre-Release
+        if: github.ref == 'refs/heads/snapshot'
+        uses: "marvinpinto/action-automatic-releases@latest"
+        with:
+          repo_token: "${{ secrets.GITHUB_TOKEN }}"
+          automatic_release_tag: "snapshot-${{ steps.versions.outputs.full_version }}+${{ github.run_id }}"
+          prerelease: true
+          title: "VoxelMap Snapshot for Minecraft ${{ steps.versions.outputs.minecraft_version }} (v${{ steps.versions.outputs.full_version }}, Build ${{ github.run_id }})"
+          files: |
+            build/libs/voxelmap-*.jar

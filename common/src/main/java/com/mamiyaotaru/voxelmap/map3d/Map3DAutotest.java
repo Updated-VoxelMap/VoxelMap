@@ -71,6 +71,136 @@ public final class Map3DAutotest {
         }
     }
 
+    private static final boolean ZOOM = "zoom".equals(CONFIG.getProperty("voxelmap.autotest.mode"));
+    private static final float[] ZOOM_LEVELS = { 0.125F, 1.0F / 32.0F, 1.0F / 128.0F, 1.0F / 128.0F, 1.0F / 32.0F, 0.125F, 1.0F / 12.0F };
+    private static final String[] ZOOM_NAMES = { "z0125", "z1_32", "z1_128", "z1_128_reopen", "z1_32_grid", "z0125_back", "z1_12" };
+    private static int zoomStep = -1;
+    private static int zoomPhase;
+    private static long zoomPhaseStart;
+    private static long zoomFilledSince;
+    private static long zoomFillMs;
+    private static boolean zoomShotMid;
+    private static final java.util.List<Long> zoomStill = new java.util.ArrayList<>();
+    private static final java.util.List<Long> zoomPan = new java.util.ArrayList<>();
+
+    private static void setField(Object target, String name, float value) {
+        try {
+            java.lang.reflect.Field f = GuiPersistentMap.class.getDeclaredField(name);
+            f.setAccessible(true);
+            f.setFloat(target, value);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static long pct(java.util.List<Long> values, double p) {
+        if (values.isEmpty()) {
+            return -1;
+        }
+        java.util.List<Long> sorted = new java.util.ArrayList<>(values);
+        java.util.Collections.sort(sorted);
+        return sorted.get(Math.min(sorted.size() - 1, (int) (sorted.size() * p)));
+    }
+
+    private static void startZoomStep(Minecraft minecraft, GuiPersistentMap gui, long now) {
+        zoomStep++;
+        if (zoomStep >= ZOOM_LEVELS.length) {
+            finished = true;
+            summary.close();
+            csv.close();
+            minecraft.stop();
+            return;
+        }
+        PersistentMapSettingsManager options = VoxelConstants.getVoxelMapInstance().getPersistentMapOptions();
+        options.showGrid = ZOOM_NAMES[zoomStep].endsWith("grid");
+        if (ZOOM_NAMES[zoomStep].endsWith("reopen")) {
+            minecraft.gui.setScreen(new GuiPersistentMap(null));
+            zoomPhase = -1;
+            return;
+        }
+        applyZoom(gui, now);
+    }
+
+    private static void applyZoom(GuiPersistentMap gui, long now) {
+        setField(gui, "zoom", ZOOM_LEVELS[zoomStep]);
+        setField(gui, "zoomStart", ZOOM_LEVELS[zoomStep]);
+        setField(gui, "zoomGoal", ZOOM_LEVELS[zoomStep]);
+        setField(gui, "mapCenterX", (float) START_X);
+        setField(gui, "mapCenterZ", (float) START_Z);
+        zoomPhase = 0;
+        zoomPhaseStart = now;
+        zoomFilledSince = -1;
+        zoomShotMid = false;
+        zoomStill.clear();
+        zoomPan.clear();
+    }
+
+    public static void frame2d(GuiPersistentMap gui) {
+        if (!ZOOM || finished || !opened) {
+            return;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        long now = System.currentTimeMillis();
+        long dt = now - lastFrame;
+        lastFrame = now;
+        if (zoomStep < 0) {
+            start = now;
+            startZoomStep(minecraft, gui, now);
+            return;
+        }
+        if (zoomPhase == -1) {
+            applyZoom(gui, now);
+            return;
+        }
+        long[] stats = gui.autotestStats();
+        boolean full = ZOOM_LEVELS[zoomStep] >= 0.125F;
+        boolean filled = full ? stats[0] > 0 && stats[1] == 0 : stats[2] == 0 && stats[4] == 0 && stats[3] > 0;
+        long heap = (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) >> 20;
+        csv.println((now - start) + "," + ZOOM_NAMES[zoomStep] + "," + zoomPhase + "," + dt + "," + stats[0] + "," + stats[1] + "," + stats[2] + "," + stats[3] + "," + stats[4] + "," + heap);
+        String name = ZOOM_NAMES[zoomStep];
+        if (zoomPhase == 0) {
+            if (filled && zoomFilledSince < 0) {
+                zoomFilledSince = now;
+            } else if (!filled) {
+                zoomFilledSince = -1;
+            }
+            if (filled && now - zoomFilledSince > 500 || now - zoomPhaseStart > 300000L) {
+                zoomFillMs = filled ? zoomFilledSince - zoomPhaseStart : -1;
+                shot(name + "_filled");
+                zoomPhase = 1;
+                zoomPhaseStart = now;
+            }
+        } else if (zoomPhase == 1) {
+            zoomStill.add(dt);
+            if (now - zoomPhaseStart > 3000) {
+                zoomPhase = 2;
+                zoomPhaseStart = now;
+            }
+        } else {
+            zoomPan.add(dt);
+            float zoom = ZOOM_LEVELS[zoomStep];
+            float x = (float) START_X + (now - zoomPhaseStart) * 0.15F / zoom;
+            setField(gui, "mapCenterX", x);
+            if (!zoomShotMid && now - zoomPhaseStart > 2000) {
+                zoomShotMid = true;
+                shot(name + "_pan_mid");
+            }
+            if (now - zoomPhaseStart > 4000) {
+                long heapAfterGc = 0;
+                for (java.lang.management.MemoryPoolMXBean pool : java.lang.management.ManagementFactory.getMemoryPoolMXBeans()) {
+                    if (pool.getType() == java.lang.management.MemoryType.HEAP && pool.getCollectionUsage() != null) {
+                        heapAfterGc += pool.getCollectionUsage().getUsed();
+                    }
+                }
+                heapAfterGc >>= 20;
+                summary.println(name + "," + zoom + "," + zoomFillMs + "," + pct(zoomStill, 0.5) + "," + pct(zoomStill, 0.95) + "," + pct(zoomPan, 0.5) + "," + pct(zoomPan, 0.95) + "," + pct(zoomPan, 1.0) + "," + heap + "," + heapAfterGc + "," + stats[0] + "," + stats[3]);
+                summary.flush();
+                csv.flush();
+                startZoomStep(minecraft, gui, now);
+            }
+        }
+    }
+
     private static final boolean SCEN = "scenario".equals(CONFIG.getProperty("voxelmap.autotest.mode"));
     private static final double NX = Double.parseDouble(CONFIG.getProperty("voxelmap.autotest.nx", "300"));
     private static final double NZ = Double.parseDouble(CONFIG.getProperty("voxelmap.autotest.nz", "300"));
@@ -206,7 +336,22 @@ public final class Map3DAutotest {
         }
         opened = true;
         PersistentMapSettingsManager options = VoxelConstants.getVoxelMapInstance().getPersistentMapOptions();
-        options.worldmap3d = !UI && !SCEN;
+        options.worldmap3d = !UI && !SCEN && !ZOOM;
+        if (ZOOM) {
+            options.setFloatValue(com.mamiyaotaru.voxelmap.gui.overridden.EnumOptionsMinimap.MIN_ZOOM, PersistentMapSettingsManager.powerToSlider(PersistentMapSettingsManager.MIN_ZOOM_POWER));
+            try {
+                Files.createDirectories(OUT.toPath());
+                csv = new PrintWriter(new File(OUT, "frames2d.csv"));
+                summary = new PrintWriter(new File(OUT, "summary2d.csv"));
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+            csv.println("t_ms,step,phase,dt_ms,regions,unloaded,lod_pending,lod_resident,lod_scanning,heap_mb");
+            summary.println("step,zoom,fill_ms,still_p50,still_p95,pan_p50,pan_p95,pan_max,heap_mb,heap_after_gc_mb,regions,lod_tiles");
+            lastFrame = System.currentTimeMillis();
+            minecraft.gui.setScreen(new GuiPersistentMap(null));
+            return;
+        }
         if (SCEN) {
             OUT.mkdirs();
             try {

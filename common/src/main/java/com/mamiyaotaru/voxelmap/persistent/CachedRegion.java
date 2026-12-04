@@ -754,6 +754,10 @@ public class CachedRegion {
         return this.empty;
     }
 
+    boolean hasUnsavedChanges() {
+        return this.liveChunksUpdated && this.loaded && !this.closed;
+    }
+
     public boolean isUnderground() {
         return this.underground;
     }

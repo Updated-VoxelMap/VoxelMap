@@ -73,6 +73,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.level.biome.Biome;
@@ -131,6 +132,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
     private static boolean gotSkin;
     private boolean closed;
     private CachedRegion[] regions = new CachedRegion[0];
+    private WorldMapLod worldMapLod;
     BackgroundImageInfo backGroundImageInfo;
     private final BiomeMapData biomeMapData = new BiomeMapData(760, 360);
     private float mapPixelsX;
@@ -981,6 +983,37 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         }
     }
 
+    public long[] autotestStats() {
+        long unloaded = 0;
+        for (CachedRegion region : this.regions) {
+            if (!region.isLoaded()) {
+                unloaded++;
+            }
+        }
+        long[] lod = this.worldMapLod == null ? new long[] { -1, 0, 0 } : this.worldMapLod.stats();
+        return new long[] { this.regions.length, unloaded, lod[0], lod[1], lod[2] };
+    }
+
+    private WorldMapLod lod() {
+        File dir = this.exportCacheDir();
+        String style = Integer.toHexString(java.util.Objects.hash(mapOptions.biomeOverlay, mapOptions.biomes, mapOptions.heightmap, mapOptions.slopemap, mapOptions.waterTransparency, mapOptions.blockTransparency, mapOptions.chunkGrid, mapOptions.slimeChunks));
+        if (this.worldMapLod == null || !this.worldMapLod.cacheDir.equals(dir) || !this.worldMapLod.style.equals(style)) {
+            if (this.worldMapLod != null) {
+                this.worldMapLod.close();
+            }
+            String dimension = VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(minecraft.level).getStorageName();
+            this.worldMapLod = new WorldMapLod(this.persistentMap, minecraft.level, dir, style, CachedRegion.isUnderground(minecraft.level, dimension));
+        }
+        return this.worldMapLod;
+    }
+
+    private int lodTint(WorldMapLod worldMapLod) {
+        if (!mapOptions.dynamicLighting || worldMapLod.underground) {
+            return 0xFFFFFFFF;
+        }
+        return ARGB.fromABGR(this.persistentMap.getLightmapColors()[0xF0]) | 0xFF000000;
+    }
+
     private File exportCacheDir() {
         String subworld = this.waypointManager.getCurrentSubworldDescriptor(false);
         String dimension = VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(minecraft.level).getStorageName();
@@ -1142,6 +1175,12 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
             return;
         }
         graphics.pose().pushMatrix();
+        if (this.caveViewActive()) {
+            float floor = this.options.fullResMinZoom();
+            this.zoomGoal = Math.max(this.zoomGoal, floor);
+            this.zoomStart = Math.max(this.zoomStart, floor);
+            this.zoom = Math.max(this.zoom, floor);
+        }
         if (this.zoom != this.zoomGoal) {
             float previousZoom = this.zoom;
             long timeSinceZoom = System.currentTimeMillis() - this.timeOfZoom;
@@ -1265,13 +1304,19 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
             bottom = (int) Math.floor((this.mapCenterZ + this.centerY * this.guiToMap) / 256.0F);
         }
 
+        float fullResMinZoom = this.options.fullResMinZoom();
+        boolean lod = this.zoom < fullResMinZoom;
+        if (!lod && this.worldMapLod != null) {
+            this.worldMapLod.close();
+            this.worldMapLod = null;
+        }
         synchronized (this.closedLock) {
             if (this.closed) {
                 graphics.disableScissor();
                 return;
             }
 
-            this.regions = this.persistentMap.getRegions(left - 1, right + 1, top - 1, bottom + 1);
+            this.regions = lod ? new CachedRegion[0] : this.persistentMap.getRegions(left - 1, right + 1, top - 1, bottom + 1);
         }
 
         this.backGroundImageInfo = this.waypointManager.getBackgroundImageInfo();
@@ -1287,6 +1332,20 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         float cursorCoordZ = 0.0f;
         float cursorCoordX = 0.0f;
         graphics.pose().scale(this.mapToGui, this.mapToGui);
+        if (mapOptions.worldmapAllowed && lod && !this.persistentMap.subworldPending()) {
+            WorldMapLod worldMapLod = this.lod();
+            worldMapLod.draw(graphics, left * 256.0F, top * 256.0F, (right + 1) * 256.0F, (bottom + 1) * 256.0F, scaledZoom, this.lodTint(worldMapLod));
+            for (CachedRegion region : this.persistentMap.unsavedRegions(left, right, top, bottom)) {
+                Identifier resource = region.getTextureLocation(this.zoom);
+                if (resource != null) {
+                    graphics.blit(RenderPipelines.GUI_TEXTURED, resource, region.getX() * 256, region.getZ() * 256, 0, 0, 256, 256, 256, 256);
+                    Identifier fog = region.getFogLocation();
+                    if (fog != null) {
+                        graphics.blit(RenderPipelines.GUI_TEXTURED, fog, region.getX() * 256, region.getZ() * 256, 0, 0, 256, 256, 256, 256);
+                    }
+                }
+            }
+        }
         if (mapOptions.worldmapAllowed) {
             boolean slicing = this.caveViewActive();
             boolean[] drawn = new boolean[this.regions.length];
@@ -1362,7 +1421,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
 
             graphics.pose().scale(this.guiToMap, this.guiToMap);
             graphics.pose().translate(-(this.centerX - this.mapCenterX * this.mapToGui), -((this.top + this.centerY) - this.mapCenterZ * this.mapToGui));
-            if (mapOptions.biomeOverlay != 0) {
+            if (mapOptions.biomeOverlay != 0 && !lod) {
                 float biomeScaleX = this.mapPixelsX / 760.0F;
                 float biomeScaleY = this.mapPixelsY / 360.0F;
                 boolean still = !this.leftMouseButtonDown;
@@ -1442,6 +1501,9 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         graphics.pose().popMatrix();
 
         this.drawLabelsAndMeasure(graphics, mouseX, mouseY, cursorCoordX, cursorCoordZ);
+        if (Map3DAutotest.ENABLED) {
+            Map3DAutotest.frame2d(this);
+        }
         this.extractOverlays(graphics, mouseX, mouseY, hoverX, hoverY, cursorCoordX, cursorCoordZ, delta);
     }
 
@@ -1875,6 +1937,10 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
     @Override
     public void removed() {
         this.caveSlice.close();
+        if (this.worldMapLod != null) {
+            this.worldMapLod.close();
+            this.worldMapLod = null;
+        }
         this.close3d();
         synchronized (this.closedLock) {
             this.closed = true;

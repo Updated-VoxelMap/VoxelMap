@@ -481,11 +481,15 @@ public class PersistentMap implements IChangeObserver {
     }
 
     public int getPixelColor(AbstractMapData mapData, ClientLevel world, MutableBlockPos blockPos, MutableBlockPos loopBlockPos, boolean underground, int multi, int startX, int startZ, int imageX, int imageY) {
-        return this.getPixelColor(mapData, world, blockPos, loopBlockPos, underground, multi, startX, startZ, imageX, imageY, false);
+        return this.getPixelColor(mapData, world, blockPos, loopBlockPos, underground, multi, startX, startZ, imageX, imageY, false, true);
     }
 
-    private int getPixelColor(AbstractMapData mapData, ClientLevel world, MutableBlockPos blockPos, MutableBlockPos loopBlockPos, boolean underground, int multi, int startX, int startZ, int imageX, int imageY, boolean flat) {
-        boolean lit = mapOptions.dynamicLighting && !flat;
+    int getLodPixelColor(AbstractMapData mapData, ClientLevel world, MutableBlockPos blockPos, MutableBlockPos loopBlockPos, boolean underground, int startX, int startZ, int imageX, int imageY, boolean lightable) {
+        return this.getPixelColor(mapData, world, blockPos, loopBlockPos, underground, 8, startX, startZ, imageX, imageY, false, lightable);
+    }
+
+    private int getPixelColor(AbstractMapData mapData, ClientLevel world, MutableBlockPos blockPos, MutableBlockPos loopBlockPos, boolean underground, int multi, int startX, int startZ, int imageX, int imageY, boolean flat, boolean lightable) {
+        boolean lit = lightable && mapOptions.dynamicLighting && !flat;
         int bottomY = world.getMinY();
         int mcX = startX + imageX;
         int mcZ = startZ + imageY;
@@ -841,6 +845,18 @@ public class PersistentMap implements IChangeObserver {
         }
     }
 
+    List<CachedRegion> unsavedRegions(int left, int right, int top, int bottom) {
+        List<CachedRegion> result = new ArrayList<>();
+        synchronized (this.cachedRegionsPool) {
+            for (CachedRegion region : this.cachedRegionsPool) {
+                if (region.getX() >= left && region.getX() <= right && region.getZ() >= top && region.getZ() <= bottom && region.hasUnsavedChanges()) {
+                    result.add(region);
+                }
+            }
+        }
+        return result;
+    }
+
     private void prunePool() {
         synchronized (this.cachedRegionsPool) {
             Iterator<CachedRegion> iterator = this.cachedRegionsPool.iterator();
@@ -1037,7 +1053,7 @@ public class PersistentMap implements IChangeObserver {
         MutableBlockPos blockPos = MutableBlockPosCache.get();
         MutableBlockPos loopBlockPos = MutableBlockPosCache.get();
         try {
-            return this.getPixelColor(data, world, blockPos, loopBlockPos, region.isUnderground(), 1, regionX * 256, regionZ * 256, localX, localZ, flat);
+            return this.getPixelColor(data, world, blockPos, loopBlockPos, region.isUnderground(), 1, regionX * 256, regionZ * 256, localX, localZ, flat, true);
         } finally {
             MutableBlockPosCache.release(blockPos);
             MutableBlockPosCache.release(loopBlockPos);

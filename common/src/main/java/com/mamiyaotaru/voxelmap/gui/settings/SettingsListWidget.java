@@ -348,7 +348,7 @@ public final class SettingsListWidget extends VoxelMapSelectionList<SettingsList
             bindButton.setPosition(resetButton.getX() - bindWidth - 4, getY() + 4);
             resetButton.active = !mapping.isDefault();
 
-            MutableComponent keyText = mapping.getTranslatedKeyMessage().copy();
+            MutableComponent keyText = MapSettingsManager.getKeybindDisplayString(mapping).copy();
             if (editingKey == mapping)
                 keyText = new TextComponent("> ").withStyle(ChatFormatting.YELLOW).append(keyText).append(" <");
             Component duplicate = duplicateTooltip(mapping);

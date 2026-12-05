@@ -133,7 +133,7 @@ public class GuiListKeys extends VoxelMapSelectionList<GuiListKeys.RowItem> {
 
                 Component tooltip = null;
 
-                MutableComponent keyText = this.keyMapping.getTranslatedKeyMessage().copy();
+                MutableComponent keyText = MapSettingsManager.getKeybindDisplayString(this.keyMapping).copy();
                 if (GuiListKeys.this.keyForEdit != null && GuiListKeys.this.keyForEdit == this.keyMapping) {
                     keyText = new TextComponent("")
                             .append(new TextComponent("> ").withStyle(ChatFormatting.YELLOW))

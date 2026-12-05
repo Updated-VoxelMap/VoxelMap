@@ -1,5 +1,8 @@
 package com.mamiyaotaru.voxelmap.gui.overridden;
 
+import org.lwjgl.opengl.GL11;
+import net.minecraft.client.Minecraft;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import java.util.ArrayList;
 import net.minecraft.client.gui.Font;
@@ -81,6 +84,8 @@ public class Popup {
     }
 
     public void drawPopup(GuiGraphics graphics, int mouseX, int mouseY) {
+        graphics.flush();
+        RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
         graphics.pose().pushPose();
         MenuStyle.panel(graphics, this.x, this.y, this.w, this.h);
 

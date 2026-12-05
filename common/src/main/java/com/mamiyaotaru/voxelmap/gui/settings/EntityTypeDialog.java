@@ -1,5 +1,8 @@
 package com.mamiyaotaru.voxelmap.gui.settings;
 
+import org.lwjgl.opengl.GL11;
+import net.minecraft.client.Minecraft;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mamiyaotaru.voxelmap.Radar;
 import com.mamiyaotaru.voxelmap.RadarSettingsManager;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
@@ -76,6 +79,8 @@ public final class EntityTypeDialog extends VoxelMapWidget implements ContainerE
 
     @Override
     protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        graphics.flush();
+        RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
         graphics.fill(0, 0, screen.getWidth(), screen.getHeight(), 0x99000000);
         graphics.fill(dialogX, dialogY, dialogX + dialogWidth, dialogY + dialogHeight, 0xFF181818);
         graphics.fill(dialogX, dialogY, dialogX + dialogWidth, dialogY + 24, 0xFF303030);

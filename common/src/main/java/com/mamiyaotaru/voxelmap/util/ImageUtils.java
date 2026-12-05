@@ -22,10 +22,13 @@ import java.nio.file.Paths;
 import java.util.Arrays;
 import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.IImageBuffer;
+import net.minecraft.client.renderer.ThreadDownloadImageData;
 import com.mamiyaotaru.voxelmap.legacy.DynamicTexture;
 import net.minecraft.client.renderer.texture.ITextureObject;
 import net.minecraft.client.renderer.texture.SimpleTexture;
 import net.minecraft.util.ResourceLocation;
+import net.minecraftforge.fml.common.ObfuscationReflectionHelper;
 
 public class ImageUtils {
     public static void saveImage(String name, int textureId, int maxMipmapLevel, int width, int height) {
@@ -66,6 +69,8 @@ public class ImageUtils {
             BufferedImage image = null;
             if (texture instanceof DynamicTexture dynamicTexture) {
                 image = bufferedImageFromNativeImage(dynamicTexture.getPixels());
+            } else if (texture instanceof ThreadDownloadImageData) {
+                image = bufferedImageFromDownload((ThreadDownloadImageData) texture);
             } else if (texture instanceof SimpleTexture) {
                 InputStream is = Resource.get(VoxelConstants.getMinecraft().getResourceManager(), Identifier).get().open();
                 image = ImageIO.read(is);
@@ -82,6 +87,19 @@ public class ImageUtils {
         } catch (Exception var5) {
             return null;
         }
+    }
+
+    private static BufferedImage bufferedImageFromDownload(ThreadDownloadImageData texture) throws IOException {
+        File file = ObfuscationReflectionHelper.getPrivateValue(ThreadDownloadImageData.class, texture, "field_152434_e", "cacheFile");
+        if (file == null || !file.isFile()) {
+            return null;
+        }
+        BufferedImage image = ImageIO.read(file);
+        IImageBuffer buffer = ObfuscationReflectionHelper.getPrivateValue(ThreadDownloadImageData.class, texture, "field_110563_c", "imageBuffer");
+        if (image != null && buffer != null) {
+            image = buffer.parseUserSkin(image);
+        }
+        return image == null ? null : validateImage(image);
     }
 
     public static NativeImage nativeImageFromBufferedImage(BufferedImage image) {

@@ -148,6 +148,13 @@ public class GuiScreenMinimap extends GuiScreen implements ContainerEventHandler
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        handleInput();
+        if (this.mc.currentScreen != this) {
+            if (this.mc.currentScreen != null) {
+                this.mc.currentScreen.drawScreen(mouseX, mouseY, partialTicks);
+            }
+            return;
+        }
         render(new PoseStack(), mouseX, mouseY, partialTicks);
     }
 

@@ -2009,7 +2009,15 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         this.deleteClicked = false;
         double dimensionScale = DimensionScale.of(VoxelConstants.getPlayer().level.dimensionType());
         switch (action) {
-            case 6 -> measureStart = measureStart == null ? new float[] { cursorCoordX, cursorCoordZ } : null;
+            case 6 -> {
+                if (measureStart != null) {
+                    measureStart = null;
+                } else if (selectedWaypoint != null) {
+                    measureStart = new float[] { selectedWaypoint.getX() + 0.5F, selectedWaypoint.getZ() + 0.5F };
+                } else {
+                    measureStart = new float[] { cursorCoordX, cursorCoordZ };
+                }
+            }
             case 0 -> {
                 if (selectedWaypoint != null) {
                     x = selectedWaypoint.getX();

@@ -2,6 +2,7 @@ package com.mamiyaotaru.voxelmap.util;
 
 
 import com.mamiyaotaru.voxelmap.VoxelConstants;
+import com.mamiyaotaru.voxelmap.mixins.AccessorHttpTexture;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.NativeImage.Format;
 import com.mojang.blaze3d.platform.TextureUtil;
@@ -14,13 +15,17 @@ import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
 import java.awt.image.AffineTransformOp;
 import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.Arrays;
 import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.HttpTexture;
 import net.minecraft.client.renderer.texture.SimpleTexture;
 import net.minecraft.resources.ResourceLocation;
 import org.lwjgl.system.MemoryUtil;
@@ -56,6 +61,8 @@ public class ImageUtils {
             BufferedImage image = null;
             if (texture instanceof DynamicTexture dynamicTexture) {
                 image = bufferedImageFromNativeImage(dynamicTexture.getPixels());
+            } else if (texture instanceof HttpTexture httpTexture) {
+                image = bufferedImageFromHttpTexture((AccessorHttpTexture) httpTexture);
             } else if (texture instanceof SimpleTexture) {
                 InputStream is = VoxelConstants.getMinecraft().getResourceManager().getResource(Identifier).get().open();
                 image = ImageIO.read(is);
@@ -71,6 +78,26 @@ public class ImageUtils {
             return image;
         } catch (Exception var5) {
             return null;
+        }
+    }
+
+    private static BufferedImage bufferedImageFromHttpTexture(AccessorHttpTexture texture) throws IOException {
+        File file = texture.voxelmap$getFile();
+        if (file == null || !file.isFile()) {
+            return null;
+        }
+        NativeImage image;
+        try (InputStream is = Files.newInputStream(file.toPath())) {
+            image = NativeImage.read(is);
+        }
+        image = texture.voxelmap$processLegacySkin(image);
+        if (image == null) {
+            return null;
+        }
+        try {
+            return bufferedImageFromNativeImage(image);
+        } finally {
+            image.close();
         }
     }
 

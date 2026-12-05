@@ -1,5 +1,8 @@
 package com.mamiyaotaru.voxelmap.persistent;
 
+import org.lwjgl.opengl.GL11;
+import net.minecraft.client.Minecraft;
+import com.mojang.blaze3d.systems.RenderSystem;
 import org.lwjgl.glfw.GLFW;
 
 
@@ -184,6 +187,8 @@ final class WorldMapExportPanel extends AbstractContainerEventHandler {
     }
 
     void extract(GuiGraphics graphics, int screenWidth, int screenHeight, int mouseX, int mouseY, float delta) {
+        graphics.flush();
+        RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
         graphics.fill(0, 0, screenWidth, screenHeight, 0x90000000);
         graphics.fill(this.x, this.y, this.x + WIDTH, this.y + HEIGHT, 0xFF000000);
         MenuStyle.panel(graphics, this.x, this.y, WIDTH, HEIGHT);

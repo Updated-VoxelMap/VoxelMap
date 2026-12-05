@@ -206,6 +206,9 @@ public final class ColumnStore {
                     return;
                 }
                 ColumnChunk encoded = LevelChunkColumnSource.encode(currentLevel, chunk, (x, z) -> Legacy.loadedChunk(currentLevel, x, z), region);
+                if (Legacy.loadedChunk(currentLevel, chunkX, chunkZ) != chunk) {
+                    return;
+                }
                 synchronized (this) {
                     if (captureGeneration != this.generation) {
                         return;

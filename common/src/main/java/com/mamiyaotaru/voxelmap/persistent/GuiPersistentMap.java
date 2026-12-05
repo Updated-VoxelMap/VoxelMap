@@ -1570,7 +1570,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
             PathTrail.draw(graphics, 2.0F, this.view3d);
         }
         if (measureStart != null) {
-            Vector2d start = this.view3d.worldToScreen(measureStart[0], this.view3d.groundY(measureStart[0], measureStart[1]), measureStart[1]);
+            Vector2d start = this.view3d.worldToScreen(measureStart[0], measureStart.length > 2 ? measureStart[2] : this.view3d.groundY(measureStart[0], measureStart[1]), measureStart[1]);
             Vector2d end = this.view3d.worldToScreen(cursor.x, cursor.y, cursor.z);
             VoxelMapGuiGraphics.line(graphics, (float) start.x, (float) start.y, (float) end.x, (float) end.y, 2.0F, 0xFFFFFFFF);
             VoxelMapGuiGraphics.fillGradient(graphics, (float) start.x - 3, (float) start.y - 3, (float) start.x + 3, (float) start.y + 3, 0xFFFF4040, 0xFFFF4040, 0xFFFF4040, 0xFFFF4040);
@@ -2024,7 +2024,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
                 if (measureStart != null) {
                     measureStart = null;
                 } else if (selectedWaypoint != null) {
-                    measureStart = new float[] { selectedWaypoint.getX() + 0.5F, selectedWaypoint.getZ() + 0.5F };
+                    measureStart = new float[] { selectedWaypoint.getX() + 0.5F, selectedWaypoint.getZ() + 0.5F, selectedWaypoint.getY() + 1.0F };
                 } else {
                     measureStart = new float[] { cursorCoordX, cursorCoordZ };
                 }

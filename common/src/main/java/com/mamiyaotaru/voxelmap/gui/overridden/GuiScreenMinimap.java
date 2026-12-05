@@ -3,6 +3,8 @@ package com.mamiyaotaru.voxelmap.gui.overridden;
 import com.mamiyaotaru.voxelmap.MapSettingsManager;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.legacy.PoseStack;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -123,6 +125,17 @@ public class GuiScreenMinimap extends GuiScreen implements ContainerEventHandler
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        try {
+            handleInput();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        if (this.mc.currentScreen != this) {
+            if (this.mc.currentScreen != null) {
+                this.mc.currentScreen.drawScreen(mouseX, mouseY, partialTicks);
+            }
+            return;
+        }
         render(new PoseStack(), mouseX, mouseY, partialTicks);
     }
 

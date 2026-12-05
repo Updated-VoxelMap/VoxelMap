@@ -825,6 +825,10 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
             }
         }
 
+        if (needLight || skyColorChanged) {
+            VoxelConstants.getVoxelMapInstance().getPersistentMap().setLightMapArray(this.lightmapColors);
+        }
+
         if (full || this.options.heightmap && needHeightMap || needHeightAndID || this.options.dynamicLighting && needLight || skyColorChanged) {
             for (int imageY = 32 * multi - 1; imageY >= 0; --imageY) {
                 for (int imageX = 0; imageX < 32 * multi; ++imageX) {

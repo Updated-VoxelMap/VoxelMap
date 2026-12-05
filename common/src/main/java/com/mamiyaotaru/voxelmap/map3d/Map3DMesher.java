@@ -73,6 +73,7 @@ public final class Map3DMesher {
     private final boolean textured;
     private final int cutY;
     private final int wallFloorY;
+    private int edgeFloorY;
     private final PersistentMap map = VoxelConstants.getVoxelMapInstance().getPersistentMap();
     private int blockMinX = 1;
     private int blockMinZ = 1;
@@ -114,6 +115,7 @@ public final class Map3DMesher {
         this.textured = textured;
         this.cutY = cutY;
         this.wallFloorY = wallFloorY;
+        this.edgeFloorY = wallFloorY;
         this.surfaceOnly = cutY == Integer.MAX_VALUE;
         this.cancelled = cancelled;
         Minecraft minecraft = Minecraft.getInstance();
@@ -211,8 +213,9 @@ public final class Map3DMesher {
                 int worldZ = chunkZ * 16 + localZ;
                 int litFloor = this.surfaceOnly ? this.litFloor(dense, worldX, worldZ) : 0;
                 boolean edgeColumn = litFloor == Integer.MIN_VALUE;
+                this.edgeFloorY = edgeColumn ? this.seafloor(dense, localX, localZ) : this.wallFloorY;
                 boolean roofed = false;
-                for (int y = Math.min(dense.maxY, this.cutY), minY = this.surfaceOnly ? Math.max(dense.minY, litFloor) : Math.max(dense.minY, this.wallFloorY); y >= minY; y--) {
+                for (int y = Math.min(dense.maxY, this.cutY), minY = this.surfaceOnly ? Math.max(dense.minY, edgeColumn ? this.edgeFloorY : litFloor) : Math.max(dense.minY, this.wallFloorY); y >= minY; y--) {
                     BlockState state = dense.state(localX, y, localZ);
                     boolean enclosed = edgeColumn && roofed && (dense.light(localX, y, localZ) >> 4 & 15) == 0;
                     roofed |= !state.isAir() && state.getFluidState().isEmpty();
@@ -244,6 +247,17 @@ public final class Map3DMesher {
                 }
             }
         }
+    }
+
+    private int seafloor(Dense dense, int x, int z) {
+        int y = dense.maxY;
+        while (y >= dense.minY && dense.state(x, y, z).isAir()) {
+            y--;
+        }
+        while (y >= dense.minY && !dense.state(x, y, z).getFluidState().isEmpty()) {
+            y--;
+        }
+        return Math.min(this.wallFloorY, y);
     }
 
     private int litFloor(Dense dense, int x, int z) {
@@ -622,11 +636,11 @@ public final class Map3DMesher {
     }
 
     private boolean unexplored(int x, int y, int z) {
-        return this.surfaceOnly && y >= this.wallFloorY && this.blockDense(x >> 4, z >> 4) == null && this.heightAt(x, z) == Short.MIN_VALUE;
+        return this.surfaceOnly && y >= this.edgeFloorY && this.blockDense(x >> 4, z >> 4) == null && this.heightAt(x, z) == Short.MIN_VALUE;
     }
 
     private boolean solidOutside(int x, int y, int z) {
-        if (y < this.wallFloorY) {
+        if (y < this.edgeFloorY) {
             return true;
         }
         if (!this.surfaceOnly) {

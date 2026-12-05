@@ -100,6 +100,7 @@ public final class ThreadManager {
 
     public static void shutdownCalculationQueue() {
         emptyQueue();
+        executorService.setRejectedExecutionHandler(new ThreadPoolExecutor.DiscardPolicy());
         executorService.shutdown();
 
         try {

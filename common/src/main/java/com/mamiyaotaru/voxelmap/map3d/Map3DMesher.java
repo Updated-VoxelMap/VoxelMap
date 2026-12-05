@@ -413,7 +413,7 @@ public final class Map3DMesher {
     }
 
     private void meshBlock(BufferBuilder builder, BlockState state, int x, int y, int z, boolean fill) {
-        int up = y + 1 > this.cutY ? OPEN_SKY : this.lightAt(x, y + 1, z);
+        int up = y + 1 > this.cutY ? OPEN_SKY : this.lightAt(x, fill || this.stateAt(x, y + 1, z) == state ? y + 1 : y, z);
         int visible = 0;
         int edges = 0;
         for (Direction direction : DIRECTIONS) {

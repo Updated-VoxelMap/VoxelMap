@@ -11,6 +11,7 @@
   },
   "client": [
     "AccessorAgeableListModel",
+    "AccessorHttpTexture",
     "APIMixinChatListenerHud",
     "APIMixinMinecraftClient",
     "APIMixinNetHandlerPlayClient",

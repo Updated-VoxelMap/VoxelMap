@@ -213,14 +213,22 @@ public final class Map3DMesher {
             for (int localZ = 0; localZ < 16; localZ++) {
                 int worldX = chunkX * 16 + localX;
                 int worldZ = chunkZ * 16 + localZ;
-                for (int y = Math.min(dense.maxY, this.cutY), minY = this.surfaceOnly ? Math.max(dense.minY, this.litFloor(dense, worldX, worldZ)) : Math.max(dense.minY, this.wallFloorY); y >= minY; y--) {
+                int litFloor = this.surfaceOnly ? this.litFloor(dense, worldX, worldZ) : 0;
+                boolean edgeColumn = litFloor == Integer.MIN_VALUE;
+                boolean roofed = false;
+                for (int y = Math.min(dense.maxY, this.cutY), minY = this.surfaceOnly ? Math.max(dense.minY, litFloor) : Math.max(dense.minY, this.wallFloorY); y >= minY; y--) {
                     IBlockState state = dense.state(localX, y, localZ);
+                    boolean enclosed = edgeColumn && roofed && (dense.light(localX, y, localZ) >> 4 & 15) == 0;
+                    roofed |= state.getMaterial() != Material.AIR && !isFluid(state);
+                    if (enclosed && !fluids && (state.getMaterial() == Material.AIR || isFluid(state) || state.getRenderType() != EnumBlockRenderType.MODEL)) {
+                        this.meshBlock(builder, SOLID, worldX, y, worldZ, true);
+                    }
                     if (state.getMaterial() == Material.AIR) {
                         continue;
                     }
                     if (fluids) {
                         if (isFluid(state)) {
-                            this.meshFluid(builder, state, worldX, y, worldZ);
+                            this.meshFluid(builder, state, worldX, y, worldZ, enclosed);
                         }
                         continue;
                     }
@@ -228,7 +236,7 @@ public final class Map3DMesher {
                         continue;
                     }
                     try {
-                        this.meshBlock(builder, state, worldX, y, worldZ);
+                        this.meshBlock(builder, state, worldX, y, worldZ, false);
                     } catch (CancellationException e) {
                         throw e;
                     } catch (RuntimeException | LinkageError e) {
@@ -418,9 +426,10 @@ public final class Map3DMesher {
         return this.whiteSprite;
     }
 
-    private void meshBlock(BufferBuilder builder, IBlockState state, int x, int y, int z) {
+    private void meshBlock(BufferBuilder builder, IBlockState state, int x, int y, int z, boolean fill) {
         int up = y + 1 > this.cutY ? OPEN_SKY : this.lightAt(x, y + 1, z);
         int visible = 0;
+        int edges = 0;
         for (EnumFacing direction : DIRECTIONS) {
             if (direction == EnumFacing.DOWN) {
                 continue;
@@ -432,12 +441,20 @@ public final class Map3DMesher {
                 continue;
             }
             IBlockState neighbor = cut ? AIR : this.stateAt(x + direction.getXOffset(), neighborY, z + direction.getZOffset());
+            if (this.unexplored(x + direction.getXOffset(), neighborY, z + direction.getZOffset())) {
+                edges |= 1 << direction.ordinal();
+                this.faceLights[direction.ordinal()] = light;
+            }
             if (this.faceGetter.shouldRenderFace(state, neighbor, direction)) {
                 visible |= 1 << direction.ordinal();
                 this.faceLights[direction.ordinal()] = light;
             }
         }
         boolean unculled = !this.surfaceOnly || LightTexture.sky(up) != 0;
+        if (fill || edges != 0 && (visible & ~edges) == 0) {
+            state = SOLID;
+            visible = edges;
+        }
         if (visible == 0 && !unculled) {
             return;
         }
@@ -462,7 +479,7 @@ public final class Map3DMesher {
         }
     }
 
-    private void meshFluid(BufferBuilder builder, IBlockState state, int x, int y, int z) {
+    private void meshFluid(BufferBuilder builder, IBlockState state, int x, int y, int z, boolean enclosed) {
         FluidModel model = FluidModel.get(state);
         TextureAtlasSprite sprite = model.stillSprite();
         float x0 = x - this.originX;
@@ -474,7 +491,7 @@ public final class Map3DMesher {
         for (EnumFacing direction : EnumFacing.Plane.HORIZONTAL) {
             int nx = x + direction.getXOffset();
             int nz = z + direction.getZOffset();
-            if (this.blockDense(nx >> 4, nz >> 4) == null && !this.solidOutside(nx, y, nz)) {
+            if (!enclosed && this.blockDense(nx >> 4, nz >> 4) == null && !this.solidOutside(nx, y, nz)) {
                 this.wall(builder, direction, x0, z0, 1, 1, top, y, (sprite.getMinU() + sprite.getMaxU()) / 2.0F, (sprite.getMinV() + sprite.getMaxV()) / 2.0F, ARGB.scaleRGB(this.fluidColor(model, state, x, y, z), 0.8F) | 0xFF000000, LightTexture.pack(0, 15));
             }
         }
@@ -603,6 +620,10 @@ public final class Map3DMesher {
             return AIR;
         }
         return dense.state(x & 15, y, z & 15);
+    }
+
+    private boolean unexplored(int x, int y, int z) {
+        return this.surfaceOnly && y >= this.wallFloorY && this.blockDense(x >> 4, z >> 4) == null && this.heightAt(x, z) == Short.MIN_VALUE;
     }
 
     private boolean solidOutside(int x, int y, int z) {

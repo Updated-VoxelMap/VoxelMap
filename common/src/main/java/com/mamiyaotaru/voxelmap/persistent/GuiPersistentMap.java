@@ -70,6 +70,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -129,7 +130,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
     private float mapToGui = 0.5F;
     private float mouseDirectToMap = 1.0F;
     private float guiToDirectMouse = 2.0F;
-    private static boolean gotSkin;
+    private static Identifier skinSource;
     private boolean closed;
     private CachedRegion[] regions = new CachedRegion[0];
     private WorldMapLod worldMapLod;
@@ -211,14 +212,24 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         this.zoom = this.options.zoom;
         this.zoomStart = this.options.zoom;
         this.zoomGoal = this.options.zoom;
-        if (!gotSkin) {
-            this.getSkin();
-        }
+        this.getSkin();
 
     }
 
     private void getSkin() {
-        BufferedImage skinImage = ImageUtils.createBufferedImageFromIdentifier(VoxelConstants.getPlayer().getSkin().body().texturePath());
+        Identifier source = VoxelConstants.getPlayer().getSkin().body().texturePath();
+        if (source.equals(skinSource)) {
+            return;
+        }
+        BufferedImage skinImage = ImageUtils.createBufferedImageFromIdentifier(source);
+
+        if (skinImage == null) {
+            source = DefaultPlayerSkin.get(VoxelConstants.getPlayer().getUUID()).body().texturePath();
+            if (source.equals(skinSource)) {
+                return;
+            }
+            skinImage = ImageUtils.createBufferedImageFromIdentifier(source);
+        }
 
         if (skinImage == null) {
             if (VoxelConstants.DEBUG) {
@@ -227,7 +238,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
             return;
         }
 
-        gotSkin = true;
+        skinSource = source;
 
         boolean showHat = VoxelConstants.getPlayer().isModelPartShown(PlayerModelPart.HAT);
         if (showHat) {
@@ -1652,7 +1663,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
             graphics.disableScissor();
         }
 
-        if (gotSkin) {
+        if (skinSource != null) {
             float playerX = (float) GameVariableAccessShim.xCoordDouble();
             float playerZ = (float) GameVariableAccessShim.zCoordDouble();
             drawPlayer(graphics, voxelmapSkinLocation, playerX, playerZ, hoverX, hoverY);

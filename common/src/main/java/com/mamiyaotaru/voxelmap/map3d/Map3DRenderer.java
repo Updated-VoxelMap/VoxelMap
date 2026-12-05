@@ -74,7 +74,7 @@ public final class Map3DRenderer implements AutoCloseable {
                 int[] atlasParameters = GpuSampler.save(atlas.getGlTextureId());
                 boolean fog = GL11.glIsEnabled(GL11.GL_FOG);
                 try {
-                    new GpuSampler(false, true, false, textured).apply(atlas.getGlTextureId());
+                    new GpuSampler(false, false, false, textured).apply(atlas.getGlTextureId());
                     RenderUtils.getSampler(true, false).apply(light.getGlTextureId());
                     RenderSystem.disableFog();
                     VoxelMapPipelines.MAP_3D.setup(texture);

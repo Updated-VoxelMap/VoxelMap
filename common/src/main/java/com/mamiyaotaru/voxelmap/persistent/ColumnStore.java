@@ -205,6 +205,9 @@ public final class ColumnStore {
                     return;
                 }
                 ColumnChunk encoded = LevelChunkColumnSource.encode(currentLevel, chunk, currentLevel.getChunkProvider()::getLoadedChunk, region);
+                if (currentLevel.getChunkProvider().getLoadedChunk(chunkX, chunkZ) != chunk) {
+                    return;
+                }
                 synchronized (this) {
                     if (captureGeneration != this.generation) {
                         return;

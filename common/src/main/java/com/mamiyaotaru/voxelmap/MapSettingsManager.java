@@ -18,9 +18,11 @@ import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.LiteralContents;
 import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
@@ -610,8 +612,9 @@ public class MapSettingsManager implements ISettingsManager {
         return getKeybindDisplayString(keyBinding);
     }
 
-    public Component getKeybindDisplayString(KeyMapping keyBinding) {
-        return keyBinding.getTranslatedKeyMessage();
+    public static Component getKeybindDisplayString(KeyMapping keyBinding) {
+        Component message = keyBinding.getTranslatedKeyMessage();
+        return message.getContents() instanceof LiteralContents literal ? Component.literal(literal.text().toUpperCase(Locale.ROOT)) : message;
     }
 
     public boolean isWelcomeTutorialPending() {

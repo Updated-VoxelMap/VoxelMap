@@ -377,6 +377,9 @@ public final class Map3DMesher {
             return;
         }
         float bottom = neighbor == Short.MIN_VALUE ? Math.min(top - sizeX, this.wallFloorY) : Math.min(top, neighbor);
+        if (neighbor == Short.MIN_VALUE) {
+            color = under = this.flatColor(SOLID) | 0xFF000000;
+        }
         if (under != color && top - bottom > 3 * CANOPY) {
             this.wall(builder, direction, x0, z0, sizeX, sizeZ, top, top - CANOPY, u, v, color, light);
             this.wall(builder, direction, x0, z0, sizeX, sizeZ, top - CANOPY, bottom, u, v, under, light);

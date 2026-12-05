@@ -486,14 +486,14 @@ public class PersistentMap implements IChangeObserver {
     }
 
     public int getPixelColor(AbstractMapData mapData, ClientLevel world, MutableBlockPos blockPos, MutableBlockPos loopBlockPos, boolean underground, int multi, int startX, int startZ, int imageX, int imageY) {
-        return this.getPixelColor(mapData, world, blockPos, loopBlockPos, underground, multi, startX, startZ, imageX, imageY, false, true);
+        return this.getPixelColor(mapData, world, blockPos, loopBlockPos, underground, multi, startX, startZ, imageX, imageY, false, true, 80);
     }
 
     int getLodPixelColor(AbstractMapData mapData, ClientLevel world, MutableBlockPos blockPos, MutableBlockPos loopBlockPos, boolean underground, int startX, int startZ, int imageX, int imageY, boolean lightable) {
-        return this.getPixelColor(mapData, world, blockPos, loopBlockPos, underground, 8, startX, startZ, imageX, imageY, false, lightable);
+        return this.getPixelColor(mapData, world, blockPos, loopBlockPos, underground, 8, startX, startZ, imageX, imageY, false, lightable, 80);
     }
 
-    private int getPixelColor(AbstractMapData mapData, ClientLevel world, MutableBlockPos blockPos, MutableBlockPos loopBlockPos, boolean underground, int multi, int startX, int startZ, int imageX, int imageY, boolean flat, boolean lightable) {
+    private int getPixelColor(AbstractMapData mapData, ClientLevel world, MutableBlockPos blockPos, MutableBlockPos loopBlockPos, boolean underground, int multi, int startX, int startZ, int imageX, int imageY, boolean flat, boolean lightable, int baseY) {
         boolean lit = lightable && mapOptions.dynamicLighting && !flat;
         int bottomY = 0;
         int mcX = startX + imageX;
@@ -543,7 +543,7 @@ public class PersistentMap implements IChangeObserver {
                     surfaceColor = this.colorManager.getBlockColorWithDefaultTint(blockPos, blockStateID);
                 }
 
-                surfaceColor = this.applyHeight(mapData, surfaceColor, underground, multi, imageX, imageY, surfaceHeight, solid, 1, flat);
+                surfaceColor = this.applyHeight(mapData, surfaceColor, underground, multi, imageX, imageY, surfaceHeight, solid, 1, flat, baseY);
                 int light = mapData.getLight(imageX, imageY);
                 if (solid) {
                     surfaceColor = world.dimensionType().hasCeiling() ? 0xFF1A1C33 : 0;
@@ -570,7 +570,7 @@ public class PersistentMap implements IChangeObserver {
                                 seafloorColor = this.colorManager.getBlockColorWithDefaultTint(blockPos, blockStateID);
                             }
 
-                            seafloorColor = this.applyHeight(mapData, seafloorColor, underground, multi, imageX, imageY, seafloorHeight, solid, 0, flat);
+                            seafloorColor = this.applyHeight(mapData, seafloorColor, underground, multi, imageX, imageY, seafloorHeight, solid, 0, flat, baseY);
                             int seafloorLight;
                             seafloorLight = mapData.getOceanFloorLight(imageX, imageY);
                             if (lit) {
@@ -599,7 +599,7 @@ public class PersistentMap implements IChangeObserver {
                                 transparentColor = this.colorManager.getBlockColorWithDefaultTint(blockPos, blockStateID);
                             }
 
-                            transparentColor = this.applyHeight(mapData, transparentColor, underground, multi, imageX, imageY, transparentHeight, solid, 3, flat);
+                            transparentColor = this.applyHeight(mapData, transparentColor, underground, multi, imageX, imageY, transparentHeight, solid, 3, flat, baseY);
                             int transparentLight;
                             transparentLight = mapData.getTransparentLight(imageX, imageY);
                             if (lit) {
@@ -626,7 +626,7 @@ public class PersistentMap implements IChangeObserver {
                                 foliageColor = this.colorManager.getBlockColorWithDefaultTint(blockPos, blockStateID);
                             }
 
-                            foliageColor = this.applyHeight(mapData, foliageColor, underground, multi, imageX, imageY, foliageHeight, solid, 2, flat);
+                            foliageColor = this.applyHeight(mapData, foliageColor, underground, multi, imageX, imageY, foliageHeight, solid, 2, flat, baseY);
                             int foliageLight;
                             foliageLight = mapData.getFoliageLight(imageX, imageY);
                             if (lit) {
@@ -677,7 +677,7 @@ public class PersistentMap implements IChangeObserver {
         }
     }
 
-    private int applyHeight(AbstractMapData mapData, int color24, boolean underground, int multi, int imageX, int imageY, int height, boolean solid, int layer, boolean flat) {
+    private int applyHeight(AbstractMapData mapData, int color24, boolean underground, int multi, int imageX, int imageY, int height, boolean solid, int layer, boolean flat, int baseY) {
         if (!flat && color24 != this.colorManager.getAirColor() && color24 != 0) {
             int heightComp = Short.MIN_VALUE;
             if ((mapOptions.heightmap || mapOptions.slopemap) && !solid) {
@@ -685,7 +685,7 @@ public class PersistentMap implements IChangeObserver {
                 double sc = 0.0;
                 boolean invert = false;
                 if (!mapOptions.slopemap) {
-                    diff = height - 80;
+                    diff = height - baseY;
                     sc = Math.log10(Math.abs(diff) / 8.0 + 1.0) / 1.8;
                     if (diff < 0) {
                         sc = 0.0 - sc;
@@ -763,7 +763,7 @@ public class PersistentMap implements IChangeObserver {
                     }
 
                     if (mapOptions.heightmap) {
-                        diff = height - 80;
+                        diff = height - baseY;
                         double heightsc = Math.log10(Math.abs(diff) / 8.0 + 1.0) / 3.0;
                         sc = diff > 0 ? sc + heightsc : sc - heightsc;
                     }
@@ -978,8 +978,8 @@ public class PersistentMap implements IChangeObserver {
 
     private volatile long cacheMissTime;
 
-    public int getCachedColor(ClientLevel world, int blockX, int blockZ) {
-        return this.getCachedColor(world, blockX, blockZ, false);
+    public int getCachedColor(ClientLevel world, int blockX, int blockZ, int baseY) {
+        return this.getCachedColor(world, blockX, blockZ, false, baseY);
     }
 
     public int[] getLightmapColors() {
@@ -1030,6 +1030,10 @@ public class PersistentMap implements IChangeObserver {
     }
 
     public int getCachedColor(ClientLevel world, int blockX, int blockZ, boolean flat) {
+        return this.getCachedColor(world, blockX, blockZ, flat, 80);
+    }
+
+    private int getCachedColor(ClientLevel world, int blockX, int blockZ, boolean flat, int baseY) {
         if (this.world == null || this.world != world) {
             return 0;
         }
@@ -1058,7 +1062,7 @@ public class PersistentMap implements IChangeObserver {
         MutableBlockPos blockPos = MutableBlockPosCache.get();
         MutableBlockPos loopBlockPos = MutableBlockPosCache.get();
         try {
-            return this.getPixelColor(data, world, blockPos, loopBlockPos, region.isUnderground(), 1, regionX * 256, regionZ * 256, localX, localZ, flat, true);
+            return this.getPixelColor(data, world, blockPos, loopBlockPos, region.isUnderground(), 8, regionX * 256, regionZ * 256, localX, localZ, flat, true, baseY);
         } finally {
             MutableBlockPosCache.release(blockPos);
             MutableBlockPosCache.release(loopBlockPos);

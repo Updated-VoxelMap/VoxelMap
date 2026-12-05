@@ -939,7 +939,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
 
     private int getPixelColor(boolean needBiome, boolean needHeightAndID, boolean needTint, boolean needLight, boolean nether, boolean caves, WorldClient world, int zoom, int multi, int startX, int startZ, int imageX, int imageY) {
         if (!nether && !caves && this.options.minimapCacheShown() && !world.getChunkProvider().isChunkGeneratedAt((startX + imageX) >> 4, (startZ + imageY) >> 4)) {
-            int cachedColor = VoxelConstants.getVoxelMapInstance().getPersistentMap().getCachedColor(world, startX + imageX, startZ + imageY);
+            int cachedColor = VoxelConstants.getVoxelMapInstance().getPersistentMap().getCachedColor(world, startX + imageX, startZ + imageY, this.lastY);
             if (cachedColor != 0) {
                 this.mapData[zoom].setHeight(imageX, imageY, Short.MIN_VALUE);
                 this.mapData[zoom].setOceanFloorHeight(imageX, imageY, Short.MIN_VALUE);

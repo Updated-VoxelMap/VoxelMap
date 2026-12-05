@@ -24,6 +24,7 @@ public final class LevelChunkColumnSource implements ColumnSource {
     private final int baseX;
     private final int baseZ;
     private final RegionPalette palette;
+    private final boolean overworld;
     private final Map<IBlockState, Integer> ids = new IdentityHashMap<>();
     private final BitSet opaque = new BitSet();
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -31,6 +32,7 @@ public final class LevelChunkColumnSource implements ColumnSource {
     public LevelChunkColumnSource(World level, Chunk chunk, NeighbourLookup neighbours, RegionPalette palette) {
         this.level = level;
         this.palette = palette;
+        this.overworld = dimension(level) == ColumnDimension.OVERWORLD;
         this.baseX = chunk.getPos().getXStart();
         this.baseZ = chunk.getPos().getZStart();
         int chunkX = chunk.getPos().x;
@@ -107,6 +109,9 @@ public final class LevelChunkColumnSource implements ColumnSource {
     public int light(int localX, int y, int localZ) {
         this.pos.setPos(this.baseX + localX, y, this.baseZ + localZ);
         int sky = this.level.getLightFor(EnumSkyBlock.SKY, this.pos);
+        if (sky < 15 && this.overworld && this.level.canSeeSky(this.pos)) {
+            sky = 15;
+        }
         int block = this.level.getLightFor(EnumSkyBlock.BLOCK, this.pos);
         return (sky & 0xF) << 4 | (block & 0xF);
     }

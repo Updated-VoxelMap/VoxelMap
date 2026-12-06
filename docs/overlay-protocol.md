@@ -60,6 +60,7 @@ Rules:
 - Ids are free-form strings chosen by the server, 1..128 characters.
 - A payload that cannot be decoded is dropped as a whole. Polygons with more than 512 points are drawn as an outline only.
 - A PUT with an existing id replaces the old entry.
+- On the 3D world map a region with `minY < maxY` is drawn as a box between both heights, with `minY == maxY` as a flat area at that height (`"y"` in `overlays.json`), and without `hasY` as a flat area at the highest terrain inside it.
 - A region or marker whose category is unknown still loads. It falls into a client-side "uncategorized" group.
 - Overlays always belong to the world the player is in when the data arrives. When a player changes world, the server sends `RESET` and then the full state for the new world.
 - `iconHash` is the lowercase hex SHA-256 of the PNG bytes (64 characters).

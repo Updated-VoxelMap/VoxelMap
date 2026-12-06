@@ -6,6 +6,7 @@ import com.github.bsideup.jabel.Desugar;
 import com.mamiyaotaru.voxelmap.entityrender.EntityMapImageManager;
 import com.mamiyaotaru.voxelmap.entityrender.EntityTypes;
 import com.mamiyaotaru.voxelmap.interfaces.AbstractRadar;
+import com.mamiyaotaru.voxelmap.overlay.LivePlayers;
 import com.mamiyaotaru.voxelmap.rendering.SubmitPass;
 import com.mamiyaotaru.voxelmap.rendering.VoxelMapRenderTypes;
 import com.mamiyaotaru.voxelmap.util.Contact;
@@ -137,7 +138,7 @@ public class Radar extends AbstractRadar {
                     pass.submitQuad(matrixStack, contact.armorIcon, x - (width / 2.0F), y + yOffset - (height / 2.0F), zOffset, width, height, color);
                 }
 
-                if (contact.name != null && ((radarOptions.showPlayerNames && contact.category == VoxelMapMobCategory.PLAYER) || (radarOptions.showMobNames && contact.category != VoxelMapMobCategory.PLAYER))) {
+                if (contact.name != null && ((radarOptions.showPlayerNames && contact.category == VoxelMapMobCategory.PLAYER && (mapOptions.showLivePlayerNames || !LivePlayers.isLive(contact.entity))) || (radarOptions.showMobNames && contact.category != VoxelMapMobCategory.PLAYER))) {
                     float scaleFactor = radarOptions.fontScale / 4.0F;
                     matrixStack.pushMatrix();
                     matrixStack.scale(scaleFactor, scaleFactor, 1.0F);
@@ -180,6 +181,9 @@ public class Radar extends AbstractRadar {
     public Contact liveContact(EntityPlayer player) {
         Contact contact = new Contact(player, VoxelMapMobCategory.PLAYER);
         initContact(contact);
+        if (!mapOptions.showLivePlayerNames) {
+            contact.name = null;
+        }
         return contact;
     }
 

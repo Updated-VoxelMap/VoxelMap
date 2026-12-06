@@ -487,7 +487,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
             full = true;
         }
 
-        boolean caves = MapUtils.isUnderground(world, lastX, currentY, lastZ);
+        boolean caves = MapUtils.isCave(world, lastX, currentY, lastZ);
 
         if (lastCaveRendering != caves) {
             full = true;
@@ -573,7 +573,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
     }
 
     private void rectangleCalc(int left, int top, int right, int bottom) {
-        boolean caves = MapUtils.isUnderground(world, lastX, GameVariableAccessShim.yCoord(), lastZ);
+        boolean caves = MapUtils.isCave(world, lastX, GameVariableAccessShim.yCoord(), lastZ);
         int startX = lastX;
         int startZ = lastZ;
         int multi = (int) Math.pow(2.0, zoom);

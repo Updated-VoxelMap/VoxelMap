@@ -21,19 +21,20 @@ public class MapUtils {
         options = VoxelConstants.getVoxelMapInstance().getMapOptions();
     }
 
-    public static boolean isUnderground(ClientLevel world, int x, int y, int z) {
+    public static boolean isCave(ClientLevel world, int x, int y, int z) {
         if (!options.cavesAllowed || !options.showCaves) {
             return false;
         }
 
+        MutableBlockPos pos = MutableBlockPosCache.get();
+        pos.setXYZ(x, Math.clamp(y, world.getMinY(), world.getMaxY() - 1), z);
+        boolean isCave;
         if (world.dimensionType().hasCeiling() || !world.dimensionType().hasSkyLight()) {
-            return y < world.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+            isCave = pos.y < world.getHeight(Heightmap.Types.MOTION_BLOCKING, pos.x, pos.z);
+        } else {
+            isCave = world.getBrightness(LightLayer.SKY, pos) <= 0;
         }
-
-        MutableBlockPos blockPos = MutableBlockPosCache.get();
-        blockPos.setXYZ(x, Math.clamp(y, world.getMinY(), world.getMaxY() - 1), z);
-        boolean isCave = world.getBrightness(LightLayer.SKY, blockPos) <= 0;
-        MutableBlockPosCache.release(blockPos);
+        MutableBlockPosCache.release(pos);
 
         return isCave;
     }

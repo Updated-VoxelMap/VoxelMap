@@ -43,11 +43,13 @@ public final class VoxelMapForgeServerMod implements OverlayStore.Listener {
 
     private VoxelmapServerConfigManager configManager;
     private boolean configLoaded;
-    private OverlayStore overlayStore = new OverlayStore();
+    private final OverlayStore overlayStore = new OverlayStore();
+    private OverlayStore fileOverlays = new OverlayStore();
     private final LivePlayerTracker<EntityPlayerMP> livePlayers = new LivePlayerTracker<>(new LivePlayerAccess());
     private final List<EntityPlayerMP> pendingSync = new ArrayList<>();
 
     public void init() {
+        overlayStore.addListener(this);
         MinecraftForge.EVENT_BUS.register(this);
         ForgePacketHandler.iconRequestChannel().register(this);
     }
@@ -205,22 +207,20 @@ public final class VoxelMapForgeServerMod implements OverlayStore.Listener {
         } finally {
             configLoaded = true;
         }
-        loadOverlays();
+        try {
+            loadOverlays();
+        } catch (Exception e) {
+            LOGGER.error("Failed to load VoxelMap overlays from " + overlayFile(), e);
+        }
     }
 
-    private void loadOverlays() {
-        File configDir = Loader.instance().getConfigDir();
-        File overlayFile = new File(configDir, "voxelmap-overlays.json");
-        File iconDir = new File(configDir, "voxelmap-icons");
-        overlayStore.removeListener(this);
-        try {
-            overlayStore = OverlayConfigLoader.load(overlayFile.toPath(), iconDir.toPath());
-            LOGGER.info("Loaded VoxelMap overlays from " + overlayFile);
-        } catch (Exception e) {
-            LOGGER.error("Failed to load VoxelMap overlays from " + overlayFile, e);
-        }
-        overlayStore.addListener(this);
-        VoxelMapServerApi.store = overlayStore;
+    private File overlayFile() {
+        return new File(Loader.instance().getConfigDir(), "voxelmap-overlays.json");
+    }
+
+    private void loadOverlays() throws Exception {
+        fileOverlays = OverlayConfigLoader.reload(overlayStore, fileOverlays, overlayFile().toPath(), new File(Loader.instance().getConfigDir(), "voxelmap-icons").toPath());
+        LOGGER.info("Loaded VoxelMap overlays from " + overlayFile() + ": " + fileOverlays.summary());
     }
 
     private void sendOverlays(EntityPlayerMP player) {
@@ -364,13 +364,19 @@ public final class VoxelMapForgeServerMod implements OverlayStore.Listener {
             try {
                 manager.reload();
                 configLoaded = true;
-                loadOverlays();
                 int sentPackets = sendVoxelmapSettingsToAll("reload");
                 sender.sendMessage(new TextComponentString("Reloaded VoxelMap server config and sent settings to " + sentPackets + " player(s)."));
                 LOGGER.info("Reloaded VoxelMap server config from " + manager.getConfigFile());
             } catch (Exception e) {
                 LOGGER.error("Failed to reload VoxelMap server config from " + manager.getConfigFile(), e);
                 sender.sendMessage(new TextComponentString("Failed to reload VoxelMap server config: " + e.getMessage()));
+            }
+            try {
+                loadOverlays();
+                sender.sendMessage(new TextComponentString("Reloaded VoxelMap overlays: " + fileOverlays.summary() + "."));
+            } catch (Exception e) {
+                LOGGER.error("Failed to reload VoxelMap overlays from " + overlayFile() + ", keeping the previous overlays", e);
+                sender.sendMessage(new TextComponentString("Failed to reload VoxelMap overlays, keeping the previous overlays: " + e.getMessage()));
             }
         }
     }

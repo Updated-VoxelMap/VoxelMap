@@ -103,6 +103,27 @@ public final class OverlayStore {
         );
     }
 
+    public synchronized void replace(OverlayStore previous, OverlayStore next) {
+        next.icons.values().forEach(this::putIcon);
+        next.categories.values().forEach(this::putCategory);
+        next.worlds.forEach((worldId, world) -> {
+            world.regions.values().forEach(region -> putRegion(worldId, region));
+            world.markers.values().forEach(marker -> putMarker(worldId, marker));
+        });
+        previous.categories.keySet().stream().filter(id -> !next.categories.containsKey(id)).forEach(this::removeCategory);
+        previous.worlds.forEach((worldId, world) -> {
+            WorldOverlays kept = next.worlds.getOrDefault(worldId, new WorldOverlays());
+            world.regions.keySet().stream().filter(id -> !kept.regions.containsKey(id)).forEach(id -> removeRegion(worldId, id));
+            world.markers.keySet().stream().filter(id -> !kept.markers.containsKey(id)).forEach(id -> removeMarker(worldId, id));
+        });
+    }
+
+    public synchronized String summary() {
+        int regions = worlds.values().stream().mapToInt(world -> world.regions.size()).sum();
+        int markers = worlds.values().stream().mapToInt(world -> world.markers.size()).sum();
+        return categories.size() + " categories, " + regions + " regions, " + markers + " markers";
+    }
+
     private WorldOverlays world(String worldId) {
         return worlds.computeIfAbsent(Objects.requireNonNull(worldId, "worldId"), id -> new WorldOverlays());
     }

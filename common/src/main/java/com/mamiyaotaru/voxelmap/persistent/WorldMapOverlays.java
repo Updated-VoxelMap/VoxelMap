@@ -106,7 +106,7 @@ final class WorldMapOverlays {
                 continue;
             }
             if (view.oblique() != null) {
-                drawPrism(graphics, quads, view, region, strokeWidth);
+                drawFlat(graphics, quads, view, region, strokeWidth);
                 continue;
             }
             float[] t = region.triangles();
@@ -125,42 +125,22 @@ final class WorldMapOverlays {
         }
     }
 
-    private static void drawPrism(GuiGraphics graphics, Quads quads, View view, OverlayRegion region, float strokeWidth) {
-        double top = regionTop(view, region);
-        double bottom = region.hasY() ? region.minY() : top;
-        boolean flat = top == bottom;
+    private static void drawFlat(GuiGraphics graphics, Quads quads, View view, OverlayRegion region, float strokeWidth) {
+        double y = regionTop(view, region);
         float[] xs = region.xs();
         float[] zs = region.zs();
         int n = xs.length;
-        Vector2d[] up = new Vector2d[n];
-        Vector2d[] down = flat ? up : new Vector2d[n];
+        Vector2d[] points = new Vector2d[n];
         for (int i = 0; i < n; i++) {
-            up[i] = view.point(xs[i], top, zs[i]);
-            if (!flat) {
-                down[i] = view.point(xs[i], bottom, zs[i]);
-            }
+            points[i] = view.point(xs[i], y, zs[i]);
         }
         if ((region.fillColor() >>> 24) != 0) {
-            face(quads, view, region.triangles(), top);
-            if (!flat) {
-                face(quads, view, region.triangles(), bottom);
-                for (int i = 0, j = n - 1; i < n; j = i++) {
-                    quads.add((float) down[j].x, (float) down[j].y, (float) down[i].x, (float) down[i].y, (float) up[i].x, (float) up[i].y, (float) up[j].x, (float) up[j].y);
-                }
-            }
+            face(quads, view, region.triangles(), y);
             quads.flush(graphics, region.fillColor());
         }
         if ((region.strokeColor() >>> 24) != 0) {
             for (int i = 0, j = n - 1; i < n; j = i++) {
-                quads.line(up[j], up[i], strokeWidth);
-                if (!flat) {
-                    quads.line(down[j], down[i], strokeWidth);
-                }
-            }
-            if (!flat) {
-                for (int i = 0; i < n; i += Math.max(1, n / 16)) {
-                    quads.line(down[i], up[i], strokeWidth);
-                }
+                quads.line(points[j], points[i], strokeWidth);
             }
             quads.flush(graphics, region.strokeColor());
         }
@@ -176,7 +156,7 @@ final class WorldMapOverlays {
     }
 
     private static double regionTop(View view, OverlayRegion region) {
-        return region.hasY() ? region.maxY() : terrainTop(view.oblique(), region);
+        return region.hasY() && region.minY() == region.maxY() ? region.maxY() : terrainTop(view.oblique(), region);
     }
 
     private static double terrainTop(ObliqueMapView oblique, OverlayRegion region) {

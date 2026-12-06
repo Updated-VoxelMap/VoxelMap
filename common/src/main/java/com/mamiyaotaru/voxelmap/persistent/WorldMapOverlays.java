@@ -130,38 +130,63 @@ final class WorldMapOverlays {
         double maxX = view.worldCenterX() + radius;
         double minZ = view.worldCenterZ() - radius;
         double maxZ = view.worldCenterZ() + radius;
-        double step = Math.max(1.0, Math.floor(4.0 / view.mapToGui()));
+        boolean visible = (borderMinZ >= minZ && borderMinZ <= maxZ) || (borderMaxZ >= minZ && borderMaxZ <= maxZ) || (borderMinX >= minX && borderMinX <= maxX) || (borderMaxX >= minX && borderMaxX <= maxX);
+        if (!visible) {
+            return;
+        }
+        double y = borderTop(view.oblique(), borderMinX, borderMinZ, borderMaxX, borderMaxZ);
+        if (Double.isNaN(y)) {
+            return;
+        }
         float strokeWidth = 2.0F / (float) VoxelConstants.getMinecraft().getWindow().getGuiScale();
         Quads quads = new Quads();
-        borderEdge(quads, view, false, borderMinZ, 0.5, borderMinX, borderMaxX, minX, maxX, minZ, maxZ, step, strokeWidth);
-        borderEdge(quads, view, false, borderMaxZ, -0.5, borderMinX, borderMaxX, minX, maxX, minZ, maxZ, step, strokeWidth);
-        borderEdge(quads, view, true, borderMinX, 0.5, borderMinZ, borderMaxZ, minZ, maxZ, minX, maxX, step, strokeWidth);
-        borderEdge(quads, view, true, borderMaxX, -0.5, borderMinZ, borderMaxZ, minZ, maxZ, minX, maxX, step, strokeWidth);
+        borderEdge(quads, view, false, borderMinZ, borderMinX, borderMaxX, minX, maxX, minZ, maxZ, y, strokeWidth);
+        borderEdge(quads, view, false, borderMaxZ, borderMinX, borderMaxX, minX, maxX, minZ, maxZ, y, strokeWidth);
+        borderEdge(quads, view, true, borderMinX, borderMinZ, borderMaxZ, minZ, maxZ, minX, maxX, y, strokeWidth);
+        borderEdge(quads, view, true, borderMaxX, borderMinZ, borderMaxZ, minZ, maxZ, minX, maxX, y, strokeWidth);
         if (quads.count > 0) {
             quads.flush(graphics, 0xFFFF0000);
         }
     }
 
-    private static void borderEdge(Quads quads, View view, boolean alongZ, double fixed, double inside, double from, double to, double viewFrom, double viewTo, double fixedMin, double fixedMax, double step, float strokeWidth) {
+    private static void borderEdge(Quads quads, View view, boolean alongZ, double fixed, double from, double to, double viewFrom, double viewTo, double fixedMin, double fixedMax, double y, float strokeWidth) {
         if (fixed < fixedMin || fixed > fixedMax) {
             return;
         }
         double start = Math.max(from, viewFrom);
         double end = Math.min(to, viewTo);
-        Vector2d previous = null;
-        for (double t = start; t < end + step; t += step) {
-            double along = Math.min(t, end);
-            double sample = Math.min(Math.max(along, from + 0.5), to - 0.5);
-            double y = alongZ ? view.oblique().knownGroundY(fixed + inside, sample) : view.oblique().knownGroundY(sample, fixed + inside);
-            Vector2d current = Double.isNaN(y) ? null : alongZ ? view.point(fixed, y, along) : view.point(along, y, fixed);
-            if (previous != null && current != null) {
-                quads.line(previous, current, strokeWidth);
-            }
-            previous = current;
-            if (along >= end) {
-                break;
-            }
+        if (start >= end) {
+            return;
         }
+        Vector2d a = alongZ ? view.point(fixed, y, start) : view.point(start, y, fixed);
+        Vector2d b = alongZ ? view.point(fixed, y, end) : view.point(end, y, fixed);
+        quads.line(a, b, strokeWidth);
+    }
+
+    private static double borderTop(ObliqueMapView oblique, double minX, double minZ, double maxX, double maxZ) {
+        long now = System.currentTimeMillis();
+        if (borderTopUntil > now && borderTopKey[0] == minX && borderTopKey[1] == minZ && borderTopKey[2] == maxX && borderTopKey[3] == maxZ) {
+            return borderTopValue;
+        }
+        double top = Double.NaN;
+        double stepX = Math.max(1.0, (maxX - minX) / 256.0);
+        double stepZ = Math.max(1.0, (maxZ - minZ) / 256.0);
+        for (double x = minX + 0.5; x < maxX; x += stepX) {
+            top = higher(top, oblique.knownGroundY(x, minZ + 0.5));
+            top = higher(top, oblique.knownGroundY(x, maxZ - 0.5));
+        }
+        for (double z = minZ + 0.5; z < maxZ; z += stepZ) {
+            top = higher(top, oblique.knownGroundY(minX + 0.5, z));
+            top = higher(top, oblique.knownGroundY(maxX - 0.5, z));
+        }
+        borderTopKey = new double[] { minX, minZ, maxX, maxZ };
+        borderTopValue = top;
+        borderTopUntil = now + 2000L;
+        return top;
+    }
+
+    private static double higher(double top, double y) {
+        return Double.isNaN(y) || y <= top ? top : y;
     }
 
     private static void drawFlat(GuiGraphicsExtractor graphics, Quads quads, View view, OverlayRegion region, float strokeWidth) {
@@ -222,6 +247,10 @@ final class WorldMapOverlays {
         TERRAIN_TOPS.put(region, new double[] { top, now + 2000L });
         return top;
     }
+
+    private static double[] borderTopKey = new double[4];
+    private static double borderTopValue = Double.NaN;
+    private static long borderTopUntil;
 
     private static final class Quads {
         private float[] points = new float[256];

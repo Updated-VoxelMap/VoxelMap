@@ -246,7 +246,6 @@
   "worldmap.subworld.deleteConfirm": "Потвърдете изтриването на света",
 
   "options.voxelmap.category.general": "Общи",
-  "options.voxelmap.category.map": "Карта",
   "options.voxelmap.category.minimap": "Минимап",
   "options.voxelmap.category.waypoints": "Точки",
   "options.voxelmap.category.radar": "Радар",

@@ -166,8 +166,7 @@ public final class OverlayManager {
             default -> throw new IllegalArgumentException("unknown shape " + shape);
         };
         if (buf.readBoolean()) {
-            buf.readInt();
-            buf.readInt();
+            region.yRange(buf.readInt(), buf.readInt());
         }
         return region;
     }

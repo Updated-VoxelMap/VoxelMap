@@ -3,6 +3,8 @@ package com.mamiyaotaru.voxelmap.persistent;
 import com.github.bsideup.jabel.Desugar;
 import com.mamiyaotaru.voxelmap.MapSettingsManager;
 import net.minecraft.util.MathHelper;
+import com.mamiyaotaru.voxelmap.Radar;
+import com.mamiyaotaru.voxelmap.RadarSettingsManager;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.WaypointManager;
 import com.mamiyaotaru.voxelmap.map3d.ObliqueMapView;
@@ -14,6 +16,7 @@ import com.mamiyaotaru.voxelmap.overlay.OverlayRegion;
 import com.mamiyaotaru.voxelmap.rendering.VoxelMapGuiGraphics;
 import com.mamiyaotaru.voxelmap.textures.Sprite;
 import com.mamiyaotaru.voxelmap.textures.TextureAtlas;
+import com.mamiyaotaru.voxelmap.util.Contact;
 import net.minecraft.client.gui.FontRenderer;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
 import com.mamiyaotaru.voxelmap.rendering.RenderPipelines;
@@ -254,12 +257,13 @@ final class WorldMapOverlays {
         return hovered;
     }
 
-    static LivePlayers.Entry drawLivePlayers(GuiGraphics graphics, View view, MapSettingsManager options, int mouseX, int mouseY) {
-        if (!options.showLivePlayers) {
+    static LivePlayers.Entry drawLivePlayers(GuiGraphics graphics, FontRenderer font, View view, MapSettingsManager options, int mouseX, int mouseY) {
+        Radar radar = VoxelConstants.getVoxelMapInstance().getFullRadar();
+        if (!options.showLivePlayers || radar == null) {
             return null;
         }
+        RadarSettingsManager radarOptions = VoxelConstants.getVoxelMapInstance().getRadarOptions();
         long now = System.currentTimeMillis();
-        float size = ICON_SIZE * 0.75F;
         LivePlayers.Entry hovered = null;
         for (LivePlayers.Entry player : LivePlayers.current(now)) {
             Vector2d point = view.point(player.x(now) + 0.5, player.y(now) + 1.0, player.z(now) + 0.5);
@@ -268,11 +272,20 @@ final class WorldMapOverlays {
             if (y < view.top() || y > view.bottom() || x < -ICON_SIZE || x > view.width() + ICON_SIZE) {
                 continue;
             }
-            ResourceLocation skin = LivePlayers.skinTexture(player.id());
-            graphics.fill((int) Math.floor(x - size / 2.0F - 1), (int) Math.floor(y - size / 2.0F - 1), (int) Math.ceil(x + size / 2.0F + 1), (int) Math.ceil(y + size / 2.0F + 1), 0xFF000000);
-            VoxelMapGuiGraphics.blitFloat(graphics, RenderPipelines.GUI_TEXTURED, skin, x - size / 2.0F, y - size / 2.0F, size, size, 8.0F / 64.0F, 16.0F / 64.0F, 8.0F / 32.0F, 16.0F / 32.0F, 0xFFFFFFFF);
-            VoxelMapGuiGraphics.blitFloat(graphics, RenderPipelines.GUI_TEXTURED, skin, x - size / 2.0F, y - size / 2.0F, size, size, 40.0F / 64.0F, 48.0F / 64.0F, 8.0F / 32.0F, 16.0F / 32.0F, 0xFFFFFFFF);
-            if (Math.abs(mouseX - x) <= size / 2.0F + 1 && Math.abs(mouseY - y) <= size / 2.0F + 1) {
+            Contact contact = radar.liveContact(LivePlayers.entity(player, now));
+            float width = contact.icon == null ? 0.0F : contact.icon.getIconWidth() / 8.0F;
+            float height = contact.icon == null ? 0.0F : contact.icon.getIconHeight() / 8.0F;
+            if (contact.icon != null) {
+                contact.icon.blit(graphics, RenderPipelines.GUI_TEXTURED, x - width / 2.0F, y - height / 2.0F, width, height);
+            }
+            if (contact.name != null && radarOptions.showPlayerNames) {
+                float scaleFactor = radarOptions.fontScale / 4.0F;
+                graphics.pose().pushPose();
+                graphics.pose().scale(scaleFactor, scaleFactor, 1.0F);
+                graphics.drawString(font, contact.name, (int) (x / scaleFactor - font.getStringWidth(contact.name.getFormattedText()) / 2.0F), (int) ((y + 3) / scaleFactor), 0xFFFFFFFF, radarOptions.outlines);
+                graphics.pose().popPose();
+            }
+            if (Math.abs(mouseX - x) <= width / 2.0F + 1 && Math.abs(mouseY - y) <= height / 2.0F + 1) {
                 hovered = player;
             }
         }

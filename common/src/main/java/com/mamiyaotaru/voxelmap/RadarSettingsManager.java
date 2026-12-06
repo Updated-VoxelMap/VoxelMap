@@ -33,7 +33,7 @@ public class RadarSettingsManager implements ISubSettingsManager {
     public boolean showEntityElevation = true;
     public boolean hideSneakingPlayers = true;
     public boolean hideInvisibleEntities = true;
-    float fontScale = 1.0F;
+    public float fontScale = 1.0F;
     public final HashSet<ResourceLocation> hiddenMobs = new HashSet<>();
 
     public boolean radarAllowed = true;

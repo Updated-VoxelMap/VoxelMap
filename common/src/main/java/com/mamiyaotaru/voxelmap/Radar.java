@@ -177,6 +177,12 @@ public class Radar extends AbstractRadar {
         entityMapImageManager.reset();
     }
 
+    public Contact liveContact(EntityPlayer player) {
+        Contact contact = new Contact(player, VoxelMapMobCategory.PLAYER);
+        initContact(contact);
+        return contact;
+    }
+
     public EntityMapImageManager getEntityMapImageManager() {
         return entityMapImageManager;
     }

@@ -13,12 +13,14 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSelectionList;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.Updatable;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -31,7 +33,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import org.apache.logging.log4j.Level;
 
-public final class EntityTypeDialog extends AbstractWidget implements ContainerEventHandler {
+public final class EntityTypeDialog extends AbstractWidget implements ContainerEventHandler, Updatable {
     private final GuiMinimapOptions screen;
     private final int dialogX;
     private final int dialogY;
@@ -87,6 +89,11 @@ public final class EntityTypeDialog extends AbstractWidget implements ContainerE
         filter.extractRenderState(graphics);
         list.extractRenderState(graphics);
         done.extractRenderState(graphics);
+    }
+
+    @Override
+    public void update(DeltaTracker deltaTracker) {
+        list.update(deltaTracker);
     }
 
     @Override

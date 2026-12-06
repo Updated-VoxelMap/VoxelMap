@@ -16,8 +16,8 @@ import com.mamiyaotaru.voxelmap.textures.Sprite;
 import com.mamiyaotaru.voxelmap.textures.TextureAtlas;
 import com.mamiyaotaru.voxelmap.util.Contact;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.Map;
+import java.util.WeakHashMap;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -26,6 +26,7 @@ import org.joml.Vector2d;
 
 final class WorldMapOverlays {
     private static final int ICON_SIZE = 16;
+    private static final Map<OverlayRegion, double[]> TERRAIN_TOPS = new WeakHashMap<>();
 
     private WorldMapOverlays() {
     }
@@ -33,17 +34,6 @@ final class WorldMapOverlays {
     record View(boolean oldNorth, float mapCenterX, float mapCenterZ, float mapToGui, float screenCenterX, float screenCenterY, int top, int bottom, int width, ObliqueMapView oblique) {
         Vector2d point(double x, double y, double z) {
             return this.oblique != null ? this.oblique.worldToScreen(x, y, z) : new Vector2d(this.screenX(x, z), this.screenY(x, z));
-        }
-
-        Vector2d ground(double x, double z) {
-            if (this.oblique == null) {
-                return new Vector2d(this.screenX(x, z), this.screenY(x, z));
-            }
-            double y = this.oblique.groundY(x, z);
-            for (int i = 0; i < 4; i++) {
-                y = Math.max(y, this.oblique.groundY(x + (i == 0 ? 2 : i == 1 ? -2 : 0), z + (i == 2 ? 2 : i == 3 ? -2 : 0)));
-            }
-            return this.oblique.worldToScreen(x, y, z);
         }
 
         float screenX(double x, double z) {
@@ -105,89 +95,108 @@ final class WorldMapOverlays {
         float minZ = view.worldCenterZ() - radius;
         float maxZ = view.worldCenterZ() + radius;
         float strokeWidth = 2.0F / (float) VoxelConstants.getMinecraft().getWindow().getGuiScale() / (view.oblique() != null ? 1.0F : view.mapToGui());
-        float step = Math.max(2.0F, 12.0F / view.mapToGui());
-        Map<Long, Vector2d> grounds = new HashMap<>();
         Quads quads = new Quads();
         for (OverlayRegion region : OverlayManager.regions()) {
             if (!OverlayManager.isVisible(region.categoryId()) || !region.intersects(minX, minZ, maxX, maxZ)) {
                 continue;
             }
+            if (view.oblique() != null) {
+                drawPrism(graphics, quads, view, region, strokeWidth);
+                continue;
+            }
             float[] t = region.triangles();
-            int depth = view.oblique() == null ? 0 : subdivisions(t, step);
             if ((region.fillColor() >>> 24) != 0) {
                 for (int i = 0; i + 5 < t.length; i += 6) {
-                    if (view.oblique() != null) {
-                        drapedTriangle(quads, view, grounds, t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 4], t[i + 5], depth);
-                    } else {
-                        VoxelMapGuiGraphics.triangle(graphics, t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 4], t[i + 5], region.fillColor());
-                    }
+                    VoxelMapGuiGraphics.triangle(graphics, t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 4], t[i + 5], region.fillColor());
                 }
-                quads.flush(graphics, region.fillColor());
             }
             if ((region.strokeColor() >>> 24) != 0) {
                 float[] xs = region.xs();
                 float[] zs = region.zs();
                 for (int i = 0, j = xs.length - 1; i < xs.length; j = i++) {
-                    if (view.oblique() != null) {
-                        drapedLine(quads, view, grounds, xs[j], zs[j], xs[i], zs[i], 1 << depth, strokeWidth);
-                    } else {
-                        VoxelMapGuiGraphics.line(graphics, xs[j], zs[j], xs[i], zs[i], strokeWidth, region.strokeColor());
-                    }
+                    VoxelMapGuiGraphics.line(graphics, xs[j], zs[j], xs[i], zs[i], strokeWidth, region.strokeColor());
                 }
-                quads.flush(graphics, region.strokeColor());
             }
         }
     }
 
-    private static int subdivisions(float[] t, float step) {
-        double longest = 0.0;
+    private static void drawPrism(GuiGraphicsExtractor graphics, Quads quads, View view, OverlayRegion region, float strokeWidth) {
+        double top = regionTop(view, region);
+        double bottom = region.hasY() ? region.minY() : top;
+        boolean flat = top == bottom;
+        float[] xs = region.xs();
+        float[] zs = region.zs();
+        int n = xs.length;
+        Vector2d[] up = new Vector2d[n];
+        Vector2d[] down = flat ? up : new Vector2d[n];
+        for (int i = 0; i < n; i++) {
+            up[i] = view.point(xs[i], top, zs[i]);
+            if (!flat) {
+                down[i] = view.point(xs[i], bottom, zs[i]);
+            }
+        }
+        if ((region.fillColor() >>> 24) != 0) {
+            face(quads, view, region.triangles(), top);
+            if (!flat) {
+                face(quads, view, region.triangles(), bottom);
+                for (int i = 0, j = n - 1; i < n; j = i++) {
+                    quads.add((float) down[j].x, (float) down[j].y, (float) down[i].x, (float) down[i].y, (float) up[i].x, (float) up[i].y, (float) up[j].x, (float) up[j].y);
+                }
+            }
+            quads.flush(graphics, region.fillColor());
+        }
+        if ((region.strokeColor() >>> 24) != 0) {
+            for (int i = 0, j = n - 1; i < n; j = i++) {
+                quads.line(up[j], up[i], strokeWidth);
+                if (!flat) {
+                    quads.line(down[j], down[i], strokeWidth);
+                }
+            }
+            if (!flat) {
+                for (int i = 0; i < n; i += Math.max(1, n / 16)) {
+                    quads.line(down[i], up[i], strokeWidth);
+                }
+            }
+            quads.flush(graphics, region.strokeColor());
+        }
+    }
+
+    private static void face(Quads quads, View view, float[] t, double y) {
         for (int i = 0; i + 5 < t.length; i += 6) {
-            longest = Math.max(longest, Math.max(Math.hypot(t[i + 2] - t[i], t[i + 3] - t[i + 1]), Math.max(Math.hypot(t[i + 4] - t[i + 2], t[i + 5] - t[i + 3]), Math.hypot(t[i] - t[i + 4], t[i + 1] - t[i + 5]))));
-        }
-        return Math.clamp((int) Math.ceil(Math.log(Math.max(1.0, longest / step)) / Math.log(2.0)), 0, 7);
-    }
-
-    private static Vector2d ground(View view, Map<Long, Vector2d> grounds, float x, float z) {
-        return grounds.computeIfAbsent((long) Float.floatToIntBits(x) << 32 | Float.floatToIntBits(z) & 0xFFFFFFFFL, key -> view.ground(x, z));
-    }
-
-    private static void drapedLine(Quads quads, View view, Map<Long, Vector2d> grounds, float x0, float z0, float x1, float z1, int segments, float width) {
-        Vector2d previous = ground(view, grounds, x0, z0);
-        for (int i = 1; i <= segments; i++) {
-            float t = (float) i / segments;
-            Vector2d next = ground(view, grounds, x0 + (x1 - x0) * t, z0 + (z1 - z0) * t);
-            if (onScreen(view, previous) || onScreen(view, next)) {
-                quads.line((float) previous.x, (float) previous.y, (float) next.x, (float) next.y, width);
-            }
-            previous = next;
-        }
-    }
-
-    private static void drapedTriangle(Quads quads, View view, Map<Long, Vector2d> grounds, float ax, float az, float bx, float bz, float cx, float cz, int depth) {
-        float radius = view.worldRadius();
-        if (Math.max(ax, Math.max(bx, cx)) < view.worldCenterX() - radius || Math.min(ax, Math.min(bx, cx)) > view.worldCenterX() + radius
-                || Math.max(az, Math.max(bz, cz)) < view.worldCenterZ() - radius || Math.min(az, Math.min(bz, cz)) > view.worldCenterZ() + radius) {
-            return;
-        }
-        if (depth > 0) {
-            float abx = (ax + bx) / 2.0F;
-            float abz = (az + bz) / 2.0F;
-            float bcx = (bx + cx) / 2.0F;
-            float bcz = (bz + cz) / 2.0F;
-            float cax = (cx + ax) / 2.0F;
-            float caz = (cz + az) / 2.0F;
-            drapedTriangle(quads, view, grounds, ax, az, abx, abz, cax, caz, depth - 1);
-            drapedTriangle(quads, view, grounds, abx, abz, bx, bz, bcx, bcz, depth - 1);
-            drapedTriangle(quads, view, grounds, cax, caz, bcx, bcz, cx, cz, depth - 1);
-            drapedTriangle(quads, view, grounds, abx, abz, bcx, bcz, cax, caz, depth - 1);
-            return;
-        }
-        Vector2d a = ground(view, grounds, ax, az);
-        Vector2d b = ground(view, grounds, bx, bz);
-        Vector2d c = ground(view, grounds, cx, cz);
-        if (onScreen(view, a) || onScreen(view, b) || onScreen(view, c)) {
+            Vector2d a = view.point(t[i], y, t[i + 1]);
+            Vector2d b = view.point(t[i + 2], y, t[i + 3]);
+            Vector2d c = view.point(t[i + 4], y, t[i + 5]);
             quads.add((float) a.x, (float) a.y, (float) b.x, (float) b.y, (float) c.x, (float) c.y, (float) c.x, (float) c.y);
         }
+    }
+
+    private static double regionTop(View view, OverlayRegion region) {
+        return region.hasY() ? region.maxY() : terrainTop(view.oblique(), region);
+    }
+
+    private static double terrainTop(ObliqueMapView oblique, OverlayRegion region) {
+        long now = System.currentTimeMillis();
+        double[] cached = TERRAIN_TOPS.get(region);
+        if (cached != null && cached[1] > now) {
+            return cached[0];
+        }
+        double top = Double.NaN;
+        float step = Math.max(1.0F, Math.max(region.maxX() - region.minX(), region.maxZ() - region.minZ()) / 64.0F);
+        for (float x = (float) Math.floor(region.minX()) + 0.5F; x < region.maxX(); x += step) {
+            for (float z = (float) Math.floor(region.minZ()) + 0.5F; z < region.maxZ(); z += step) {
+                if (region.contains(x, z)) {
+                    double y = oblique.knownGroundY(x, z);
+                    if (!Double.isNaN(y) && !(y <= top)) {
+                        top = y;
+                    }
+                }
+            }
+        }
+        if (Double.isNaN(top)) {
+            top = oblique.groundY(region.labelX(), region.labelZ());
+        }
+        TERRAIN_TOPS.put(region, new double[] { top, now + 2000L });
+        return top;
     }
 
     private static final class Quads {
@@ -223,14 +232,14 @@ final class WorldMapOverlays {
             this.add(x0 + nx, y0 + ny, x0 - nx, y0 - ny, x1 - nx, y1 - ny, x1 + nx, y1 + ny);
         }
 
+        void line(Vector2d a, Vector2d b, float width) {
+            this.line((float) a.x, (float) a.y, (float) b.x, (float) b.y, width);
+        }
+
         void flush(GuiGraphicsExtractor graphics, int color) {
             VoxelMapGuiGraphics.quads(graphics, Arrays.copyOf(this.points, this.count), this.count, color);
             this.count = 0;
         }
-    }
-
-    private static boolean onScreen(View view, Vector2d point) {
-        return point.x >= -64 && point.x <= view.width() + 64 && point.y >= view.top() - 64 && point.y <= view.bottom() + 64;
     }
 
     static OverlayRegion hoveredRegion(MapSettingsManager options, double x, double z) {
@@ -260,7 +269,7 @@ final class WorldMapOverlays {
             if (Math.max(sizeX, sizeZ) < textWidth + 8 || Math.min(sizeX, sizeZ) < 12) {
                 continue;
             }
-            Vector2d label = view.ground(region.labelX(), region.labelZ());
+            Vector2d label = view.oblique() != null ? view.point(region.labelX(), regionTop(view, region), region.labelZ()) : view.point(region.labelX(), 0.0, region.labelZ());
             float x = (float) label.x;
             float y = (float) label.y;
             if (y < view.top() + 4 || y > view.bottom() - 12 || x < -textWidth || x > view.width() + textWidth) {

@@ -683,7 +683,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         try (SubmitPass pass = RenderUtils.createSubmitPass("VoxelMap HUD", fullscreenTarget, new Vector4f(0.0F, 0.0F, 0.0F, 0.0F), 1.0)) {
             if (!this.options.hide) {
                 if (this.fullscreenMap) {
-                    this.renderMapFull(pass, matrixStack, scWidth, scHeight, scaleProj);
+                    this.renderMapFull(pass, matrixStack, scWidth, scHeight, scScale, scaleProj);
                     this.drawArrow(pass, matrixStack, scWidth / 2, scHeight / 2, scaleProj);
                 } else {
                     this.renderMap(pass, matrixStack, mapX, mapY, scScale, scaleProj);
@@ -1594,7 +1594,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
             matrixStack.pushMatrix();
             matrixStack.rotate(Axis.ZP.rotationDegrees(options.rotates ? -direction : rotationFactor));
             matrixStack.scale(scale * matrixScale * multi, scale * matrixScale * multi, 1.0F);
-            MinimapOverlays.drawRegions(basePass, matrixStack, options, GameVariableAccessShim.xCoordDouble(), GameVariableAccessShim.zCoordDouble(), (float) (48.0 * this.zoomScale), (float) this.zoomScaleAdjusted, 0.0F);
+            MinimapOverlays.drawRegions(basePass, matrixStack, options, GameVariableAccessShim.xCoordDouble(), GameVariableAccessShim.zCoordDouble(), (float) (48.0 * this.zoomScale), (float) this.zoomScaleAdjusted * 2.0F / scScale, 0.0F);
             matrixStack.popMatrix();
 
             if (VoxelConstants.getVoxelMapInstance().getRadar() != null) {
@@ -1756,7 +1756,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         matrixStack.popMatrix();
     }
 
-    private void renderMapFull(SubmitPass pass, Matrix4fStack matrixStack, int scWidth, int scHeight, float scaleProj) {
+    private void renderMapFull(SubmitPass pass, Matrix4fStack matrixStack, int scWidth, int scHeight, int scScale, float scaleProj) {
         synchronized (this.coordinateLock) {
             if (this.imageChanged) {
                 this.imageChanged = false;
@@ -1779,7 +1779,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         matrixStack.pushMatrix();
         matrixStack.translate(scWidth / 2.0F, scHeight / 2.0F, 0.0F);
         matrixStack.scale(blockScale, blockScale, 1.0F);
-        MinimapOverlays.drawRegions(pass, matrixStack, options, this.lastImageX, this.lastImageZ, (float) (48.0 * this.zoomScale), 1.0F / blockScale, MAP_IMAGE_DEPTH);
+        MinimapOverlays.drawRegions(pass, matrixStack, options, this.lastImageX, this.lastImageZ, (float) (48.0 * this.zoomScale), 2.0F / scScale / blockScale, MAP_IMAGE_DEPTH);
         matrixStack.popMatrix();
         matrixStack.popMatrix();
 

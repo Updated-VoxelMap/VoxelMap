@@ -334,7 +334,7 @@ final class WorldMapExport {
                     this.grid(g, top, rows, 16, 0x30FFFFFF);
                     this.grid(g, top, rows, 512, 0x70FFFFFF);
                 }
-                g.setStroke(new BasicStroke(1.5F));
+                g.setStroke(new BasicStroke(2.0F));
                 for (int i = 0; i < this.paths.length; i++) {
                     OverlayRegion region = this.job.regions().get(i);
                     if (!this.paths[i].getBounds2D().intersects(-2, top - 2, strip.getWidth() + 4, rows + 4)) {

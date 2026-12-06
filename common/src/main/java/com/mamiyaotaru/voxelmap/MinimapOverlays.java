@@ -117,10 +117,10 @@ final class MinimapOverlays {
         pass.setRenderType(VoxelMapRenderTypes.TEXT_BACKGROUND_GEQUAL_DEPTH);
         pass.submitGeometry(matrixStack, (pose, buffer) -> {
             for (int i = 0; i < count; i += 4) {
-                buffer.addVertex(pose, q[i], q[i + 3], depth).setColor(0xFFFF0000);
-                buffer.addVertex(pose, q[i + 2], q[i + 3], depth).setColor(0xFFFF0000);
-                buffer.addVertex(pose, q[i + 2], q[i + 1], depth).setColor(0xFFFF0000);
-                buffer.addVertex(pose, q[i], q[i + 1], depth).setColor(0xFFFF0000);
+                buffer.vertex(pose.pose(), q[i], q[i + 3], depth).color(0xFFFF0000).endVertex();
+                buffer.vertex(pose.pose(), q[i + 2], q[i + 3], depth).color(0xFFFF0000).endVertex();
+                buffer.vertex(pose.pose(), q[i + 2], q[i + 1], depth).color(0xFFFF0000).endVertex();
+                buffer.vertex(pose.pose(), q[i], q[i + 1], depth).color(0xFFFF0000).endVertex();
             }
         });
         pass.nextDraw();

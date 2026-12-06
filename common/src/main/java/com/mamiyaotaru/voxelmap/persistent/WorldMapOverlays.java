@@ -18,6 +18,7 @@ import com.mamiyaotaru.voxelmap.textures.Sprite;
 import com.mamiyaotaru.voxelmap.textures.TextureAtlas;
 import com.mamiyaotaru.voxelmap.util.Contact;
 import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.gui.ScaledResolution;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
 import com.mamiyaotaru.voxelmap.rendering.RenderPipelines;
 import net.minecraft.util.ResourceLocation;
@@ -104,7 +105,7 @@ final class WorldMapOverlays {
         float maxX = view.worldCenterX() + radius;
         float minZ = view.worldCenterZ() - radius;
         float maxZ = view.worldCenterZ() + radius;
-        float strokeWidth = view.oblique() != null ? 1.5F : 1.5F / view.mapToGui();
+        float strokeWidth = 2.0F / (float) new ScaledResolution(VoxelConstants.getMinecraft(), VoxelConstants.getMinecraft().displayWidth, VoxelConstants.getMinecraft().displayHeight).getScaleFactor() / (view.oblique() != null ? 1.0F : view.mapToGui());
         float step = Math.max(2.0F, 12.0F / view.mapToGui());
         for (OverlayRegion region : OverlayManager.regions()) {
             if (!OverlayManager.isVisible(region.categoryId()) || !region.intersects(minX, minZ, maxX, maxZ)) {

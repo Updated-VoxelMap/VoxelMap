@@ -246,6 +246,7 @@
   "worldmap.subworld.deleteConfirm": "Потврди Брисање Света",
 
   "options.voxelmap.category.general": "Опште",
+  "options.voxelmap.category.map": "Мапа",
   "options.voxelmap.category.minimap": "Минимапа",
   "options.voxelmap.category.waypoints": "Путање",
   "options.voxelmap.category.radar": "Радар",

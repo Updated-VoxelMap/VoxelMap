@@ -1,17 +1,18 @@
 package com.mamiyaotaru.voxelmap.overlay;
 
 import com.github.bsideup.jabel.Desugar;
+import com.mojang.authlib.GameProfile;
 import java.util.ArrayList;
 import net.minecraft.util.math.MathHelper;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.network.NetHandlerPlayClient;
-import net.minecraft.client.network.NetworkPlayerInfo;
-import net.minecraft.client.resources.DefaultPlayerSkin;
-import net.minecraft.util.ResourceLocation;
+import net.minecraft.client.entity.EntityOtherPlayerMP;
+import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.entity.Entity;
 
 public final class LivePlayers {
     @Desugar
@@ -34,6 +35,7 @@ public final class LivePlayers {
     }
 
     private static final Map<UUID, Entry> players = new LinkedHashMap<>();
+    private static final Map<UUID, EntityOtherPlayerMP> entities = new HashMap<>();
 
     private LivePlayers() {
     }
@@ -50,16 +52,39 @@ public final class LivePlayers {
 
     public static void remove(UUID id) {
         players.remove(id);
+        entities.remove(id);
     }
 
     public static void clear() {
         players.clear();
+        entities.clear();
     }
 
-    public static ResourceLocation skinTexture(UUID id) {
-        NetHandlerPlayClient connection = Minecraft.getMinecraft().getConnection();
-        NetworkPlayerInfo info = connection == null ? null : connection.getPlayerInfo(id);
-        return info != null ? info.getLocationSkin() : DefaultPlayerSkin.getDefaultSkin(id);
+    public static EntityOtherPlayerMP entity(Entry entry, long now) {
+        WorldClient level = Minecraft.getMinecraft().world;
+        if (level == null) {
+            return null;
+        }
+        EntityOtherPlayerMP player = entities.get(entry.id());
+        if (player == null || player.world != level) {
+            player = new EntityOtherPlayerMP(level, new GameProfile(entry.id(), entry.name()));
+            player.setEntityId(-1);
+            entities.put(entry.id(), player);
+        }
+        player.setPosition(entry.x(now) + 0.5, entry.y(now), entry.z(now) + 0.5);
+        player.prevPosX = player.lastTickPosX = player.posX;
+        player.prevPosY = player.lastTickPosY = player.posY;
+        player.prevPosZ = player.lastTickPosZ = player.posZ;
+        return player;
+    }
+
+    public static boolean isLive(Entity entity) {
+        return entities.get(entity.getUniqueID()) == entity;
+    }
+
+    public static boolean move(Entity entity, long now) {
+        Entry entry = players.get(entity.getUniqueID());
+        return entry != null && now < entry.expiresAt() && entity(entry, now) == entity;
     }
 
     public static List<Entry> current(long now) {

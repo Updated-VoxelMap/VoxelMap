@@ -5,6 +5,7 @@ import com.mamiyaotaru.voxelmap.RadarSettingsManager;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.entityrender.EntityTypes;
 import com.mamiyaotaru.voxelmap.entityrender.compat.AlexsMobsCompat;
+import com.mamiyaotaru.voxelmap.overlay.LivePlayers;
 import com.mamiyaotaru.voxelmap.rendering.SubmitPass;
 import com.mamiyaotaru.voxelmap.util.Contact;
 import com.mamiyaotaru.voxelmap.util.MinimapContext;
@@ -55,6 +56,8 @@ public abstract class AbstractRadar implements IReloadListener {
 
             ++timer;
 
+            long now = System.currentTimeMillis();
+            contacts.removeIf(contact -> LivePlayers.isLive(contact.entity) && (!mapOptions.showLivePlayers || !LivePlayers.move(contact.entity, now)));
             for (Contact contact : contacts) {
                 updateContact(contact);
             }
@@ -75,20 +78,15 @@ public abstract class AbstractRadar implements IReloadListener {
             if ((entity.getUniqueID().getLeastSignificantBits() & 7) != calculateMobsPart) {
                 continue;
             }
-            try {
-                if (radarOptions.isMobEnabled(EntityTypes.of(entity)) && isEntityShown(entity)) {
-                    double wayX = minimapContext.playerX - entity.posX;
-                    double wayZ = minimapContext.playerZ - entity.posZ;
-                    double wayY = minimapContext.playerY - entity.posY;
+            addContact(entity);
+        }
 
-                    if (isInRange(entity, wayX, wayY, wayZ, 5.0)) {
-                        Contact contact = new Contact((EntityLivingBase) entity, VoxelMapMobCategory.forEntity(entity));
-                        initContact(contact);
-                        contacts.add(contact);
-                    }
+        if (mapOptions.showLivePlayers) {
+            long now = System.currentTimeMillis();
+            for (LivePlayers.Entry live : LivePlayers.current(now)) {
+                if ((live.id().getLeastSignificantBits() & 7) == calculateMobsPart && VoxelConstants.getClientWorld().getPlayerEntityByUUID(live.id()) == null) {
+                    addContact(LivePlayers.entity(live, now));
                 }
-            } catch (Exception var16) {
-                VoxelConstants.getLogger().error(var16.getLocalizedMessage(), var16);
             }
         }
 
@@ -107,6 +105,24 @@ public abstract class AbstractRadar implements IReloadListener {
             }
             return 0;
         });
+    }
+
+    private void addContact(Entity entity) {
+        try {
+            if (radarOptions.isMobEnabled(EntityTypes.of(entity)) && isEntityShown(entity)) {
+                double wayX = minimapContext.playerX - entity.posX;
+                double wayZ = minimapContext.playerZ - entity.posZ;
+                double wayY = minimapContext.playerY - entity.posY;
+
+                if (isInRange(entity, wayX, wayY, wayZ, 5.0)) {
+                    Contact contact = new Contact((EntityLivingBase) entity, VoxelMapMobCategory.forEntity(entity));
+                    initContact(contact);
+                    contacts.add(contact);
+                }
+            }
+        } catch (Exception var16) {
+            VoxelConstants.getLogger().error(var16.getLocalizedMessage(), var16);
+        }
     }
 
     protected void updateContact(Contact contact) {

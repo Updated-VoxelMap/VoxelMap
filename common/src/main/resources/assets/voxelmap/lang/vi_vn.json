@@ -246,6 +246,7 @@
   "worldmap.subworld.deleteConfirm": "Xác nhận Xóa Đa thế giới",
 
   "options.voxelmap.category.general": "Chung",
+  "options.voxelmap.category.map": "Bản đồ",
   "options.voxelmap.category.minimap": "Bản đồ",
   "options.voxelmap.category.waypoints": "Điểm chỉ đường",
   "options.voxelmap.category.radar": "Radar",

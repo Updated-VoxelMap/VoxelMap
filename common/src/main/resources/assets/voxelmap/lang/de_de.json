@@ -247,6 +247,7 @@
   "worldmap.subworld.deleteConfirm": "Welt löschen bestätigen",
 
   "options.voxelmap.category.general": "Allgemein",
+  "options.voxelmap.category.map": "Karte",
   "options.voxelmap.category.minimap": "Minimap",
   "options.voxelmap.category.waypoints": "Wegpunkte",
   "options.voxelmap.category.radar": "Radar",
@@ -293,7 +294,7 @@
   "options.voxelmap.minimap.caves.tooltip": "Verwendet unter der Erde eine Höhlenkarte statt der verdeckten Oberfläche.",
   "options.voxelmap.minimap.chunkGrid.tooltip": "Zeichnet Chunkgrenzen über die Minimap.",
   "options.voxelmap.minimap.slimeChunks.tooltip": "Markiert Chunks, in denen Schleime erscheinen können. Im Mehrspieler wird der korrekte Seed benötigt.",
-  "options.voxelmap.minimap.worldBorder.tooltip": "Zeichnet die konfigurierte Weltgrenze auf der Minimap.",
+  "options.voxelmap.minimap.worldBorder.tooltip": "Zeichnet die konfigurierte Weltgrenze auf der Minimap und Weltkarte.",
   "options.voxelmap.minimap.effects.tooltip": "Verschiebt die Minimap, damit sie Statuseffektsymbole nicht überdeckt.",
   "options.voxelmap.minimap.scoreboard.tooltip": "Verschiebt das Scoreboard unter die Minimap, wenn beide dieselbe Seite verwenden.",
 

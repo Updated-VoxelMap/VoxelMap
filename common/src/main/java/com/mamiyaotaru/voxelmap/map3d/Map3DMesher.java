@@ -46,7 +46,6 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.tags.BlockTags;
 import com.mamiyaotaru.voxelmap.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.biome.Biome;
@@ -67,7 +66,6 @@ public final class Map3DMesher {
     private static final ThreadLocal<ArrayDeque<Dense>> SPARE = ThreadLocal.withInitial(ArrayDeque::new);
     private static final BlockState AIR = BlockRepository.air.defaultBlockState();
     private static final BlockState SOLID = Blocks.STONE.defaultBlockState();
-    private static final int CANOPY = 4;
 
     private static final Set<Block> failedBlocks = ConcurrentHashMap.newKeySet();
     private final ColumnStore store;
@@ -277,8 +275,6 @@ public final class Map3DMesher {
         int[] heights = new int[stride * stride];
         int[] colors = new int[n * n];
         int[] lights = new int[n * n];
-        int[] unders = new int[n * n];
-        int rock = this.flatColor(SOLID) | 0xFF000000;
         for (int i = -1; i <= n; i++) {
             for (int j = -1; j <= n; j++) {
                 int x = areaX + i * cell;
@@ -310,8 +306,6 @@ public final class Map3DMesher {
                 Surface surface = this.surface(x, z);
                 int packed = surface != null ? surface.data.light(x & 255, z & 255) : map.getSurfaceLightAt(x, z);
                 colors[i * n + j] = color | 0xFF000000;
-                BlockState top = surface != null ? surface.data.state(x & 255, z & 255) : map.getSurfaceStateAt(x, z);
-                unders[i * n + j] = top != null && top.is(BlockTags.LEAVES) ? rock : color | 0xFF000000;
                 lights[i * n + j] = LightTexture.pack(packed & 15, packed >> 4 & 15);
             }
         }
@@ -325,10 +319,9 @@ public final class Map3DMesher {
                     continue;
                 }
                 int light = lights[index];
-                int under = unders[index];
                 int height = heights[(i + 1) * stride + j + 1];
                 int k = j + 1;
-                while (k < n && colors[i * n + k] == color && lights[i * n + k] == light && unders[i * n + k] == under && heights[(i + 1) * stride + k + 1] == height) {
+                while (k < n && colors[i * n + k] == color && lights[i * n + k] == light && heights[(i + 1) * stride + k + 1] == height) {
                     k++;
                 }
                 float z0 = areaZ + j * cell - this.originZ;
@@ -341,8 +334,8 @@ public final class Map3DMesher {
                 this.vertex(builder, x0, top, z0 + length, u, v, color, light, 0, 1, 0);
                 this.vertex(builder, x0 + cell, top, z0 + length, u, v, color, light, 0, 1, 0);
                 this.vertex(builder, x0 + cell, top, z0, u, v, color, light, 0, 1, 0);
-                this.heightWall(builder, Direction.NORTH, x0, z0, cell, length, top, heights[(i + 1) * stride + j], u, v, color, under, light);
-                this.heightWall(builder, Direction.SOUTH, x0, z0, cell, length, top, heights[(i + 1) * stride + k + 1], u, v, color, under, light);
+                this.heightWall(builder, Direction.NORTH, x0, z0, cell, length, top, heights[(i + 1) * stride + j], u, v, color, light);
+                this.heightWall(builder, Direction.SOUTH, x0, z0, cell, length, top, heights[(i + 1) * stride + k + 1], u, v, color, light);
                 for (Direction direction : WEST_EAST) {
                     int row = (i + 1 + direction.getStepX()) * stride + 1;
                     for (int m = j; m < k; ) {
@@ -351,7 +344,7 @@ public final class Map3DMesher {
                         while (e < k && heights[row + e] == neighbor) {
                             e++;
                         }
-                        this.heightWall(builder, direction, x0, areaZ + m * cell - this.originZ, cell, (e - m) * cell, top, neighbor, u, v, color, under, light);
+                        this.heightWall(builder, direction, x0, areaZ + m * cell - this.originZ, cell, (e - m) * cell, top, neighbor, u, v, color, light);
                         m = e;
                     }
                 }
@@ -372,18 +365,15 @@ public final class Map3DMesher {
         return height;
     }
 
-    private void heightWall(BufferBuilder builder, Direction direction, float x0, float z0, float sizeX, float sizeZ, float top, int neighbor, float u, float v, int color, int under, int light) {
+    private void heightWall(BufferBuilder builder, Direction direction, float x0, float z0, float sizeX, float sizeZ, float top, int neighbor, float u, float v, int color, int light) {
         if ((this.sides & 1 << direction.ordinal()) == 0) {
             return;
         }
         float bottom = neighbor == Short.MIN_VALUE ? Math.min(top - sizeX, this.wallFloorY) : Math.min(top, neighbor);
         if (neighbor == Short.MIN_VALUE) {
-            color = under = this.flatColor(SOLID) | 0xFF000000;
+            color = this.flatColor(SOLID) | 0xFF000000;
         }
-        if (under != color && top - bottom > 3 * CANOPY) {
-            this.wall(builder, direction, x0, z0, sizeX, sizeZ, top, top - CANOPY, u, v, color, light);
-            this.wall(builder, direction, x0, z0, sizeX, sizeZ, top - CANOPY, bottom, u, v, under, light);
-        } else if (bottom < top) {
+        if (bottom < top) {
             this.wall(builder, direction, x0, z0, sizeX, sizeZ, top, bottom, u, v, color, light);
         }
     }

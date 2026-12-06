@@ -180,7 +180,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
     private OverlayRegion hoveredRegion;
     private String lastSearch = "";
     private int searchIndex;
-    private static float[] measureStart;
+    private float[] measureStart;
     private static boolean caveView;
     private static int caveY = Integer.MIN_VALUE;
     private final CaveSlice caveSlice = new CaveSlice();

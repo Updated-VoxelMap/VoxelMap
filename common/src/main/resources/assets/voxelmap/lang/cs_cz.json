@@ -246,7 +246,6 @@
   "worldmap.subworld.deleteConfirm": "Potvrdit smazání světa",
 
   "options.voxelmap.category.general": "Obecné",
-  "options.voxelmap.category.map": "Mapa",
   "options.voxelmap.category.minimap": "Minimapa",
   "options.voxelmap.category.waypoints": "Body",
   "options.voxelmap.category.radar": "Radar",

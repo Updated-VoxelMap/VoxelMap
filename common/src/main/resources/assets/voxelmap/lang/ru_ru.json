@@ -246,7 +246,6 @@
   "worldmap.subworld.deleteConfirm": "Подтвердить удаление мультимира",
 
   "options.voxelmap.category.general": "Общие",
-  "options.voxelmap.category.map": "Карта",
   "options.voxelmap.category.minimap": "Миникарта",
   "options.voxelmap.category.waypoints": "Маркеры",
   "options.voxelmap.category.radar": "Радар",

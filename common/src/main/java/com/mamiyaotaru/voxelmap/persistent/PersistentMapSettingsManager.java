@@ -35,6 +35,7 @@ public class PersistentMapSettingsManager implements ISubSettingsManager {
     public boolean exportWaypoints = true;
     public boolean exportGrid = false;
     public boolean exportOverlays = true;
+    public int threads = 0;
 
     @Override
     public void loadAll(File settingsFile) {
@@ -63,6 +64,7 @@ public class PersistentMapSettingsManager implements ISubSettingsManager {
                     case "Worldmap Export Waypoints" -> exportWaypoints = Boolean.parseBoolean(curLine[1]);
                     case "Worldmap Export Grid" -> exportGrid = Boolean.parseBoolean(curLine[1]);
                     case "Worldmap Export Overlays" -> exportOverlays = Boolean.parseBoolean(curLine[1]);
+                    case "Worldmap Threads" -> threads = Math.max(0, Integer.parseInt(curLine[1]));
                 }
             }
 
@@ -76,6 +78,12 @@ public class PersistentMapSettingsManager implements ISubSettingsManager {
 
         bindCacheSize();
         bindZoom();
+        ThreadManager.setThreads(threads);
+    }
+
+    public void setThreads(int threads) {
+        this.threads = Math.max(0, threads);
+        ThreadManager.setThreads(this.threads);
     }
 
     @Override
@@ -97,6 +105,7 @@ public class PersistentMapSettingsManager implements ISubSettingsManager {
         out.println("Worldmap Export Waypoints:" + exportWaypoints);
         out.println("Worldmap Export Grid:" + exportGrid);
         out.println("Worldmap Export Overlays:" + exportOverlays);
+        out.println("Worldmap Threads:" + threads);
     }
 
     @Override

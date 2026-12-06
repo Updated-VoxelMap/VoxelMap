@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap;
 
+import com.mamiyaotaru.voxelmap.entityrender.EntityMapImageManager;
 import com.mamiyaotaru.voxelmap.overlay.LivePlayers;
 import com.mamiyaotaru.voxelmap.overlay.OverlayIcons;
 import com.mamiyaotaru.voxelmap.overlay.OverlayManager;
@@ -9,8 +10,7 @@ import com.mamiyaotaru.voxelmap.rendering.SubmitPass;
 import com.mamiyaotaru.voxelmap.rendering.VoxelMapRenderTypes;
 import com.mamiyaotaru.voxelmap.textures.Sprite;
 import com.mamiyaotaru.voxelmap.textures.TextureAtlas;
-import java.util.List;
-import net.minecraft.client.Minecraft;
+import com.mamiyaotaru.voxelmap.util.Contact;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import org.joml.Matrix4fStack;
@@ -109,23 +109,15 @@ final class MinimapOverlays {
     }
 
     static void drawLivePlayers(SubmitPass pass, Matrix4fStack matrixStack, MapSettingsManager options, double centerX, double centerZ, float x, float y, float blockScale, float rotation, boolean square, float limit, float depth, boolean radarDrawn) {
-        if (!options.showLivePlayers) {
+        RadarSettingsManager radarOptions = VoxelConstants.getVoxelMapInstance().getRadarOptions();
+        Radar radar = VoxelConstants.getVoxelMapInstance().getFullRadar();
+        if (!options.showLivePlayers || radar == null || radarDrawn && VoxelConstants.getVoxelMapInstance().getRadar() != null && radarOptions.radarAllowed && radarOptions.radarPlayersAllowed) {
             return;
         }
         long now = System.currentTimeMillis();
-        List<LivePlayers.Entry> players = LivePlayers.current(now);
-        if (players.isEmpty()) {
-            return;
-        }
-        RadarSettingsManager radar = VoxelConstants.getVoxelMapInstance().getRadarOptions();
-        boolean radarPlayers = radarDrawn && radar.radarAllowed && radar.radarPlayersAllowed && radar.showRadar && radar.showPlayers;
         float cos = Mth.cos(rotation * Mth.DEG_TO_RAD);
         float sin = Mth.sin(rotation * Mth.DEG_TO_RAD);
-        float size = ICON_SIZE;
-        for (LivePlayers.Entry player : players) {
-            if (radarPlayers && Minecraft.getInstance().level != null && Minecraft.getInstance().level.getPlayerByUUID(player.id()) != null) {
-                continue;
-            }
+        for (LivePlayers.Entry player : LivePlayers.current(now)) {
             float dx = (float) (player.x(now) + 0.5 - centerX) * blockScale;
             float dz = (float) (player.z(now) + 0.5 - centerZ) * blockScale;
             float px = dx * cos - dz * sin;
@@ -133,10 +125,22 @@ final class MinimapOverlays {
             if (square ? Math.abs(px) > limit || Math.abs(py) > limit : px * px + py * py >= limit * limit) {
                 continue;
             }
-            pass.setRenderType(VoxelMapRenderTypes.GUI_TEXTURED_GEQUAL_DEPTH.apply(LivePlayers.skinTexture(player.id())));
-            pass.submitQuad(matrixStack, x + px - size / 2.0F, y + py - size / 2.0F, depth, size, size, 8.0F / 64.0F, 16.0F / 64.0F, 8.0F / 64.0F, 16.0F / 64.0F, 0xFFFFFFFF);
-            pass.submitQuad(matrixStack, x + px - size / 2.0F, y + py - size / 2.0F, depth, size, size, 40.0F / 64.0F, 48.0F / 64.0F, 8.0F / 64.0F, 16.0F / 64.0F, 0xFFFFFFFF);
-            pass.nextDraw();
+            Contact contact = radar.liveContact(LivePlayers.entity(player, now));
+            if (contact.icon != null) {
+                float width = contact.icon.getIconWidth() / 8.0F;
+                float height = contact.icon.getIconHeight() / 8.0F;
+                pass.setRenderType(VoxelMapRenderTypes.GUI_TEXTURED_GEQUAL_DEPTH.apply(EntityMapImageManager.resourceTextureAtlasMarker));
+                pass.submitQuad(matrixStack, contact.icon, x + px - width / 2.0F, y + py - height / 2.0F, depth, width, height, 0xFFFFFFFF);
+                pass.nextDraw();
+            }
+            if (contact.name != null && radarOptions.showPlayerNames) {
+                float scaleFactor = radarOptions.fontScale / 4.0F;
+                matrixStack.pushMatrix();
+                matrixStack.scale(scaleFactor, scaleFactor, 1.0F);
+                pass.submitCenteredText(matrixStack, contact.name, (x + px) / scaleFactor, (y + py + 3) / scaleFactor, depth, 0xFFFFFFFF, radarOptions.outlines);
+                matrixStack.popMatrix();
+                pass.nextDraw();
+            }
         }
     }
 }

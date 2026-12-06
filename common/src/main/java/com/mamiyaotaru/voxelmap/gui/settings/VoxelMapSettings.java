@@ -67,7 +67,9 @@ public final class VoxelMapSettings {
                                 () -> map.regionsAllowed, serverDisabled(), 0),
                         toggle("worldmap.markers", "options.voxelmap.worldmap.markers", map, map::markersShown, value -> map.showMarkers = value,
                                 () -> map.markersAllowed, serverDisabled(), 0),
-                        toggle("worldmap.livePlayers", "options.voxelmap.worldmap.livePlayers", map, () -> map.showLivePlayers, value -> map.showLivePlayers = value))));
+                        toggle("worldmap.livePlayers", "options.voxelmap.worldmap.livePlayers", map, () -> map.showLivePlayers, value -> map.showLivePlayers = value),
+                        toggle("map.livePlayerNames", "options.voxelmap.map.livePlayerNames", map, () -> map.showLivePlayerNames, value -> map.showLivePlayerNames = value,
+                                () -> map.showLivePlayers, requires("options.voxelmap.requires.livePlayers"), 1))));
     }
 
     private static SettingsCategory minimap(MapSettingsManager map) {

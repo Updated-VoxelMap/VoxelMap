@@ -84,12 +84,14 @@ public class RadarSimple extends AbstractRadar {
                     case NEUTRAL -> color = ARGB.multiply(color, 0xFF80FF80);
                 }
 
+                float size = 64.0F / scaleProj;
+
                 Sprite contactIcon = textureAtlas.getAtlasSprite("contact");
-                pass.submitQuad(matrixStack, contactIcon, x - 4.0F, y - 4.0F, 0.0F, 8.0F, 8.0F, color);
+                pass.submitQuad(matrixStack, contactIcon, x - size / 2.0F, y - size / 2.0F, 0.0F, size, size, color);
 
                 if (radarOptions.showFacing) {
                     Sprite facingIcon = textureAtlas.getAtlasSprite("facing");
-                    pass.submitQuad(matrixStack, facingIcon, x - 4.0F, y - 4.0F, 0.0F, 8.0F, 8.0F, color);
+                    pass.submitQuad(matrixStack, facingIcon, x - size / 2.0F, y - size / 2.0F, 0.0F, size, size, color);
                 }
             } catch (Exception e) {
                 VoxelConstants.getLogger().error("Error rendering mob icon! " + e.getLocalizedMessage() + " contact type " + BuiltInRegistries.ENTITY_TYPE.getKey(contact.entity.getType()), e);

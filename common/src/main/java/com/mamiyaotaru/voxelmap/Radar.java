@@ -118,22 +118,22 @@ public class Radar extends AbstractRadar {
                 }
 
                 if (contact.icon != null) {
-                    float width = contact.icon.getIconWidth() / 8.0F;
-                    float height = contact.icon.getIconHeight() / 8.0F;
-                    pass.submitQuad(matrixStack, contact.icon, x - (width / 2.0F), y + yOffset - (height / 2.0F), zOffset, width, height, color);
+                    float width = contact.icon.getIconWidth() / scaleProj;
+                    float height = contact.icon.getIconHeight() / scaleProj;
+                    pass.submitQuad(matrixStack, contact.icon, x - width / 2.0F, y + yOffset - height / 2.0F, zOffset, width, height, color);
                 }
 
                 if (contact.armorIcon != null) {
                     MobIconConfig iconConfig = getIconConfig(contact);
                     yOffset += iconConfig.armorOffset();
 
-                    float width = contact.armorIcon.getIconWidth() / 8.0F;
-                    float height = contact.armorIcon.getIconHeight() / 8.0F;
-                    pass.submitQuad(matrixStack, contact.armorIcon, x - (width / 2.0F), y + yOffset - (height / 2.0F), zOffset, width, height, color);
+                    float width = contact.armorIcon.getIconWidth() / scaleProj;
+                    float height = contact.armorIcon.getIconHeight() / scaleProj;
+                    pass.submitQuad(matrixStack, contact.armorIcon, x - width / 2.0F, y + yOffset - height / 2.0F, zOffset, width, height, color);
                 }
 
                 if (contact.name != null && ((radarOptions.showPlayerNames && contact.category == VoxelMapMobCategory.PLAYER && (mapOptions.showLivePlayerNames || !LivePlayers.isLive(contact.entity))) || (radarOptions.showMobNames && contact.category != VoxelMapMobCategory.PLAYER))) {
-                    float scaleFactor = radarOptions.fontScale / 4.0F;
+                    float scaleFactor = radarOptions.fontScale * 2.0F / scaleProj;
                     matrixStack.pushMatrix();
                     matrixStack.scale(scaleFactor, scaleFactor, 1.0F);
                     pass.submitCenteredText(matrixStack, contact.name, x / scaleFactor, (y + 3) / scaleFactor, zOffset, color, radarOptions.outlines);

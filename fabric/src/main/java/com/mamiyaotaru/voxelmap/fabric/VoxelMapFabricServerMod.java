@@ -101,18 +101,20 @@ public class VoxelMapFabricServerMod implements DedicatedServerModInitializer {
         } catch (Exception e) {
             LOGGER.error("Failed to load VoxelMap server config from " + configManager.getConfigFile() + ". Built-in defaults will be used.", e);
         }
-        loadOverlays();
+        try {
+            loadOverlays();
+        } catch (Exception e) {
+            LOGGER.error("Failed to load VoxelMap overlays from " + overlayFile(), e);
+        }
     }
 
-    private void loadOverlays() {
-        Path overlayFile = FabricLoader.getInstance().getConfigDir().resolve("voxelmap-overlays.json");
-        Path iconDir = FabricLoader.getInstance().getConfigDir().resolve("voxelmap-icons");
-        try {
-            overlayStore = OverlayConfigLoader.load(overlayFile, iconDir);
-            LOGGER.info("Loaded VoxelMap overlays from " + overlayFile);
-        } catch (Exception e) {
-            LOGGER.error("Failed to load VoxelMap overlays from " + overlayFile, e);
-        }
+    private Path overlayFile() {
+        return FabricLoader.getInstance().getConfigDir().resolve("voxelmap-overlays.json");
+    }
+
+    private void loadOverlays() throws Exception {
+        overlayStore = OverlayConfigLoader.load(overlayFile(), FabricLoader.getInstance().getConfigDir().resolve("voxelmap-icons"));
+        LOGGER.info("Loaded VoxelMap overlays from " + overlayFile() + ": " + overlayStore.summary());
     }
 
     private static void sendOverlay(ServerPlayer player, byte[] data) {
@@ -202,22 +204,29 @@ public class VoxelMapFabricServerMod implements DedicatedServerModInitializer {
     }
 
     private int reloadCommand(CommandContext<CommandSourceStack> context) {
+        int sentPackets = 0;
         try {
             configManager.reload();
-            loadOverlays();
-            int sentPackets = sendVoxelmapSettingsToAll(context.getSource().getServer(), "reload");
-            for (ServerPlayer player : context.getSource().getServer().getPlayerList().getPlayers()) {
-                livePlayers.resetViewer(player.getUUID());
-                sendOverlays(player);
-            }
-            context.getSource().sendSuccess(new TextComponent("Reloaded VoxelMap server config and sent settings to " + sentPackets + " player(s)."), false);
+            sentPackets = sendVoxelmapSettingsToAll(context.getSource().getServer(), "reload");
+            int sent = sentPackets;
+            context.getSource().sendSuccess(new TextComponent("Reloaded VoxelMap server config and sent settings to " + sent + " player(s)."), false);
             LOGGER.info("Reloaded VoxelMap server config from " + configManager.getConfigFile());
-            return sentPackets;
         } catch (Exception e) {
             LOGGER.error("Failed to reload VoxelMap server config from " + configManager.getConfigFile(), e);
             context.getSource().sendFailure(new TextComponent("Failed to reload VoxelMap server config: " + e.getMessage()));
-            return 0;
         }
+        try {
+            loadOverlays();
+            context.getSource().sendSuccess(new TextComponent("Reloaded VoxelMap overlays: " + overlayStore.summary() + "."), false);
+        } catch (Exception e) {
+            LOGGER.error("Failed to reload VoxelMap overlays from " + overlayFile() + ", keeping the previous overlays", e);
+            context.getSource().sendFailure(new TextComponent("Failed to reload VoxelMap overlays, keeping the previous overlays: " + e.getMessage()));
+        }
+        for (ServerPlayer player : context.getSource().getServer().getPlayerList().getPlayers()) {
+            livePlayers.resetViewer(player.getUUID());
+            sendOverlays(player);
+        }
+        return sentPackets;
     }
 
     private int sendVoxelmapSettingsToAll(MinecraftServer server, String event) {

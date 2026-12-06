@@ -246,7 +246,6 @@
   "worldmap.subworld.deleteConfirm": "Bekreft Sletting av Flerverden",
 
   "options.voxelmap.category.general": "Generelt",
-  "options.voxelmap.category.map": "Kart",
   "options.voxelmap.category.minimap": "Minimap",
   "options.voxelmap.category.waypoints": "Landemerker",
   "options.voxelmap.category.radar": "Radar",

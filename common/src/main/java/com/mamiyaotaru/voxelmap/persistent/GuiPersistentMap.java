@@ -176,6 +176,8 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
     private String lastSearch = "";
     private int searchIndex;
     private float[] measureStart;
+    private boolean playerHovered;
+    private boolean playerSelected;
     private static boolean caveView;
     private static int caveY = Integer.MIN_VALUE;
     private final CaveSlice caveSlice = new CaveSlice();
@@ -446,7 +448,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
     private float[] cursorWorld(double directX, double directY) {
         if (this.view3d != null) {
             Vector3d world = this.view3d.pick(directX / this.scScale, directY / this.scScale);
-            return new float[] { (float) world.x, (float) world.z };
+            return new float[] { (float) world.x, (float) world.z, (float) world.y };
         }
         float cursorX = (float) directX;
         float cursorY = (float) directY - this.top * this.guiToDirectMouse;
@@ -708,6 +710,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         }
 
         selectedWaypoint = getHoveredWaypoint();
+        this.playerSelected = selectedWaypoint == null && this.playerHovered;
         if (mouseButtonEvent.button() == InputConstants.MOUSE_BUTTON_RIGHT && !this.overUi(mouseButtonEvent.x(), mouseButtonEvent.y()) && (selectedWaypoint != null || (mouseY > this.top && mouseY < this.bottom))) {
             this.timeOfLastKBInput = 0L;
             int mouseDirectX = (int) getRawMouseX();
@@ -1663,10 +1666,11 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
             graphics.disableScissor();
         }
 
+        this.playerHovered = false;
         if (skinSource != null) {
             float playerX = (float) GameVariableAccessShim.xCoordDouble();
             float playerZ = (float) GameVariableAccessShim.zCoordDouble();
-            drawPlayer(graphics, voxelmapSkinLocation, playerX, playerZ, hoverX, hoverY);
+            this.playerHovered = drawPlayer(graphics, voxelmapSkinLocation, playerX, playerZ, hoverX, hoverY);
         }
 
         if (System.currentTimeMillis() - this.timeOfLastKBInput < 2000L) {
@@ -2017,8 +2021,10 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
                     measureStart = null;
                 } else if (selectedWaypoint != null) {
                     measureStart = new float[] { selectedWaypoint.getX() + 0.5F, selectedWaypoint.getZ() + 0.5F, selectedWaypoint.getY() + 1.0F };
+                } else if (this.playerSelected) {
+                    measureStart = new float[] { (float) GameVariableAccessShim.xCoordDouble(), (float) GameVariableAccessShim.zCoordDouble(), (float) GameVariableAccessShim.yCoordDouble() };
                 } else {
-                    measureStart = new float[] { cursorCoordX, cursorCoordZ };
+                    measureStart = cursorCoord;
                 }
             }
             case 0 -> {

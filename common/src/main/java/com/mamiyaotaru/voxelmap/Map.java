@@ -363,7 +363,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
             VoxelConstants.getVoxelMapInstance().getPersistentMap().getColumnStore().recordVisit(MathHelper.floor(minecraft.player.posX), MathHelper.floor(minecraft.player.posZ));
         }
         if (this.options.pathTrail && minecraft.world != null && minecraft.player != null) {
-            PathTrail.record(minecraft.world, minecraft.player.posX, minecraft.player.posZ);
+            PathTrail.record(minecraft.world, minecraft.player.posX, minecraft.player.posY, minecraft.player.posZ);
         }
         if (this.options.minimapCacheShown() && VoxelConstants.getVoxelMapInstance().getPersistentMap().takeCacheMiss()) {
             this.forceFullRender(true);

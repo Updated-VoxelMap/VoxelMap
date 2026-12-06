@@ -246,7 +246,6 @@
   "worldmap.subworld.deleteConfirm": "Confirmar Eliminação do Multiworld",
 
   "options.voxelmap.category.general": "Geral",
-  "options.voxelmap.category.map": "Mapa",
   "options.voxelmap.category.minimap": "Minimapa",
   "options.voxelmap.category.waypoints": "Waypoints",
   "options.voxelmap.category.radar": "Radar",

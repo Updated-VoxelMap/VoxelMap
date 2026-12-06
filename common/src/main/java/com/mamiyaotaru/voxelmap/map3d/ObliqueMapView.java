@@ -285,6 +285,11 @@ public final class ObliqueMapView implements AutoCloseable {
     }
 
     public double groundY(double worldX, double worldZ) {
+        double y = this.knownGroundY(worldX, worldZ);
+        return Double.isNaN(y) ? this.focusY : y;
+    }
+
+    public double knownGroundY(double worldX, double worldZ) {
         int x = MathHelper.floor_double(worldX);
         int z = MathHelper.floor_double(worldZ);
         ColumnChunk chunk = this.cave() ? null : this.store.chunk(x >> 4, z >> 4);
@@ -297,8 +302,7 @@ public final class ObliqueMapView implements AutoCloseable {
                 }
             }
         }
-        double top = this.terrainTop(x, z);
-        return Double.isNaN(top) ? this.focusY : top;
+        return this.terrainTop(x, z);
     }
 
     public double guiPerBlock() {

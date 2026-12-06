@@ -3,6 +3,7 @@ package com.mamiyaotaru.voxelmap.overlay;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.multiloader.MultiLoaderManager;
 import com.mamiyaotaru.voxelmap.persistent.ThreadManager;
+import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
 import com.mamiyaotaru.voxelmap.textures.ConfiguredDynamicTexture;
 import com.mojang.blaze3d.platform.NativeImage;
 import io.netty.buffer.Unpooled;
@@ -158,6 +159,7 @@ public final class OverlayIcons {
             pending.remove(hash);
             ResourceLocation id = new ResourceLocation(VoxelConstants.MOD_ID, "overlay_icons/" + hash);
             ConfiguredDynamicTexture texture = new ConfiguredDynamicTexture(() -> "VoxelMap server icon", image);
+            texture.setSampler(RenderUtils.getSampler(true, false));
             Minecraft.getInstance().getTextureManager().register(id, texture);
             loaded.put(hash, id);
         });

@@ -64,6 +64,7 @@ import com.mamiyaotaru.voxelmap.util.TextureContents;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -946,8 +947,12 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         this.imageChanged = true;
     }
 
+    private boolean isChunkLive(ClientLevel world, int chunkX, int chunkZ) {
+        return world.getChunkSource().hasChunk(chunkX, chunkZ) && world.getLightEngine().lightOnInSection(SectionPos.of(chunkX, 0, chunkZ));
+    }
+
     private int getPixelColor(boolean needBiome, boolean needHeightAndID, boolean needTint, boolean needLight, boolean nether, boolean caves, ClientLevel world, int zoom, int multi, int startX, int startZ, int imageX, int imageY) {
-        if (!nether && !caves && this.options.minimapCacheShown() && !world.getChunkSource().hasChunk((startX + imageX) >> 4, (startZ + imageY) >> 4)) {
+        if (!nether && !caves && this.options.minimapCacheShown() && !this.isChunkLive(world, (startX + imageX) >> 4, (startZ + imageY) >> 4)) {
             int cachedColor = VoxelConstants.getVoxelMapInstance().getPersistentMap().getCachedColor(world, startX + imageX, startZ + imageY, this.lastY);
             if (cachedColor != 0) {
                 this.mapData[zoom].setHeight(imageX, imageY, Short.MIN_VALUE);

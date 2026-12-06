@@ -246,7 +246,6 @@
   "worldmap.subworld.deleteConfirm": "Vahvista moninmaailman poistaminen",
 
   "options.voxelmap.category.general": "Yleiset",
-  "options.voxelmap.category.map": "Kartta",
   "options.voxelmap.category.minimap": "Minikartta",
   "options.voxelmap.category.waypoints": "Reittipisteet",
   "options.voxelmap.category.radar": "Tutka",

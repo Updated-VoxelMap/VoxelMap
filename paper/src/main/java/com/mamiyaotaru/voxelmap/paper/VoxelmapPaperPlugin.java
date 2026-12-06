@@ -5,6 +5,7 @@ import com.mamiyaotaru.voxelmap.paper.api.VoxelMapApi;
 import com.mamiyaotaru.voxelmap.server.VoxelmapServerConfigManager;
 import com.mamiyaotaru.voxelmap.server.VoxelmapSettingsPayloadEncoder;
 import com.mamiyaotaru.voxelmap.server.overlay.OverlayConfigLoader;
+import com.mamiyaotaru.voxelmap.server.overlay.OverlayStore;
 import java.nio.file.Path;
 import java.util.List;
 import org.bukkit.Bukkit;
@@ -26,6 +27,8 @@ public final class VoxelmapPaperPlugin extends JavaPlugin implements Listener, C
     private static final String SETTINGS_CHANNEL = "voxelmap:settings";
 
     private VoxelmapServerConfigManager configManager;
+    private VoxelmapOverlaySync overlaySync;
+    private OverlayStore fileOverlays = new OverlayStore();
 
     @Override
     public void onEnable() {
@@ -40,9 +43,9 @@ public final class VoxelmapPaperPlugin extends JavaPlugin implements Listener, C
         getServer().getPluginManager().registerEvents(livePlayers, this);
         livePlayers.start();
 
-        VoxelmapOverlaySync overlaySync = new VoxelmapOverlaySync(this, livePlayers);
+        overlaySync = new VoxelmapOverlaySync(this, livePlayers);
         try {
-            OverlayConfigLoader.loadInto(overlaySync.store(), getDataFolder().toPath().resolve("overlays.json"), getDataFolder().toPath().resolve("icons"));
+            reloadOverlays();
         } catch (Exception e) {
             getLogger().severe("Failed to load VoxelMap overlays from overlays.json: " + e.getMessage());
         }
@@ -97,6 +100,13 @@ public final class VoxelmapPaperPlugin extends JavaPlugin implements Listener, C
             getLogger().severe("Failed to reload VoxelMap server config from " + configManager.getConfigFile() + ": " + e.getMessage());
             sender.sendMessage("Failed to reload VoxelMap server config: " + e.getMessage());
         }
+        try {
+            reloadOverlays();
+            sender.sendMessage("Reloaded VoxelMap overlays: " + fileOverlays.summary() + ".");
+        } catch (Exception e) {
+            getLogger().severe("Failed to reload VoxelMap overlays from overlays.json, keeping the previous overlays: " + e.getMessage());
+            sender.sendMessage("Failed to reload VoxelMap overlays, keeping the previous overlays: " + e.getMessage());
+        }
 
         return true;
     }
@@ -107,6 +117,11 @@ public final class VoxelmapPaperPlugin extends JavaPlugin implements Listener, C
             return ImmutableList.of("reload");
         }
         return ImmutableList.of();
+    }
+
+    private void reloadOverlays() throws Exception {
+        fileOverlays = OverlayConfigLoader.reload(overlaySync.store(), fileOverlays, getDataFolder().toPath().resolve("overlays.json"), getDataFolder().toPath().resolve("icons"));
+        getLogger().info("Loaded VoxelMap overlays: " + fileOverlays.summary());
     }
 
     private void loadInitialConfig() {

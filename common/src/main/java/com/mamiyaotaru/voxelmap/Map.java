@@ -20,6 +20,7 @@ import com.mamiyaotaru.voxelmap.gui.overridden.EnumOptionsMinimap;
 import com.mamiyaotaru.voxelmap.interfaces.AbstractMapData;
 import com.mamiyaotaru.voxelmap.interfaces.IChangeObserver;
 import com.mamiyaotaru.voxelmap.interfaces.IReloadListener;
+import com.mamiyaotaru.voxelmap.persistent.CachedRegion;
 import com.mamiyaotaru.voxelmap.persistent.PathTrail;
 import com.mamiyaotaru.voxelmap.persistent.GuiPersistentMap;
 import com.mamiyaotaru.voxelmap.rendering.CachedProjectionMatrixBuffer;
@@ -947,8 +948,12 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         this.imageChanged = true;
     }
 
+    private boolean isChunkLive(ClientLevel world, int chunkX, int chunkZ) {
+        return world.getChunkSource().hasChunk(chunkX, chunkZ) && CachedRegion.isLightReady(world.getChunk(chunkX, chunkZ));
+    }
+
     private int getPixelColor(boolean needBiome, boolean needHeightAndID, boolean needTint, boolean needLight, boolean nether, boolean caves, ClientLevel world, int zoom, int multi, int startX, int startZ, int imageX, int imageY) {
-        if (!nether && !caves && this.options.minimapCacheShown() && !world.getChunkSource().hasChunk((startX + imageX) >> 4, (startZ + imageY) >> 4)) {
+        if (!nether && !caves && this.options.minimapCacheShown() && !this.isChunkLive(world, (startX + imageX) >> 4, (startZ + imageY) >> 4)) {
             int cachedColor = VoxelConstants.getVoxelMapInstance().getPersistentMap().getCachedColor(world, startX + imageX, startZ + imageY, this.lastY);
             if (cachedColor != 0) {
                 this.mapData[zoom].setHeight(imageX, imageY, Short.MIN_VALUE);

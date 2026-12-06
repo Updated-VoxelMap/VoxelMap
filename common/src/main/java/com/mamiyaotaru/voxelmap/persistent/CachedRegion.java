@@ -242,9 +242,13 @@ public class CachedRegion {
         if (this.isChunkEmpty(chunk)) {
             return true;
         }
+        return !isLightReady(chunk);
+    }
+
+    public static boolean isLightReady(LevelChunk chunk) {
         long section = SectionPos.asLong(chunk.getPos().x, chunk.getHighestSectionPosition() >> 4, chunk.getPos().z);
         LevelLightEngine lightEngine = chunk.getLevel().getChunkSource().getLightEngine();
-        return !isLightApplied(lightEngine.getLayerListener(LightLayer.BLOCK), section);
+        return isLightApplied(lightEngine.getLayerListener(LightLayer.BLOCK), section);
     }
 
     private static boolean isLightApplied(LayerLightEventListener listener, long section) {

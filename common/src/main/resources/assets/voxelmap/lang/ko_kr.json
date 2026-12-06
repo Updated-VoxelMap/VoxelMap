@@ -246,7 +246,6 @@
   "worldmap.subworld.deleteConfirm": "다중 세계 삭제 수락",
 
   "options.voxelmap.category.general": "일반",
-  "options.voxelmap.category.map": "지도",
   "options.voxelmap.category.minimap": "미니맵",
   "options.voxelmap.category.waypoints": "경유지",
   "options.voxelmap.category.radar": "레이더",

@@ -247,7 +247,6 @@
   "worldmap.subworld.deleteConfirm": "Welt löschen bestätigen",
 
   "options.voxelmap.category.general": "Allgemein",
-  "options.voxelmap.category.map": "Karte",
   "options.voxelmap.category.minimap": "Minimap",
   "options.voxelmap.category.waypoints": "Wegpunkte",
   "options.voxelmap.category.radar": "Radar",

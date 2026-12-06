@@ -21,6 +21,17 @@ class OverlayConfigReloadTest {
     Path dir;
 
     @Test
+    void singleYBecomesFlatRange() throws Exception {
+        Path file = dir.resolve("overlays.json");
+        write(file, "{\"worlds\":{\"" + WORLD + "\":{\"regions\":[{\"id\":\"flat\",\"rect\":[0,0,4,4],\"y\":70},{\"id\":\"box\",\"rect\":[0,0,4,4],\"y\":1,\"minY\":60,\"maxY\":80}]}}}");
+        OverlayStore live = new OverlayStore();
+        OverlayConfigLoader.reload(live, new OverlayStore(), file, Files.createDirectories(dir.resolve("icons")));
+        List<Object> state = OverlayTestDecoder.decodeAll(live.createFullSync(WORLD));
+        assertTrue(state.stream().anyMatch(op -> op instanceof OverlayRegion r && r.id().equals("flat") && new OverlayRegion.YRange(70, 70).equals(r.yRange())));
+        assertTrue(state.stream().anyMatch(op -> op instanceof OverlayRegion r && r.id().equals("box") && new OverlayRegion.YRange(60, 80).equals(r.yRange())));
+    }
+
+    @Test
     void reloadAppliesDiffAndKeepsApiOverlays() throws Exception {
         Path file = dir.resolve("overlays.json");
         Path icons = Files.createDirectories(dir.resolve("icons"));

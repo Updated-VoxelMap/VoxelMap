@@ -246,7 +246,6 @@
   "worldmap.subworld.deleteConfirm": "Potrdi izbris sveta",
 
   "options.voxelmap.category.general": "Splošno",
-  "options.voxelmap.category.map": "Zemljevid",
   "options.voxelmap.category.minimap": "Mini-zemljevid",
   "options.voxelmap.category.waypoints": "Lokacije",
   "options.voxelmap.category.radar": "Radar",

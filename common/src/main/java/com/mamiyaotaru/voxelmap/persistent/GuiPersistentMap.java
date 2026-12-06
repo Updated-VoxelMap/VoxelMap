@@ -1637,7 +1637,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         hoverdWaypoint = currentlyHovered;
 
         OverlayMarker hoveredMarker = mapOptions.worldmapAllowed ? WorldMapOverlays.drawMarkers(graphics, this.getFont(), this.overlayView(), mapOptions, options.showWaypointNames, hoverX, hoverY) : null;
-        LivePlayers.Entry hoveredPlayer = mapOptions.worldmapAllowed ? WorldMapOverlays.drawLivePlayers(graphics, this.overlayView(), mapOptions, hoverX, hoverY) : null;
+        LivePlayers.Entry hoveredPlayer = mapOptions.worldmapAllowed ? WorldMapOverlays.drawLivePlayers(graphics, this.getFont(), this.overlayView(), mapOptions, hoverX, hoverY) : null;
         if (currentlyHovered == null && this.overPopup(mouseX, mouseY)) {
             if (hoveredPlayer != null) {
                 long now = System.currentTimeMillis();

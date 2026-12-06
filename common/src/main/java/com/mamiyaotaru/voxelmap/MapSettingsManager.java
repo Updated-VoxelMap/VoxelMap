@@ -81,6 +81,7 @@ public class MapSettingsManager implements ISettingsManager {
     public boolean showRegions = true;
     public boolean showMarkers = true;
     public boolean showLivePlayers = true;
+    public boolean showLivePlayerNames = true;
     public boolean minimapFromCache = true;
     public double netherScale = 0.0;
     public boolean showOtherDimensionWaypoints = false;
@@ -195,6 +196,7 @@ public class MapSettingsManager implements ISettingsManager {
                         case "Show Server Regions" -> showRegions = Boolean.parseBoolean(curLine[1]);
                         case "Show Server Markers" -> showMarkers = Boolean.parseBoolean(curLine[1]);
                         case "Show Live Players" -> showLivePlayers = Boolean.parseBoolean(curLine[1]);
+                        case "Show Live Player Names" -> showLivePlayerNames = Boolean.parseBoolean(curLine[1]);
                         case "Minimap From Cache" -> minimapFromCache = Boolean.parseBoolean(curLine[1]);
                         case "Nether Scale" -> netherScale = Mth.clamp(Double.parseDouble(curLine[1]), 0.0, 1024.0);
                         case "Show Other Dimension Waypoints" -> showOtherDimensionWaypoints = Boolean.parseBoolean(curLine[1]);
@@ -285,6 +287,7 @@ public class MapSettingsManager implements ISettingsManager {
             out.println("Show Server Regions:" + showRegions);
             out.println("Show Server Markers:" + showMarkers);
             out.println("Show Live Players:" + showLivePlayers);
+            out.println("Show Live Player Names:" + showLivePlayerNames);
             out.println("Minimap From Cache:" + minimapFromCache);
             out.println("Nether Scale:" + netherScale);
             out.println("Show Other Dimension Waypoints:" + showOtherDimensionWaypoints);

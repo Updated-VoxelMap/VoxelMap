@@ -26,7 +26,13 @@ public final class OverlayConfigLoader {
         return store;
     }
 
-    public static void loadInto(OverlayStore store, Path configFile, Path iconDir) throws IOException {
+    public static OverlayStore reload(OverlayStore live, OverlayStore previous, Path configFile, Path iconDir) throws IOException {
+        OverlayStore next = load(configFile, iconDir);
+        live.replace(previous, next);
+        return next;
+    }
+
+    private static void loadInto(OverlayStore store, Path configFile, Path iconDir) throws IOException {
         Map<String, String> iconsByName = new HashMap<>();
         if (Files.isDirectory(iconDir)) {
             try (DirectoryStream<Path> files = Files.newDirectoryStream(iconDir, "*.png")) {

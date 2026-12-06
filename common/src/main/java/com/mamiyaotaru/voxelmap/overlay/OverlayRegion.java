@@ -21,6 +21,9 @@ public final class OverlayRegion {
     private final float maxZ;
     private final float labelX;
     private final float labelZ;
+    private boolean hasY;
+    private int minY;
+    private int maxY;
 
     public OverlayRegion(String id, String categoryId, String label, String tooltip, int fillColor, int strokeColor, float[] xs, float[] zs) {
         this.id = id;
@@ -94,6 +97,25 @@ public final class OverlayRegion {
 
     public int strokeColor() {
         return strokeColor;
+    }
+
+    OverlayRegion yRange(int minY, int maxY) {
+        this.hasY = true;
+        this.minY = Math.min(minY, maxY);
+        this.maxY = Math.max(minY, maxY);
+        return this;
+    }
+
+    public boolean hasY() {
+        return hasY;
+    }
+
+    public int minY() {
+        return minY;
+    }
+
+    public int maxY() {
+        return maxY;
     }
 
     public float[] xs() {

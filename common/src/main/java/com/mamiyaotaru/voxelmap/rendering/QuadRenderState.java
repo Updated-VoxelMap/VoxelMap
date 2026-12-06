@@ -12,16 +12,14 @@ import org.joml.Matrix3x2f;
 
 public record QuadRenderState(
         Matrix3x2f pose,
-        float x0, float y0,
-        float x1, float y1,
-        float x2, float y2,
-        float x3, float y3,
+        float[] points,
+        int count,
         int color,
         @Nullable ScreenRectangle scissorArea,
         @Nullable ScreenRectangle bounds) implements GuiElementRenderState {
 
-    public QuadRenderState(Matrix3x2f pose, float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3, int color, @Nullable ScreenRectangle scissorArea) {
-        this(pose, x0, y0, x1, y1, x2, y2, x3, y3, color, scissorArea, bounds(pose, scissorArea, x0, y0, x1, y1, x2, y2, x3, y3));
+    public QuadRenderState(Matrix3x2f pose, float[] points, int count, int color, @Nullable ScreenRectangle scissorArea) {
+        this(pose, points, count, color, scissorArea, bounds(pose, scissorArea, points, count));
     }
 
     @Override
@@ -36,26 +34,24 @@ public record QuadRenderState(
 
     @Override
     public void buildVertices(VertexConsumer vertexConsumer) {
-        float cross = (this.x1 - this.x0) * (this.y2 - this.y0) - (this.y1 - this.y0) * (this.x2 - this.x0);
-        if (cross > 0.0F) {
-            vertexConsumer.addVertexWith2DPose(this.pose, this.x0, this.y0).setColor(this.color);
-            vertexConsumer.addVertexWith2DPose(this.pose, this.x3, this.y3).setColor(this.color);
-            vertexConsumer.addVertexWith2DPose(this.pose, this.x2, this.y2).setColor(this.color);
-            vertexConsumer.addVertexWith2DPose(this.pose, this.x1, this.y1).setColor(this.color);
-        } else {
-            vertexConsumer.addVertexWith2DPose(this.pose, this.x0, this.y0).setColor(this.color);
-            vertexConsumer.addVertexWith2DPose(this.pose, this.x1, this.y1).setColor(this.color);
-            vertexConsumer.addVertexWith2DPose(this.pose, this.x2, this.y2).setColor(this.color);
-            vertexConsumer.addVertexWith2DPose(this.pose, this.x3, this.y3).setColor(this.color);
+        float[] p = this.points;
+        for (int i = 0; i + 7 < this.count; i += 8) {
+            float cross = (p[i + 2] - p[i]) * (p[i + 5] - p[i + 1]) - (p[i + 3] - p[i + 1]) * (p[i + 4] - p[i]);
+            int a = cross > 0.0F ? 6 : 2;
+            int c = cross > 0.0F ? 2 : 6;
+            vertexConsumer.addVertexWith2DPose(this.pose, p[i], p[i + 1]).setColor(this.color);
+            vertexConsumer.addVertexWith2DPose(this.pose, p[i + a], p[i + a + 1]).setColor(this.color);
+            vertexConsumer.addVertexWith2DPose(this.pose, p[i + 4], p[i + 5]).setColor(this.color);
+            vertexConsumer.addVertexWith2DPose(this.pose, p[i + c], p[i + c + 1]).setColor(this.color);
         }
     }
 
-    private static @Nullable ScreenRectangle bounds(Matrix3x2f pose, @Nullable ScreenRectangle scissor, float... points) {
+    private static @Nullable ScreenRectangle bounds(Matrix3x2f pose, @Nullable ScreenRectangle scissor, float[] points, int count) {
         float minX = Float.MAX_VALUE;
         float minY = Float.MAX_VALUE;
         float maxX = -Float.MAX_VALUE;
         float maxY = -Float.MAX_VALUE;
-        for (int i = 0; i < points.length; i += 2) {
+        for (int i = 0; i + 1 < count; i += 2) {
             minX = Math.min(minX, points[i]);
             maxX = Math.max(maxX, points[i]);
             minY = Math.min(minY, points[i + 1]);

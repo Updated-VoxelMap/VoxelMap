@@ -175,7 +175,9 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
     private OverlayRegion hoveredRegion;
     private String lastSearch = "";
     private int searchIndex;
-    private static float[] measureStart;
+    private float[] measureStart;
+    private boolean playerHovered;
+    private boolean playerSelected;
     private static boolean caveView;
     private static int caveY = Integer.MIN_VALUE;
     private final CaveSlice caveSlice = new CaveSlice();
@@ -446,7 +448,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
     private float[] cursorWorld(double directX, double directY) {
         if (this.view3d != null) {
             Vector3d world = this.view3d.pick(directX / this.scScale, directY / this.scScale);
-            return new float[] { (float) world.x, (float) world.z };
+            return new float[] { (float) world.x, (float) world.z, (float) world.y };
         }
         float cursorX = (float) directX;
         float cursorY = (float) directY - this.top * this.guiToDirectMouse;
@@ -708,6 +710,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         }
 
         selectedWaypoint = getHoveredWaypoint();
+        this.playerSelected = selectedWaypoint == null && this.playerHovered;
         if (mouseButtonEvent.button() == InputConstants.MOUSE_BUTTON_RIGHT && !this.overUi(mouseButtonEvent.x(), mouseButtonEvent.y()) && (selectedWaypoint != null || (mouseY > this.top && mouseY < this.bottom))) {
             this.timeOfLastKBInput = 0L;
             int mouseDirectX = (int) getRawMouseX();
@@ -1559,12 +1562,14 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         boolean overUi = this.overUi(mouseX, mouseY);
         this.hoveredRegion = this.mouseCursorShown && !overUi && mouseY > this.top && mouseY < this.bottom ? WorldMapOverlays.hoveredRegion(mapOptions, cursor.x, cursor.z) : null;
         graphics.enableScissor(0, this.top, this.getWidth(), this.bottom);
+        WorldBorder border = minecraft.level.getWorldBorder();
+        WorldMapOverlays.drawWorldBorder(graphics, this.overlayView(), mapOptions, border.getMinX(), border.getMinZ(), border.getMaxX(), border.getMaxZ());
         WorldMapOverlays.drawRegions(graphics, this.overlayView(), mapOptions);
         if (mapOptions.pathTrail) {
             PathTrail.draw(graphics, 2.0F, this.view3d);
         }
         if (measureStart != null) {
-            Vector2d start = this.view3d.worldToScreen(measureStart[0], this.view3d.groundY(measureStart[0], measureStart[1]), measureStart[1]);
+            Vector2d start = this.view3d.worldToScreen(measureStart[0], measureStart.length > 2 ? measureStart[2] : this.view3d.groundY(measureStart[0], measureStart[1]), measureStart[1]);
             Vector2d end = this.view3d.worldToScreen(cursor.x, cursor.y, cursor.z);
             VoxelMapGuiGraphics.line(graphics, (float) start.x, (float) start.y, (float) end.x, (float) end.y, 2.0F, 0xFFFFFFFF);
             VoxelMapGuiGraphics.fillGradient(graphics, (float) start.x - 3, (float) start.y - 3, (float) start.x + 3, (float) start.y + 3, 0xFFFF4040, 0xFFFF4040, 0xFFFF4040, 0xFFFF4040);
@@ -1618,7 +1623,7 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         hoverdWaypoint = currentlyHovered;
 
         OverlayMarker hoveredMarker = mapOptions.worldmapAllowed ? WorldMapOverlays.drawMarkers(graphics, this.getFont(), this.overlayView(), mapOptions, options.showWaypointNames, hoverX, hoverY) : null;
-        LivePlayers.Entry hoveredPlayer = mapOptions.worldmapAllowed ? WorldMapOverlays.drawLivePlayers(graphics, this.overlayView(), mapOptions, hoverX, hoverY) : null;
+        LivePlayers.Entry hoveredPlayer = mapOptions.worldmapAllowed ? WorldMapOverlays.drawLivePlayers(graphics, this.getFont(), this.overlayView(), mapOptions, hoverX, hoverY) : null;
         if (currentlyHovered == null && this.overPopup(mouseX, mouseY)) {
             if (hoveredPlayer != null) {
                 long now = System.currentTimeMillis();
@@ -1663,10 +1668,11 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
             graphics.disableScissor();
         }
 
+        this.playerHovered = false;
         if (skinSource != null) {
             float playerX = (float) GameVariableAccessShim.xCoordDouble();
             float playerZ = (float) GameVariableAccessShim.zCoordDouble();
-            drawPlayer(graphics, voxelmapSkinLocation, playerX, playerZ, hoverX, hoverY);
+            this.playerHovered = drawPlayer(graphics, voxelmapSkinLocation, playerX, playerZ, hoverX, hoverY);
         }
 
         if (System.currentTimeMillis() - this.timeOfLastKBInput < 2000L) {
@@ -2016,9 +2022,11 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
                 if (measureStart != null) {
                     measureStart = null;
                 } else if (selectedWaypoint != null) {
-                    measureStart = new float[] { selectedWaypoint.getX() + 0.5F, selectedWaypoint.getZ() + 0.5F };
+                    measureStart = new float[] { selectedWaypoint.getX() + 0.5F, selectedWaypoint.getZ() + 0.5F, selectedWaypoint.getY() + 1.0F };
+                } else if (this.playerSelected) {
+                    measureStart = new float[] { (float) GameVariableAccessShim.xCoordDouble(), (float) GameVariableAccessShim.zCoordDouble(), (float) GameVariableAccessShim.yCoordDouble() };
                 } else {
-                    measureStart = new float[] { cursorCoordX, cursorCoordZ };
+                    measureStart = cursorCoord;
                 }
             }
             case 0 -> {

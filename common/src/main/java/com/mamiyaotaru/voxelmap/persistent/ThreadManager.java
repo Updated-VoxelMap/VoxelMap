@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.jetbrains.annotations.NotNull;
 
 public final class ThreadManager {
-    static final int concurrentThreads = Math.min(Math.max(Runtime.getRuntime().availableProcessors() / 2, 1), 4);
+    private static volatile int concurrentThreads = resolveThreads(0, availableCores());
     static final LinkedBlockingQueue<Runnable> queue = new LinkedBlockingQueue<>();
     public static final ThreadPoolExecutor executorService = new ThreadPoolExecutor(concurrentThreads, concurrentThreads, 60L, TimeUnit.SECONDS, queue);
     public static ThreadPoolExecutor saveExecutorService = new ThreadPoolExecutor(0, concurrentThreads, 60L, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
@@ -28,6 +28,43 @@ public final class ThreadManager {
     private static final Map<Path, FutureTask<Void>> pendingSaves = new ConcurrentHashMap<>();
 
     private ThreadManager() {}
+
+    public static int availableCores() {
+        return Math.max(1, Runtime.getRuntime().availableProcessors());
+    }
+
+    static int autoThreads(int cores) {
+        return Math.min(4, Math.max(1, (cores - 1) / 2));
+    }
+
+    static int resolveThreads(int configured, int cores) {
+        return configured <= 0 ? autoThreads(cores) : Math.min(configured, Math.max(1, cores));
+    }
+
+    public static int resolvedThreads(int configured) {
+        return resolveThreads(configured, availableCores());
+    }
+
+    public static synchronized void setThreads(int configured) {
+        int threads = resolvedThreads(configured);
+        if (threads == concurrentThreads) {
+            return;
+        }
+        concurrentThreads = threads;
+        resize(executorService, threads, threads);
+        resize(saveExecutorService, 0, threads);
+        VoxelConstants.getLogger().info("World map threads: " + threads);
+    }
+
+    private static void resize(ThreadPoolExecutor pool, int core, int max) {
+        if (max >= pool.getMaximumPoolSize()) {
+            pool.setMaximumPoolSize(max);
+            pool.setCorePoolSize(core);
+        } else {
+            pool.setCorePoolSize(core);
+            pool.setMaximumPoolSize(max);
+        }
+    }
 
     public static void submitSave(Path file, Runnable task) {
         Path key = file.toAbsolutePath().normalize();
@@ -93,8 +130,10 @@ public final class ThreadManager {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
-        saveExecutorService = new ThreadPoolExecutor(0, concurrentThreads, 60L, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
-        saveExecutorService.setThreadFactory(new NamedThreadFactory(SAVER_THREAD, false));
+        synchronized (ThreadManager.class) {
+            saveExecutorService = new ThreadPoolExecutor(0, concurrentThreads, 60L, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
+            saveExecutorService.setThreadFactory(new NamedThreadFactory(SAVER_THREAD, false));
+        }
         VoxelConstants.getLogger().info("Save queue flushed!");
     }
 

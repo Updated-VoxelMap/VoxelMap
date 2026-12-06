@@ -49,7 +49,13 @@ public class VoxelMapGuiGraphics {
     }
 
     public static void quad(GuiGraphicsExtractor graphics, float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3, int color) {
-        graphics.guiRenderState.addGuiElement(new QuadRenderState(new Matrix3x2f(graphics.pose()), x0, y0, x1, y1, x2, y2, x3, y3, color, graphics.scissorStack.peek()));
+        quads(graphics, new float[] { x0, y0, x1, y1, x2, y2, x3, y3 }, 8, color);
+    }
+
+    public static void quads(GuiGraphicsExtractor graphics, float[] points, int count, int color) {
+        if (count >= 8) {
+            graphics.guiRenderState.addGuiElement(new QuadRenderState(new Matrix3x2f(graphics.pose()), points, count, color, graphics.scissorStack.peek()));
+        }
     }
 
     public static void triangle(GuiGraphicsExtractor graphics, float x0, float y0, float x1, float y1, float x2, float y2, int color) {

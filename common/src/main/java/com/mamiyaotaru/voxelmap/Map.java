@@ -27,6 +27,7 @@ import net.minecraft.client.gui.screens.OutOfMemoryScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -278,7 +279,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
             VoxelConstants.getVoxelMapInstance().getPersistentMap().getColumnStore().recordVisit(minecraft.player.getBlockX(), minecraft.player.getBlockZ());
         }
         if (options.pathTrail && minecraft.level != null && minecraft.player != null) {
-            PathTrail.record(minecraft.level, minecraft.player.getX(), minecraft.player.getZ());
+            PathTrail.record(minecraft.level, minecraft.player.getX(), minecraft.player.getY(), minecraft.player.getZ());
         }
         if (options.minimapCacheShown() && VoxelConstants.getVoxelMapInstance().getPersistentMap().takeCacheMiss()) {
             forceFullRender(true);
@@ -598,9 +599,13 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         renderer.imageChanged();
     }
 
+    private boolean isChunkLive(ClientLevel world, int chunkX, int chunkZ) {
+        return world.getChunkSource().hasChunk(chunkX, chunkZ) && world.getLightEngine().lightOnInColumn(SectionPos.getZeroNode(chunkX, chunkZ));
+    }
+
     private int getPixelColor(boolean needBiome, boolean needHeightAndID, boolean needTint, boolean needLight, boolean caves, ClientLevel world, int zoom, int multi, int startX, int startZ, int imageX, int imageY) {
-        if (!caves && options.minimapCacheShown() && !world.getChunkSource().hasChunk((startX + imageX) >> 4, (startZ + imageY) >> 4)) {
-            int cachedColor = VoxelConstants.getVoxelMapInstance().getPersistentMap().getCachedColor(world, startX + imageX, startZ + imageY);
+        if (!caves && this.options.minimapCacheShown() && !this.isChunkLive(world, (startX + imageX) >> 4, (startZ + imageY) >> 4)) {
+            int cachedColor = VoxelConstants.getVoxelMapInstance().getPersistentMap().getCachedColor(world, startX + imageX, startZ + imageY, this.lastY);
             if (cachedColor != 0) {
                 mapData[zoom].setHeight(imageX, imageY, Short.MIN_VALUE);
                 mapData[zoom].setOceanFloorHeight(imageX, imageY, Short.MIN_VALUE);

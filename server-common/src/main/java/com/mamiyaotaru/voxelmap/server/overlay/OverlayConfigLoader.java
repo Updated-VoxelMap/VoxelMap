@@ -26,7 +26,13 @@ public final class OverlayConfigLoader {
         return store;
     }
 
-    public static void loadInto(OverlayStore store, Path configFile, Path iconDir) throws IOException {
+    public static OverlayStore reload(OverlayStore live, OverlayStore previous, Path configFile, Path iconDir) throws IOException {
+        OverlayStore next = load(configFile, iconDir);
+        live.replace(previous, next);
+        return next;
+    }
+
+    private static void loadInto(OverlayStore store, Path configFile, Path iconDir) throws IOException {
         Map<String, String> iconsByName = new HashMap<>();
         if (Files.isDirectory(iconDir)) {
             try (DirectoryStream<Path> files = Files.newDirectoryStream(iconDir, "*.png")) {
@@ -89,6 +95,8 @@ public final class OverlayConfigLoader {
         OverlayRegion.YRange yRange = null;
         if (json.has("minY") && json.has("maxY")) {
             yRange = new OverlayRegion.YRange(json.get("minY").getAsInt(), json.get("maxY").getAsInt());
+        } else if (json.has("y")) {
+            yRange = new OverlayRegion.YRange(json.get("y").getAsInt(), json.get("y").getAsInt());
         }
         return new OverlayRegion(string(json, "id", null), string(json, "category", ""), string(json, "label", ""), string(json, "tooltip", ""),
                 color(json, "fill", 0x4000FF00), color(json, "stroke", 0xFF00FF00), shape, yRange);

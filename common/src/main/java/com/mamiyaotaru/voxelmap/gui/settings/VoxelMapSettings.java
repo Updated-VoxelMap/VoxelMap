@@ -9,6 +9,7 @@ import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.VoxelMap;
 import com.mamiyaotaru.voxelmap.gui.overridden.EnumOptionsMinimap;
 import com.mamiyaotaru.voxelmap.persistent.PersistentMapSettingsManager;
+import com.mamiyaotaru.voxelmap.persistent.ThreadManager;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -43,6 +44,14 @@ public final class VoxelMapSettings {
                         toggle("minimap.worldBorder", "options.minimap.worldBorder", map, () -> map.worldBorder, value -> map.worldBorder = value),
                         choice("advanced.biomeOverlay", "options.voxelmap.advanced.biomeOverlay", map, () -> map.biomeOverlay, value -> map.biomeOverlay = value,
                                 value(0, "options.off"), value(2, "options.minimap.biomeOverlay.transparent"), value(1, "options.voxelmap.biomeOverlay.solid"))),
+                group("options.voxelmap.group.serverOverlays",
+                        toggle("worldmap.regions", "options.voxelmap.worldmap.regions", map, map::regionsShown, value -> map.showRegions = value,
+                                () -> map.regionsAllowed, serverDisabled(), 0),
+                        toggle("worldmap.markers", "options.voxelmap.worldmap.markers", map, map::markersShown, value -> map.showMarkers = value,
+                                () -> map.markersAllowed, serverDisabled(), 0),
+                        toggle("worldmap.livePlayers", "options.voxelmap.worldmap.livePlayers", map, () -> map.showLivePlayers, value -> map.showLivePlayers = value),
+                        toggle("map.livePlayerNames", "options.voxelmap.map.livePlayerNames", map, () -> map.showLivePlayerNames, value -> map.showLivePlayerNames = value,
+                                () -> map.showLivePlayers, requires("options.voxelmap.requires.livePlayers"), 1)),
                 group("options.voxelmap.group.mapRendering",
                         toggle("advanced.lighting", "options.minimap.dynamicLighting", map, () -> map.dynamicLighting, value -> map.dynamicLighting = value),
                         choice("advanced.terrain", "options.minimap.terrainDepth", map,
@@ -191,12 +200,6 @@ public final class VoxelMapSettings {
                         SettingsOption.choice("worldmap.nightLighting", "options.voxelmap.worldmap.nightLighting", tooltip("worldmap.nightLighting"),
                                 () -> world.realisticNight, value -> world.realisticNight = value,
                                 List.of(value(false, "options.voxelmap.worldmap.nightLighting.moonlight"), value(true, "options.voxelmap.worldmap.nightLighting.realistic")))),
-                group("options.voxelmap.group.serverOverlays",
-                        toggle("worldmap.regions", "options.voxelmap.worldmap.regions", map, map::regionsShown, value -> map.showRegions = value,
-                                () -> map.regionsAllowed, serverDisabled(), 0),
-                        toggle("worldmap.markers", "options.voxelmap.worldmap.markers", map, map::markersShown, value -> map.showMarkers = value,
-                                () -> map.markersAllowed, serverDisabled(), 0),
-                        toggle("worldmap.livePlayers", "options.voxelmap.worldmap.livePlayers", map, () -> map.showLivePlayers, value -> map.showLivePlayers = value)),
                 group("options.voxelmap.group.map3d",
                         choice("worldmap.map3dCapture", "options.voxelmap.worldmap.map3dCapture", map, () -> map.map3dCapture, value -> map.map3dCapture = value,
                                 value(1, "options.voxelmap.worldmap.map3dCapture.all"), value(2, "options.voxelmap.worldmap.map3dCapture.nearby"), value(3, "options.voxelmap.worldmap.map3dCapture.visited"), value(0, "options.voxelmap.worldmap.map3dCapture.off")),
@@ -218,7 +221,13 @@ public final class VoxelMapSettings {
                                 PersistentMapSettingsManager.MIN_ZOOM_POWER, PersistentMapSettingsManager.MAX_ZOOM_POWER, 1, VoxelMapSettings::zoomLabel, () -> true, Component::empty, 0),
                         SettingsOption.slider("worldmap.cache", "options.worldmap.cacheSize", tooltip("worldmap.cache"),
                                 () -> (double) world.getFloatValue(EnumOptionsMinimap.CACHE_SIZE), value -> world.setFloatValue(EnumOptionsMinimap.CACHE_SIZE, (float) (value / 5000.0)),
-                                30, 5000, 10, value -> Component.translatable("options.voxelmap.value.regions", value.intValue()), () -> true, Component::empty, 0))));
+                                30, 5000, 10, value -> Component.translatable("options.voxelmap.value.regions", value.intValue()), () -> true, Component::empty, 0)),
+                group("options.voxelmap.group.performance",
+                        SettingsOption.slider("worldmap.threads", "options.voxelmap.worldmap.threads", tooltip("worldmap.threads"),
+                                () -> (double) Math.min(world.threads, ThreadManager.availableCores()), value -> world.setThreads(value.intValue()),
+                                0, ThreadManager.availableCores(), 1,
+                                value -> value < 1 ? Component.translatable("options.voxelmap.value.auto").append(" (" + ThreadManager.resolvedThreads(0) + ")") : Component.literal(Integer.toString(value.intValue())),
+                                () -> true, Component::empty, 0))));
     }
 
     private static SettingsCategory advanced(VoxelMap voxelMap, MapSettingsManager map, RadarSettingsManager radar, Runnable openServerAliases) {

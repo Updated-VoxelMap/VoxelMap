@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap;
 
+import com.mamiyaotaru.voxelmap.entityrender.EntityMapImageManager;
 import com.mamiyaotaru.voxelmap.overlay.LivePlayers;
 import com.mamiyaotaru.voxelmap.overlay.OverlayIcons;
 import com.mamiyaotaru.voxelmap.overlay.OverlayManager;
@@ -9,10 +10,10 @@ import com.mamiyaotaru.voxelmap.rendering.SubmitPass;
 import com.mamiyaotaru.voxelmap.rendering.VoxelMapRenderTypes;
 import com.mamiyaotaru.voxelmap.textures.Sprite;
 import com.mamiyaotaru.voxelmap.textures.TextureAtlas;
-import java.util.List;
-import net.minecraft.client.Minecraft;
+import com.mamiyaotaru.voxelmap.util.Contact;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.border.WorldBorder;
 import org.joml.Matrix4fStack;
 
 final class MinimapOverlays {
@@ -78,6 +79,61 @@ final class MinimapOverlays {
         pass.nextDraw();
     }
 
+    static void drawWorldBorder(SubmitPass pass, Matrix4fStack matrixStack, MapSettingsManager options, WorldBorder border, double centerX, double centerZ, float radius, float strokeWidth, float depth) {
+        if (!options.worldBorder || border == null) {
+            return;
+        }
+        double minX = centerX - radius;
+        double maxX = centerX + radius;
+        double minZ = centerZ - radius;
+        double maxZ = centerZ + radius;
+        double x1 = border.getMinX();
+        double z1 = border.getMinZ();
+        double x2 = border.getMaxX();
+        double z2 = border.getMaxZ();
+        if (x1 > maxX || x2 < minX || z1 > maxZ || z2 < minZ || x1 < minX && x2 > maxX && z1 < minZ && z2 > maxZ) {
+            return;
+        }
+        float half = strokeWidth / 2.0F;
+        float left = (float) (Math.max(x1, minX) - centerX) - half;
+        float right = (float) (Math.min(x2, maxX) - centerX) + half;
+        float top = (float) (Math.max(z1, minZ) - centerZ) - half;
+        float bottom = (float) (Math.min(z2, maxZ) - centerZ) + half;
+        float[] q = new float[16];
+        int n = 0;
+        if (x1 >= minX) {
+            n = borderQuad(q, n, (float) (x1 - centerX) - half, top, (float) (x1 - centerX) + half, bottom);
+        }
+        if (x2 <= maxX) {
+            n = borderQuad(q, n, (float) (x2 - centerX) - half, top, (float) (x2 - centerX) + half, bottom);
+        }
+        if (z1 >= minZ) {
+            n = borderQuad(q, n, left, (float) (z1 - centerZ) - half, right, (float) (z1 - centerZ) + half);
+        }
+        if (z2 <= maxZ) {
+            n = borderQuad(q, n, left, (float) (z2 - centerZ) - half, right, (float) (z2 - centerZ) + half);
+        }
+        int count = n;
+        pass.setRenderType(VoxelMapRenderTypes.TEXT_BACKGROUND_GEQUAL_DEPTH);
+        pass.submitGeometry(matrixStack, (pose, buffer) -> {
+            for (int i = 0; i < count; i += 4) {
+                buffer.addVertex(pose, q[i], q[i + 3], depth).setColor(0xFFFF0000);
+                buffer.addVertex(pose, q[i + 2], q[i + 3], depth).setColor(0xFFFF0000);
+                buffer.addVertex(pose, q[i + 2], q[i + 1], depth).setColor(0xFFFF0000);
+                buffer.addVertex(pose, q[i], q[i + 1], depth).setColor(0xFFFF0000);
+            }
+        });
+        pass.nextDraw();
+    }
+
+    private static int borderQuad(float[] q, int n, float x1, float z1, float x2, float z2) {
+        q[n] = x1;
+        q[n + 1] = z1;
+        q[n + 2] = x2;
+        q[n + 3] = z2;
+        return n + 4;
+    }
+
     static void drawMarkers(SubmitPass pass, Matrix4fStack matrixStack, MapSettingsManager options, TextureAtlas textureAtlas, double centerX, double centerZ, float x, float y, float blockScale, float rotation, boolean square, float limit, float depth) {
         if (!options.markersShown() || OverlayManager.markers().isEmpty()) {
             return;
@@ -109,23 +165,15 @@ final class MinimapOverlays {
     }
 
     static void drawLivePlayers(SubmitPass pass, Matrix4fStack matrixStack, MapSettingsManager options, double centerX, double centerZ, float x, float y, float blockScale, float rotation, boolean square, float limit, float depth, boolean radarDrawn) {
-        if (!options.showLivePlayers) {
+        RadarSettingsManager radarOptions = VoxelConstants.getVoxelMapInstance().getRadarOptions();
+        Radar radar = VoxelConstants.getVoxelMapInstance().getFullRadar();
+        if (!options.showLivePlayers || radar == null || radarDrawn && VoxelConstants.getVoxelMapInstance().getRadar() != null && radarOptions.radarAllowed && radarOptions.radarPlayersAllowed) {
             return;
         }
         long now = System.currentTimeMillis();
-        List<LivePlayers.Entry> players = LivePlayers.current(now);
-        if (players.isEmpty()) {
-            return;
-        }
-        RadarSettingsManager radar = VoxelConstants.getVoxelMapInstance().getRadarOptions();
-        boolean radarPlayers = radarDrawn && radar.radarAllowed && radar.radarPlayersAllowed && radar.showRadar && radar.showPlayers;
         float cos = Mth.cos(rotation * Mth.DEG_TO_RAD);
         float sin = Mth.sin(rotation * Mth.DEG_TO_RAD);
-        float size = ICON_SIZE;
-        for (LivePlayers.Entry player : players) {
-            if (radarPlayers && Minecraft.getInstance().level != null && Minecraft.getInstance().level.getPlayerByUUID(player.id()) != null) {
-                continue;
-            }
+        for (LivePlayers.Entry player : LivePlayers.current(now)) {
             float dx = (float) (player.x(now) + 0.5 - centerX) * blockScale;
             float dz = (float) (player.z(now) + 0.5 - centerZ) * blockScale;
             float px = dx * cos - dz * sin;
@@ -133,10 +181,22 @@ final class MinimapOverlays {
             if (square ? Math.abs(px) > limit || Math.abs(py) > limit : px * px + py * py >= limit * limit) {
                 continue;
             }
-            pass.setRenderType(VoxelMapRenderTypes.GUI_TEXTURED_GEQUAL_DEPTH.apply(LivePlayers.skinTexture(player.id())));
-            pass.submitQuad(matrixStack, x + px - size / 2.0F, y + py - size / 2.0F, depth, size, size, 8.0F / 64.0F, 16.0F / 64.0F, 8.0F / 64.0F, 16.0F / 64.0F, 0xFFFFFFFF);
-            pass.submitQuad(matrixStack, x + px - size / 2.0F, y + py - size / 2.0F, depth, size, size, 40.0F / 64.0F, 48.0F / 64.0F, 8.0F / 64.0F, 16.0F / 64.0F, 0xFFFFFFFF);
-            pass.nextDraw();
+            Contact contact = radar.liveContact(LivePlayers.entity(player, now));
+            if (contact.icon != null) {
+                float width = contact.icon.getIconWidth() / 8.0F;
+                float height = contact.icon.getIconHeight() / 8.0F;
+                pass.setRenderType(VoxelMapRenderTypes.GUI_TEXTURED_GEQUAL_DEPTH.apply(EntityMapImageManager.resourceTextureAtlasMarker));
+                pass.submitQuad(matrixStack, contact.icon, x + px - width / 2.0F, y + py - height / 2.0F, depth, width, height, 0xFFFFFFFF);
+                pass.nextDraw();
+            }
+            if (contact.name != null && radarOptions.showPlayerNames) {
+                float scaleFactor = radarOptions.fontScale / 4.0F;
+                matrixStack.pushMatrix();
+                matrixStack.scale(scaleFactor, scaleFactor, 1.0F);
+                pass.submitCenteredText(matrixStack, contact.name, (x + px) / scaleFactor, (y + py + 3) / scaleFactor, depth, 0xFFFFFFFF, radarOptions.outlines);
+                matrixStack.popMatrix();
+                pass.nextDraw();
+            }
         }
     }
 }

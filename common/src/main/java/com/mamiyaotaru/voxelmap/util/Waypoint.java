@@ -54,11 +54,11 @@ public class Waypoint implements Serializable, Comparable<Waypoint> {
     }
 
     public int getX() {
-        return (int) (this.x / VoxelConstants.getPlayer().level().dimensionType().coordinateScale());
+        return (int) (this.x / DimensionScale.of(VoxelConstants.getPlayer().level().dimensionType()));
     }
 
     public int getZ() {
-        return (int) (this.z / VoxelConstants.getPlayer().level().dimensionType().coordinateScale());
+        return (int) (this.z / DimensionScale.of(VoxelConstants.getPlayer().level().dimensionType()));
     }
 
     public int getY() {
@@ -66,11 +66,11 @@ public class Waypoint implements Serializable, Comparable<Waypoint> {
     }
 
     public void setX(int x) {
-        this.x = (int) (x * VoxelConstants.getPlayer().level().dimensionType().coordinateScale());
+        this.x = (int) (x * DimensionScale.of(VoxelConstants.getPlayer().level().dimensionType()));
     }
 
     public void setZ(int z) {
-        this.z = (int) (z * VoxelConstants.getPlayer().level().dimensionType().coordinateScale());
+        this.z = (int) (z * DimensionScale.of(VoxelConstants.getPlayer().level().dimensionType()));
     }
 
     public void setY(int y) {

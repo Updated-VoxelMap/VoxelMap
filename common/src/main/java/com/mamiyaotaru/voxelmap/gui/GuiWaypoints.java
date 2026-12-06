@@ -1,5 +1,7 @@
 package com.mamiyaotaru.voxelmap.gui;
 
+import com.mamiyaotaru.voxelmap.util.DimensionScale;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mamiyaotaru.voxelmap.MapSettingsManager;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.WaypointManager;
@@ -16,6 +18,8 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.chat.Component;
@@ -39,6 +43,8 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
     protected EditBox filter;
     private boolean addClicked;
     private Component tooltip;
+    static boolean showDeaths = true;
+    private Button buttonDeaths;
     protected Waypoint selectedWaypoint;
     protected Waypoint highlightedWaypoint;
     protected Waypoint newWaypoint;
@@ -71,12 +77,17 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
         addRenderableWidget(buttonSortColor = Button.builder(Component.translatable("minimap.waypoints.sortByColor"), button -> sortClicked(4)).bounds(getWidth() / 2 + 77, 34, 77, 20).build());
 
         int filterStringWidth = getFont().width(I18n.get("minimap.waypoints.filter") + ":");
-        filter = new EditBox(getFont(), getWidth() / 2 - 153 + filterStringWidth + 5, getHeight() - 78, 305 - filterStringWidth - 5, 20, Component.empty());
+        filter = new EditBox(getFont(), getWidth() / 2 - 153 + filterStringWidth + 5, getHeight() - 78, 305 - filterStringWidth - 5 - 82, 20, Component.empty());
         filter.setMaxLength(35);
         filter.setResponder(this::filterUpdated);
         filter.setValue(filterValue);
 
         addRenderableWidget(filter);
+        addRenderableWidget(buttonDeaths = Button.builder(deathsLabel(), button -> {
+            showDeaths = !showDeaths;
+            button.setMessage(deathsLabel());
+            waypointList.updateFilter(filter.getValue().toLowerCase());
+        }).bounds(getWidth() / 2 + 154 - 78, getHeight() - 78, 78, 20).build());
         setFocused(filter);
         addRenderableWidget(Button.builder(Component.translatable("minimap.waypoints.add"), button -> addWaypoint()).bounds(getWidth() / 2 - 154, getHeight() - 50, 74, 20).build());
         addRenderableWidget(buttonEdit = Button.builder(Component.translatable("selectServer.edit"), button -> editWaypoint(selectedWaypoint)).bounds(getWidth() / 2 - 76, getHeight() - 50, 74, 20).build());
@@ -95,6 +106,10 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
         buttonTeleport.active = isSomethingSelected && canTeleport();
 
         sort();
+    }
+
+    private static Component deathsLabel() {
+        return Component.translatable("minimap.waypoints.deathsFilter", Component.translatable(showDeaths ? "options.on" : "options.off"));
     }
 
     private void sort() {
@@ -243,7 +258,7 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
         TreeSet<DimensionContainer> dimensions = new TreeSet<>();
         dimensions.add(VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().level()));
 
-        double dimensionScale = VoxelConstants.getPlayer().level().dimensionType().coordinateScale();
+        double dimensionScale = DimensionScale.of(VoxelConstants.getPlayer().level().dimensionType());
         int scaledX = (int) (GameVariableAccessShim.xCoord() * dimensionScale);
         int scaledZ = (int) (GameVariableAccessShim.zCoord() * dimensionScale);
         int scaledY = (int) (GameVariableAccessShim.yCoord() * 1.0F);
@@ -272,6 +287,31 @@ public class GuiWaypoints extends GuiScreenMinimap implements IGuiWaypoints {
         if (tooltip != null) {
             renderTooltip(graphics, tooltip, mouseX, mouseY);
         }
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent keyEvent) {
+        if (selectedWaypoint != null && keyEvent.key() == InputConstants.KEY_DELETE && (getFocused() != filter || filter.getValue().isEmpty())) {
+            deleteClicked();
+            return true;
+        }
+        if (selectedWaypoint != null && keyEvent.isConfirmation() && !(getFocused() instanceof Button)) {
+            editWaypoint(selectedWaypoint);
+            return true;
+        }
+        if (keyEvent.shortcutKey() == InputConstants.KEYCODE_F && keyEvent.hasControlDownWithQuirk()) {
+            setFocused(filter);
+            return true;
+        }
+        return super.keyPressed(keyEvent);
+    }
+
+    @Override
+    public boolean charTyped(CharacterEvent characterEvent) {
+        if (getFocused() != filter && !Character.isWhitespace(characterEvent.codepoint())) {
+            setFocused(filter);
+        }
+        return super.charTyped(characterEvent);
     }
 
     protected void setTooltip(Component tooltip) {

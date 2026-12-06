@@ -6,6 +6,8 @@ import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import java.util.HashMap;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.ExternalTextureProvider;
 import net.minecraft.client.renderer.texture.TextureHandle;
@@ -14,6 +16,7 @@ import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
 public abstract class VoxelMapTexture implements TextureHandle, AutoCloseable {
+    private static final Map<Identifier, VoxelMapTexture> REGISTERED = new HashMap<>();
     protected @Nullable GpuTexture texture;
     protected @Nullable GpuTextureView textureView;
     protected GpuSampler sampler = RenderSystem.getSamplerCache().getSampler(AddressMode.REPEAT, AddressMode.REPEAT, FilterMode.NEAREST, FilterMode.LINEAR, false);
@@ -53,13 +56,28 @@ public abstract class VoxelMapTexture implements TextureHandle, AutoCloseable {
         this.publish();
     }
 
+    public static void release(Identifier location) {
+        VoxelMapTexture texture = REGISTERED.get(location);
+        if (texture != null) {
+            texture.unregister();
+            texture.close();
+        }
+    }
+
     public void register(Identifier location) {
+        VoxelMapTexture previous = REGISTERED.get(location);
+        if (previous != null && previous != this) {
+            previous.unregister();
+            previous.close();
+        }
+        REGISTERED.put(location, this);
         this.location = location;
         this.publish();
     }
 
     public void unregister() {
         if (this.location != null) {
+            REGISTERED.remove(this.location, this);
             Minecraft.getInstance().getTextureManager().release(this.location);
             this.location = null;
             if (this.published != null) {

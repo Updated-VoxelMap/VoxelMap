@@ -9,6 +9,7 @@ import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.VoxelMap;
 import com.mamiyaotaru.voxelmap.gui.overridden.EnumOptionsMinimap;
 import com.mamiyaotaru.voxelmap.persistent.PersistentMapSettingsManager;
+import com.mamiyaotaru.voxelmap.persistent.ThreadManager;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -43,6 +44,14 @@ public final class VoxelMapSettings {
                         toggle("minimap.worldBorder", "options.minimap.worldBorder", map, () -> map.worldBorder, value -> map.worldBorder = value),
                         choice("advanced.biomeOverlay", "options.voxelmap.advanced.biomeOverlay", map, () -> map.biomeOverlay, value -> map.biomeOverlay = value,
                                 value(0, "options.off"), value(2, "options.minimap.biomeOverlay.transparent"), value(1, "options.voxelmap.biomeOverlay.solid"))),
+                group("options.voxelmap.group.serverOverlays",
+                        toggle("worldmap.regions", "options.voxelmap.worldmap.regions", map, map::regionsShown, value -> map.showRegions = value,
+                                () -> map.regionsAllowed, serverDisabled(), 0),
+                        toggle("worldmap.markers", "options.voxelmap.worldmap.markers", map, map::markersShown, value -> map.showMarkers = value,
+                                () -> map.markersAllowed, serverDisabled(), 0),
+                        toggle("worldmap.livePlayers", "options.voxelmap.worldmap.livePlayers", map, () -> map.showLivePlayers, value -> map.showLivePlayers = value),
+                        toggle("map.livePlayerNames", "options.voxelmap.map.livePlayerNames", map, () -> map.showLivePlayerNames, value -> map.showLivePlayerNames = value,
+                                () -> map.showLivePlayers, requires("options.voxelmap.requires.livePlayers"), 1)),
                 group("options.voxelmap.group.mapRendering",
                         toggle("advanced.lighting", "options.minimap.dynamicLighting", map, () -> map.dynamicLighting, value -> map.dynamicLighting = value),
                         choice("advanced.terrain", "options.minimap.terrainDepth", map,
@@ -78,7 +87,9 @@ public final class VoxelMapSettings {
                                 value(0, "options.off"), value(2, "options.minimap.showCoordinates.horizontal"), value(1, "options.minimap.showCoordinates.classic")),
                         toggle("minimap.biome", "options.minimap.showBiome", map, () -> map.showBiome, value -> map.showBiome = value),
                         toggle("minimap.caves", "options.minimap.caveMode", map, map::isCaveModeShown, map::setCaveModeShown,
-                                () -> map.cavesAllowed, serverDisabled(), 0)),
+                                () -> map.cavesAllowed, serverDisabled(), 0),
+                        toggle("minimap.fromCache", "options.voxelmap.minimap.fromCache", map, map::minimapCacheShown, value -> map.minimapFromCache = value,
+                                () -> map.minimapCacheAllowed, serverDisabled(), 0)),
                 group("options.voxelmap.group.hudLayout",
                         toggle("minimap.effects", "options.minimap.moveMapBelowStatusEffectIcons", map, () -> map.moveMapBelowStatusEffectIcons, value -> map.moveMapBelowStatusEffectIcons = value),
                         toggle("minimap.scoreboard", "options.minimap.moveScoreboardBelowMap", map, () -> map.moveScoreboardBelowMap, value -> map.moveScoreboardBelowMap = value))));
@@ -123,9 +134,19 @@ public final class VoxelMapSettings {
                 group("options.voxelmap.group.deathpoints",
                         toggle("waypoints.deathpoints", "options.voxelmap.waypoints.deathpoints.enabled", map, () -> map.deathpoints != 0,
                                 value -> map.deathpoints = SettingsValueAdapters.optionalMode(value, map.deathpoints), () -> map.deathWaypointAllowed, serverDisabled(), 0),
-                        SettingsOption.choice("waypoints.deathpointRetention", "options.voxelmap.waypoints.deathpoints.retention", tooltip("waypoints.deathpointRetention"),
-                                () -> map.deathpoints == 2 ? 2 : 1, value -> changed(map, ignored -> map.deathpoints = value, value),
-                                List.of(value(1, "options.minimap.waypoints.deathpoints.mostRecent"), value(2, "options.minimap.waypoints.deathpoints.all")),
+                        slider("waypoints.deathpointKeep", "options.voxelmap.waypoints.deathpoints.keep", map,
+                                () -> map.deathpointsKeep < 0 ? 51.0 : (double) map.deathpointsKeep,
+                                value -> {
+                                    map.deathpointsKeep = value > 50 ? -1 : value.intValue();
+                                    VoxelConstants.getVoxelMapInstance().getWaypointManager().applyDeathpointLimits();
+                                }, 1, 51, 1, VoxelMapSettings::countLabel,
+                                () -> map.deathWaypointAllowed && map.deathpoints != 0, requires("options.voxelmap.requires.deathpoints"), 1),
+                        slider("waypoints.deathpointShown", "options.voxelmap.waypoints.deathpoints.shown", map,
+                                () -> map.deathpointsShown < 0 ? 51.0 : (double) map.deathpointsShown,
+                                value -> {
+                                    map.deathpointsShown = value > 50 ? -1 : value.intValue();
+                                    VoxelConstants.getVoxelMapInstance().getWaypointManager().applyDeathpointLimits();
+                                }, 1, 51, 1, VoxelMapSettings::countLabel,
                                 () -> map.deathWaypointAllowed && map.deathpoints != 0, requires("options.voxelmap.requires.deathpoints"), 1))));
     }
 
@@ -171,17 +192,42 @@ public final class VoxelMapSettings {
                         persistentToggle("worldmap.coordinates", "options.worldmap.showCoordinates", world, EnumOptionsMinimap.SHOW_WORLDMAP_COORDS, () -> true, Component::empty, 0),
                         persistentToggle("worldmap.waypoints", "options.worldmap.showWaypoints", world, EnumOptionsMinimap.SHOW_WAYPOINTS, () -> map.waypointsAllowed, serverDisabled(), 0),
                         persistentToggle("worldmap.names", "options.worldmap.showWaypointNames", world, EnumOptionsMinimap.SHOW_WAYPOINT_NAMES, () -> map.waypointsAllowed && world.showWaypoints, requires("options.voxelmap.requires.worldmapWaypoints"), 1),
-                        persistentToggle("worldmap.distant", "options.worldmap.showDistantWaypoints", world, EnumOptionsMinimap.SHOW_DISTANT_WAYPOINTS, () -> map.waypointsAllowed && world.showWaypoints, requires("options.voxelmap.requires.worldmapWaypoints"), 1)),
+                        persistentToggle("worldmap.distant", "options.worldmap.showDistantWaypoints", world, EnumOptionsMinimap.SHOW_DISTANT_WAYPOINTS, () -> map.waypointsAllowed && world.showWaypoints, requires("options.voxelmap.requires.worldmapWaypoints"), 1),
+                        toggle("worldmap.otherDimension", "options.voxelmap.worldmap.otherDimension", map, () -> map.showOtherDimensionWaypoints, value -> map.showOtherDimensionWaypoints = value,
+                                () -> map.waypointsAllowed && world.showWaypoints, requires("options.voxelmap.requires.worldmapWaypoints"), 1),
+                        toggle("worldmap.pathTrail", "options.voxelmap.worldmap.pathTrail", map, () -> map.pathTrail, value -> map.pathTrail = value),
+                        persistentToggle("worldmap.grid", "options.voxelmap.worldmap.grid", world, EnumOptionsMinimap.SHOW_WORLDMAP_GRID, () -> true, Component::empty, 0),
+                        SettingsOption.choice("worldmap.nightLighting", "options.voxelmap.worldmap.nightLighting", tooltip("worldmap.nightLighting"),
+                                () -> world.realisticNight, value -> world.realisticNight = value,
+                                List.of(value(false, "options.voxelmap.worldmap.nightLighting.moonlight"), value(true, "options.voxelmap.worldmap.nightLighting.realistic")))),
+                group("options.voxelmap.group.map3d",
+                        choice("worldmap.map3dCapture", "options.voxelmap.worldmap.map3dCapture", map, () -> map.map3dCapture, value -> map.map3dCapture = value,
+                                value(1, "options.voxelmap.worldmap.map3dCapture.all"), value(2, "options.voxelmap.worldmap.map3dCapture.nearby"), value(3, "options.voxelmap.worldmap.map3dCapture.visited"), value(0, "options.voxelmap.worldmap.map3dCapture.off")),
+                        choice("worldmap.map3dTextured", "options.voxelmap.worldmap.map3dTextured", map, () -> map.map3dTextured, value -> map.map3dTextured = value,
+                                value(true, "options.voxelmap.worldmap.map3dTextured.textures"), value(false, "options.voxelmap.worldmap.map3dTextured.colors")),
+                        slider("worldmap.map3dRadius", "options.voxelmap.worldmap.map3dRadius", map, () -> (double) map.map3dRadius, value -> map.map3dRadius = value.intValue(), 2, 16, 1,
+                                value -> Component.translatable("options.voxelmap.value.chunks", value.intValue()), () -> map.map3dAllowed, serverDisabled(), 0)),
+                group("options.voxelmap.group.nether",
+                        slider("worldmap.netherScale", "options.voxelmap.worldmap.netherScale", map,
+                                () -> map.netherScaleOverride(), value -> map.netherScale = value, 0, 64, 1,
+                                value -> value < 1 ? Component.translatable("options.voxelmap.value.auto") : Component.literal(String.format(Locale.ROOT, "1:%d", value.intValue())),
+                                () -> map.serverNetherScale == null, () -> Component.translatable("options.voxelmap.managed.server"), 0)),
                 group("options.voxelmap.group.zoomCache",
                         SettingsOption.slider("worldmap.farthestZoom", "options.voxelmap.worldmap.farthestZoom", tooltip("worldmap.farthestZoom"),
-                                () -> (double) world.getFloatValue(EnumOptionsMinimap.MIN_ZOOM), value -> world.setFloatValue(EnumOptionsMinimap.MIN_ZOOM, (float) ((value + 3.0) / 8.0)),
-                                -3, 5, 1, VoxelMapSettings::zoomLabel, () -> true, Component::empty, 0),
+                                () -> (double) world.getFloatValue(EnumOptionsMinimap.MIN_ZOOM), value -> world.setFloatValue(EnumOptionsMinimap.MIN_ZOOM, PersistentMapSettingsManager.powerToSlider((int) Math.round(value))),
+                                PersistentMapSettingsManager.MIN_ZOOM_POWER, PersistentMapSettingsManager.MAX_ZOOM_POWER, 1, VoxelMapSettings::zoomLabel, () -> true, Component::empty, 0),
                         SettingsOption.slider("worldmap.nearestZoom", "options.voxelmap.worldmap.nearestZoom", tooltip("worldmap.nearestZoom"),
-                                () -> (double) world.getFloatValue(EnumOptionsMinimap.MAX_ZOOM), value -> world.setFloatValue(EnumOptionsMinimap.MAX_ZOOM, (float) ((value + 3.0) / 8.0)),
-                                -3, 5, 1, VoxelMapSettings::zoomLabel, () -> true, Component::empty, 0),
+                                () -> (double) world.getFloatValue(EnumOptionsMinimap.MAX_ZOOM), value -> world.setFloatValue(EnumOptionsMinimap.MAX_ZOOM, PersistentMapSettingsManager.powerToSlider((int) Math.round(value))),
+                                PersistentMapSettingsManager.MIN_ZOOM_POWER, PersistentMapSettingsManager.MAX_ZOOM_POWER, 1, VoxelMapSettings::zoomLabel, () -> true, Component::empty, 0),
                         SettingsOption.slider("worldmap.cache", "options.worldmap.cacheSize", tooltip("worldmap.cache"),
                                 () -> (double) world.getFloatValue(EnumOptionsMinimap.CACHE_SIZE), value -> world.setFloatValue(EnumOptionsMinimap.CACHE_SIZE, (float) (value / 5000.0)),
-                                30, 5000, 10, value -> Component.translatable("options.voxelmap.value.regions", value.intValue()), () -> true, Component::empty, 0))));
+                                30, 5000, 10, value -> Component.translatable("options.voxelmap.value.regions", value.intValue()), () -> true, Component::empty, 0)),
+                group("options.voxelmap.group.performance",
+                        SettingsOption.slider("worldmap.threads", "options.voxelmap.worldmap.threads", tooltip("worldmap.threads"),
+                                () -> (double) Math.min(world.threads, ThreadManager.availableCores()), value -> world.setThreads(value.intValue()),
+                                0, ThreadManager.availableCores(), 1,
+                                value -> value < 1 ? Component.translatable("options.voxelmap.value.auto").append(" (" + ThreadManager.resolvedThreads(0) + ")") : Component.literal(Integer.toString(value.intValue())),
+                                () -> true, Component::empty, 0))));
     }
 
     private static SettingsCategory advanced(VoxelMap voxelMap, MapSettingsManager map, RadarSettingsManager radar, Runnable openServerAliases) {
@@ -328,8 +374,12 @@ public final class VoxelMapSettings {
         return requires("options.voxelmap.managed.serverDisabled");
     }
 
+    private static Component countLabel(Double value) {
+        return value > 50 ? Component.translatable("options.voxelmap.value.all") : Component.literal(Integer.toString(value.intValue()));
+    }
+
     private static Component zoomLabel(Double power) {
-        return Component.literal(String.format(Locale.ROOT, "%.3gx", Math.pow(2.0, power)));
+        return Component.literal(power < 0 ? String.format(Locale.ROOT, "1/%dx", 1 << -Math.round(power)) : String.format(Locale.ROOT, "%.3gx", Math.pow(2.0, power)));
     }
 
     private static <T> void changed(MapSettingsManager manager, Consumer<T> setter, T value) {

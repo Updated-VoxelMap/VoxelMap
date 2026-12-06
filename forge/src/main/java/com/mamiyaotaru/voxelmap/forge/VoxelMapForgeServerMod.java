@@ -29,6 +29,7 @@ public final class VoxelMapForgeServerMod {
         RegisterCommandsEvent.BUS.addListener(this::onRegisterCommands);
         PlayerEvent.PlayerLoggedInEvent.BUS.addListener(this::onPlayerLoggedIn);
         PlayerEvent.PlayerChangedDimensionEvent.BUS.addListener(this::onPlayerChangedDimension);
+        PlayerEvent.PlayerRespawnEvent.BUS.addListener(this::onPlayerRespawn);
     }
 
     private void onServerStarting(ServerStartingEvent event) {
@@ -50,6 +51,12 @@ public final class VoxelMapForgeServerMod {
     private void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             sendVoxelmapSettings("changedimension", player);
+        }
+    }
+
+    private void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            sendVoxelmapSettings("respawn", player);
         }
     }
 

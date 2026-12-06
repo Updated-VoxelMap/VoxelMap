@@ -35,10 +35,15 @@ public class CompressibleMapRegionTexture extends VoxelMapTexture {
 
     private byte[] bytes;
 
+    private final Identifier fogLocation = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "mapfog/" + UUID.randomUUID());
+    private NativeImage pendingFog;
+    private boolean fogChanged;
+    private Identifier fogTexture;
+
     public CompressibleMapRegionTexture() {
         this.compressNotDelete = VoxelConstants.getVoxelMapInstance().getPersistentMapOptions().outputImages;
 
-        this.pixels = new NativeImage(CachedRegion.REGION_WIDTH, CachedRegion.REGION_WIDTH, false);
+        this.pixels = new NativeImage(CachedRegion.REGION_WIDTH, CachedRegion.REGION_WIDTH, true);
         this.samplerSmall = RenderSystem.getSamplerCache().getSampler(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE, FilterMode.LINEAR, FilterMode.LINEAR, true);
         this.samplerLarge = RenderSystem.getSamplerCache().getSampler(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE, FilterMode.LINEAR, FilterMode.NEAREST, true);
         this.sampler = samplerLarge;
@@ -67,6 +72,8 @@ public class CompressibleMapRegionTexture extends VoxelMapTexture {
         if (texture != null) {
             this.unregister();
         }
+        VoxelMapTexture.release(fogLocation);
+        this.fogTexture = null;
         close();
     }
 
@@ -89,11 +96,16 @@ public class CompressibleMapRegionTexture extends VoxelMapTexture {
         }
 
         if (pixelsMipmapped == null) {
-            this.pixels.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), this.texture, 0, 0, 0, 0);
-        } else {
-            for (int i = 0; i < pixelsMipmapped.length; i++) {
-                this.pixelsMipmapped[i].writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), this.texture, i, 0, 0, 0);
-            }
+            this.generateMipmaps();
+        }
+        for (int i = 0; i < pixelsMipmapped.length; i++) {
+            this.pixelsMipmapped[i].writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), this.texture, i, 0, 0, 0);
+        }
+
+        if (this.fogChanged) {
+            this.fogChanged = false;
+            this.fogTexture = FogMask.register(this.fogLocation, this.pendingFog);
+            this.pendingFog = null;
         }
 
         this.compress();
@@ -104,8 +116,20 @@ public class CompressibleMapRegionTexture extends VoxelMapTexture {
             this.decompress();
         }
         if (pixels != null) {
-            pixels.setPixel(x, y, ColorUtils.premultiplyWithAlpha(color));
+            pixels.setPixel(x, y, color >>> 24 == 0 ? 0 : ColorUtils.premultiplyWithAlpha(color));
         }
+    }
+
+    public synchronized void setFog(NativeImage mask) {
+        if (this.pendingFog != null) {
+            this.pendingFog.close();
+        }
+        this.pendingFog = mask;
+        this.fogChanged = true;
+    }
+
+    public Identifier getFogLocation() {
+        return texture != null ? this.fogTexture : null;
     }
 
     private synchronized void compress() {
@@ -131,7 +155,7 @@ public class CompressibleMapRegionTexture extends VoxelMapTexture {
 
     private synchronized void decompress() {
         if (pixels == null) {
-            this.pixels = new NativeImage(CachedRegion.REGION_WIDTH, CachedRegion.REGION_WIDTH, false);
+            this.pixels = new NativeImage(CachedRegion.REGION_WIDTH, CachedRegion.REGION_WIDTH, true);
             if (this.compressNotDelete && this.bytes != null) {
                 try {
                     byte[] is = CompressionUtils.decompress(this.bytes);
@@ -161,6 +185,10 @@ public class CompressibleMapRegionTexture extends VoxelMapTexture {
         if (this.pixels != null) {
             this.pixels.close();
             this.pixels = null;
+        }
+        if (this.pendingFog != null) {
+            this.pendingFog.close();
+            this.pendingFog = null;
         }
         super.close();
     }

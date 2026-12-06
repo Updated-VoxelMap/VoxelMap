@@ -1,0 +1,159 @@
+package com.mamiyaotaru.voxelmap.persistent;
+
+import com.mamiyaotaru.voxelmap.VoxelConstants;
+import com.mamiyaotaru.voxelmap.persistent.columns.ColumnChunk;
+import com.mamiyaotaru.voxelmap.persistent.columns.ColumnRegion;
+import com.mamiyaotaru.voxelmap.textures.ConfiguredDynamicTexture;
+import com.mamiyaotaru.voxelmap.textures.VoxelMapTexture;
+import com.mamiyaotaru.voxelmap.util.BlockRepository;
+import com.mamiyaotaru.voxelmap.util.MutableBlockPos;
+import com.mojang.blaze3d.platform.NativeImage;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.Set;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.color.block.BlockTintSource;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
+import net.minecraft.world.level.block.state.BlockState;
+
+final class CaveSlice {
+    private final Map<Long, Entry> textures = new HashMap<>();
+    private final Set<Long> pending = new HashSet<>();
+    private final Map<BlockState, Integer> colors = new IdentityHashMap<>();
+    private final MutableBlockPos colorPos = new MutableBlockPos(0, 64, 0);
+    private final Map<Long, Identifier> registered = new HashMap<>();
+    private volatile boolean closed;
+
+    private record Entry(int y, Identifier id, Identifier fog, boolean empty) {
+    }
+
+    Identifier texture(ColumnStore store, int regionX, int regionZ, int y) {
+        this.closed = false;
+        long key = (long) regionX << 32 | (regionZ & 0xFFFFFFFFL);
+        Entry entry = this.textures.get(key);
+        if ((entry == null || entry.y != y) && this.pending.add(key)) {
+            ThreadManager.executorService.execute(() -> this.build(store, key, regionX, regionZ, y));
+        }
+        return entry == null || entry.empty ? null : entry.id;
+    }
+
+    Identifier fog(int regionX, int regionZ) {
+        Entry entry = this.textures.get((long) regionX << 32 | (regionZ & 0xFFFFFFFFL));
+        return entry == null || entry.empty ? null : entry.fog;
+    }
+
+    private void build(ColumnStore store, long key, int regionX, int regionZ, int y) {
+        NativeImage image = null;
+        NativeImage mask = null;
+        try {
+            image = this.render(store, regionX, regionZ, y);
+            mask = image == null ? null : FogMask.build(image.getPixels(), 256);
+        } catch (RuntimeException e) {
+            VoxelConstants.getLogger().warn("Cave slice failed for region " + regionX + "," + regionZ, e);
+        }
+        NativeImage result = image;
+        NativeImage fogMask = mask;
+        Minecraft.getInstance().execute(() -> {
+            this.pending.remove(key);
+            if (result == null) {
+                this.textures.put(key, new Entry(y, null, null, true));
+                return;
+            }
+            if (this.closed) {
+                result.close();
+                if (fogMask != null) {
+                    fogMask.close();
+                }
+                return;
+            }
+            Identifier id = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "cave_slice/" + regionX + "_" + regionZ);
+            ConfiguredDynamicTexture texture = new ConfiguredDynamicTexture(() -> "VoxelMap cave slice", result);
+            texture.register(id);
+            this.registered.put(key, id);
+            Identifier fogId = Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "cave_slice_fog/" + regionX + "_" + regionZ);
+            this.textures.put(key, new Entry(y, id, FogMask.register(fogId, fogMask), false));
+        });
+    }
+
+    private NativeImage render(ColumnStore store, int regionX, int regionZ, int y) {
+        NativeImage image = null;
+        ColumnRegion region = store.region(regionX, regionZ, false);
+        if (region != null) {
+            image = new NativeImage(256, 256, true);
+            boolean any;
+            try {
+                any = this.fill(image, region, regionX, regionZ, y);
+            } catch (RuntimeException e) {
+                image.close();
+                throw e;
+            }
+            if (!any) {
+                image.close();
+                image = null;
+            }
+        }
+        return image;
+    }
+
+    private boolean fill(NativeImage image, ColumnRegion region, int regionX, int regionZ, int y) {
+        boolean any = false;
+        for (int chunkX = 0; chunkX < 16; chunkX++) {
+            for (int chunkZ = 0; chunkZ < 16; chunkZ++) {
+                ColumnChunk chunk = region.getChunk(regionX * 16 + chunkX, regionZ * 16 + chunkZ);
+                if (chunk == null) {
+                    continue;
+                }
+                any = true;
+                for (int x = 0; x < 16; x++) {
+                    for (int z = 0; z < 16; z++) {
+                        int solid = chunk.firstSolidAtOrBelow(x, Math.min(y, chunk.maxY()), z);
+                        int color = 0xFF101010;
+                        if (solid != ColumnChunk.NONE) {
+                            BlockState state = region.blockState(chunk.stateAt(x, solid, z));
+                            float shade = Math.clamp(1.0F - (y - solid) / 40.0F, 0.3F, 1.0F);
+                            color = ARGB.scaleRGB(this.color(state), shade) | 0xFF000000;
+                        }
+                        image.setPixel(chunkX * 16 + x, chunkZ * 16 + z, color);
+                    }
+                }
+            }
+        }
+        return any;
+    }
+
+    private synchronized int color(BlockState state) {
+        Integer cached = this.colors.get(state);
+        if (cached != null) {
+            return cached;
+        }
+        int color;
+        try {
+            color = ARGB.fromABGR(VoxelConstants.getVoxelMapInstance().getColorManager().getBlockColorWithDefaultTint(this.colorPos, BlockRepository.getStateId(state)));
+            BlockTintSource tint = Minecraft.getInstance().getBlockColors().getTintSource(state, 0);
+            if (tint != null) {
+                color = ARGB.multiply(color, tint.color(state) | 0xFF000000);
+            }
+        } catch (RuntimeException e) {
+            color = 0xFF808080;
+        }
+        this.colors.put(state, color);
+        return color;
+    }
+
+    void close() {
+        this.closed = true;
+        for (Entry entry : this.textures.values()) {
+            if (entry.fog != null) {
+                VoxelMapTexture.release(entry.fog);
+            }
+        }
+        for (Identifier id : this.registered.values()) {
+            VoxelMapTexture.release(id);
+        }
+        this.registered.clear();
+        this.textures.clear();
+    }
+}

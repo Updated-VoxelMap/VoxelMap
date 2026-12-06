@@ -18,8 +18,8 @@ class SettingsTranslationsTest {
             "waypoints.names", "waypoints.namePosition", "waypoints.distances", "waypoints.distancePosition", "waypoints.units",
             "waypoints.deathpoints", "waypoints.deathpointRetention", "radar.visible", "radar.mode", "radar.elevation", "radar.invisible",
             "radar.players", "radar.playerNames", "radar.playerHelmets", "radar.sneaking", "radar.facing", "radar.hostiles", "radar.neutrals",
-            "radar.mobNames", "radar.mobHelmets", "radar.fullNames", "radar.individualEntities", "radar.filtering", "radar.outlines", "worldmap.coordinates",
-            "worldmap.waypoints", "worldmap.names", "worldmap.distant", "worldmap.nearestZoom", "worldmap.farthestZoom", "worldmap.cache",
+            "radar.mobNames", "map.livePlayerNames", "radar.mobHelmets", "radar.fullNames", "radar.individualEntities", "radar.filtering", "radar.outlines", "worldmap.coordinates",
+            "worldmap.waypoints", "worldmap.names", "worldmap.distant", "worldmap.nearestZoom", "worldmap.farthestZoom", "worldmap.cache", "worldmap.threads",
             "advanced.lighting", "advanced.terrain", "advanced.water", "advanced.blocks", "advanced.biomes", "advanced.biomeOverlay",
             "advanced.filtering", "advanced.seed", "advanced.teleport", "advanced.dataName", "advanced.aliases", "advanced.compatibilityRenderer", "advanced.colorPicker", "advanced.updates");
     private static final List<String> MANAGED_MESSAGES = List.of(

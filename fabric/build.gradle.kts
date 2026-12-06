@@ -59,6 +59,11 @@ loom {
             ideConfigGenerated(true)
             runDir("run")
         }
+        named("server") {
+            server()
+            configName = "Fabric Server"
+            runDir("run-server")
+        }
     }
 }
 

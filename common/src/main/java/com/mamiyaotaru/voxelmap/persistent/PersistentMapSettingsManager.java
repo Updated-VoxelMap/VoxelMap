@@ -12,17 +12,30 @@ import java.io.PrintWriter;
 public class PersistentMapSettingsManager implements ISubSettingsManager {
     protected int mapX;
     protected int mapZ;
-    protected float zoom = 4.0F;
-    private float minZoomPower = -1.0F;
-    private float maxZoomPower = 4.0F;
-    protected float minZoom = 0.5F;
-    protected float maxZoom = 16.0F;
-    protected int cacheSize = 500;
+    public static final int MIN_ZOOM_POWER = -7;
+    public static final int MAX_ZOOM_POWER = 5;
+    static final int FULL_RES_MIN_POWER = -3;
+    protected float zoom = 1.0F;
+    private float minZoomPower = -7.0F;
+    private float maxZoomPower = 5.0F;
+    protected float minZoom = 0.0078125F;
+    protected float maxZoom = 32.0F;
+    protected int cacheSize = 5000;
     protected boolean outputImages;
     public boolean showCoordinates = true;
     public boolean showWaypoints = true;
     public boolean showWaypointNames = true;
     public boolean showDistantWaypoints = true;
+    public boolean showGrid = false;
+    public boolean realisticNight = false;
+    public boolean worldmap3d = false;
+    public int exportArea = 0;
+    public int exportScale = 1;
+    public int exportUnexplored = 0;
+    public boolean exportWaypoints = true;
+    public boolean exportGrid = false;
+    public boolean exportOverlays = true;
+    public int threads = 0;
 
     @Override
     public void loadAll(File settingsFile) {
@@ -41,25 +54,36 @@ public class PersistentMapSettingsManager implements ISubSettingsManager {
                     case "Show Worldmap Waypoints" -> showWaypoints = Boolean.parseBoolean(curLine[1]);
                     case "Show Worldmap Waypoint Names" -> showWaypointNames = Boolean.parseBoolean(curLine[1]);
                     case "Show Worldmap Distant Waypoints" -> showDistantWaypoints = Boolean.parseBoolean(curLine[1]);
+                    case "Show Worldmap Grid" -> showGrid = Boolean.parseBoolean(curLine[1]);
+                    case "Worldmap Realistic Night" -> realisticNight = Boolean.parseBoolean(curLine[1]);
+                    case "Worldmap 3D" -> worldmap3d = Boolean.parseBoolean(curLine[1]);
                     case "Output Images" -> outputImages = Boolean.parseBoolean(curLine[1]);
+                    case "Worldmap Export Area" -> exportArea = Integer.parseInt(curLine[1]);
+                    case "Worldmap Export Scale" -> exportScale = Integer.parseInt(curLine[1]);
+                    case "Worldmap Export Unexplored" -> exportUnexplored = Integer.parseInt(curLine[1]);
+                    case "Worldmap Export Waypoints" -> exportWaypoints = Boolean.parseBoolean(curLine[1]);
+                    case "Worldmap Export Grid" -> exportGrid = Boolean.parseBoolean(curLine[1]);
+                    case "Worldmap Export Overlays" -> exportOverlays = Boolean.parseBoolean(curLine[1]);
+                    case "Worldmap Threads" -> threads = Math.max(0, Integer.parseInt(curLine[1]));
                 }
             }
 
             in.close();
         } catch (IOException ignored) {}
 
-        for (int power = -3; power <= 5; ++power) {
-            if (Math.pow(2.0, power) == minZoom) {
-                minZoomPower = power;
-            }
-
-            if (Math.pow(2.0, power) == maxZoom) {
-                maxZoomPower = power;
-            }
-        }
+        minZoomPower = powerOf(minZoom);
+        maxZoomPower = Math.max(minZoomPower, powerOf(maxZoom));
+        minZoom = (float) Math.pow(2.0, minZoomPower);
+        maxZoom = (float) Math.pow(2.0, maxZoomPower);
 
         bindCacheSize();
         bindZoom();
+        ThreadManager.setThreads(threads);
+    }
+
+    public void setThreads(int threads) {
+        this.threads = Math.max(0, threads);
+        ThreadManager.setThreads(this.threads);
     }
 
     @Override
@@ -72,6 +96,16 @@ public class PersistentMapSettingsManager implements ISubSettingsManager {
         out.println("Show Worldmap Waypoints:" + showWaypoints);
         out.println("Show Worldmap Waypoint Names:" + showWaypointNames);
         out.println("Show Worldmap Distant Waypoints:" + showDistantWaypoints);
+        out.println("Show Worldmap Grid:" + showGrid);
+        out.println("Worldmap Realistic Night:" + realisticNight);
+        out.println("Worldmap 3D:" + worldmap3d);
+        out.println("Worldmap Export Area:" + exportArea);
+        out.println("Worldmap Export Scale:" + exportScale);
+        out.println("Worldmap Export Unexplored:" + exportUnexplored);
+        out.println("Worldmap Export Waypoints:" + exportWaypoints);
+        out.println("Worldmap Export Grid:" + exportGrid);
+        out.println("Worldmap Export Overlays:" + exportOverlays);
+        out.println("Worldmap Threads:" + threads);
     }
 
     @Override
@@ -81,6 +115,7 @@ public class PersistentMapSettingsManager implements ISubSettingsManager {
             case SHOW_WAYPOINTS -> showWaypoints && VoxelConstants.getVoxelMapInstance().getMapOptions().waypointsAllowed;
             case SHOW_WAYPOINT_NAMES -> showWaypointNames && VoxelConstants.getVoxelMapInstance().getMapOptions().waypointsAllowed;
             case SHOW_DISTANT_WAYPOINTS -> showDistantWaypoints && VoxelConstants.getVoxelMapInstance().getMapOptions().waypointsAllowed;
+            case SHOW_WORLDMAP_GRID -> showGrid;
 
             default -> throw new IllegalArgumentException("Invalid boolean value! Add code to handle EnumOptionMinimap: " + option.getName());
         };
@@ -93,6 +128,7 @@ public class PersistentMapSettingsManager implements ISubSettingsManager {
             case SHOW_WAYPOINTS -> showWaypoints = !showWaypoints;
             case SHOW_WAYPOINT_NAMES -> showWaypointNames = !showWaypointNames;
             case SHOW_DISTANT_WAYPOINTS -> showDistantWaypoints = !showDistantWaypoints;
+            case SHOW_WORLDMAP_GRID -> showGrid = !showGrid;
 
             default -> throw new IllegalArgumentException("Invalid boolean value! Add code to handle EnumOptionMinimap: " + option.getName());
         }
@@ -123,7 +159,7 @@ public class PersistentMapSettingsManager implements ISubSettingsManager {
     public void setFloatValue(EnumOptionsMinimap option, float value) {
         switch (option) {
             case MIN_ZOOM -> {
-                minZoomPower = ((int) (value * 8.0F) - 3);
+                minZoomPower = sliderToPower(value);
                 minZoom = (float) Math.pow(2.0, minZoomPower);
                 if (maxZoom < minZoom) {
                     maxZoom = minZoom;
@@ -131,7 +167,7 @@ public class PersistentMapSettingsManager implements ISubSettingsManager {
                 }
             }
             case MAX_ZOOM -> {
-                maxZoomPower = ((int) (value * 8.0F) - 3);
+                maxZoomPower = sliderToPower(value);
                 maxZoom = (float) Math.pow(2.0, maxZoomPower);
                 if (minZoom > maxZoom) {
                     minZoom = maxZoom;
@@ -141,16 +177,6 @@ public class PersistentMapSettingsManager implements ISubSettingsManager {
             case CACHE_SIZE -> {
                 cacheSize = (int) (value * 5000.0F);
                 cacheSize = Math.max(cacheSize, 30);
-
-                while (cacheSize < calculateMinCacheSize()) {
-                    ++minZoomPower;
-                    minZoom = (float) Math.pow(2.0, minZoomPower);
-                }
-
-                if (maxZoom < minZoom) {
-                    maxZoom = minZoom;
-                    maxZoomPower = minZoomPower;
-                }
             }
 
             default -> throw new IllegalArgumentException("Invalid float value! Add code to handle EnumOptionMinimap: " + option.getName());
@@ -160,13 +186,37 @@ public class PersistentMapSettingsManager implements ISubSettingsManager {
         bindCacheSize();
     }
 
-    private int calculateMinCacheSize() {
-        return (int) ((1600.0F / minZoom / 256.0F + 4.0F) * (1100.0F / minZoom / 256.0F + 3.0F) * 1.35F);
+    public static float powerToSlider(int power) {
+        return (power - MIN_ZOOM_POWER) / (float) (MAX_ZOOM_POWER - MIN_ZOOM_POWER);
+    }
+
+    public static int sliderToPower(float value) {
+        return Math.clamp(Math.round(value * (MAX_ZOOM_POWER - MIN_ZOOM_POWER)) + MIN_ZOOM_POWER, MIN_ZOOM_POWER, MAX_ZOOM_POWER);
+    }
+
+    static int powerOf(float zoom) {
+        if (!(zoom > 0.0F)) {
+            return FULL_RES_MIN_POWER;
+        }
+        return Math.clamp(Math.round((float) (Math.log(zoom) / Math.log(2.0))), MIN_ZOOM_POWER, MAX_ZOOM_POWER);
+    }
+
+    static int minCacheSize(float zoom) {
+        return (int) ((1600.0F / zoom / 256.0F + 4.0F) * (1100.0F / zoom / 256.0F + 3.0F) * 1.35F);
+    }
+
+    public float fullResMinZoom() {
+        for (int power = FULL_RES_MIN_POWER; power < MAX_ZOOM_POWER; power++) {
+            float zoom = (float) Math.pow(2.0, power);
+            if (minCacheSize(zoom) <= cacheSize) {
+                return zoom;
+            }
+        }
+        return (float) Math.pow(2.0, MAX_ZOOM_POWER);
     }
 
     private void bindCacheSize() {
-        int minCacheSize = calculateMinCacheSize();
-        cacheSize = Math.max(cacheSize, minCacheSize);
+        cacheSize = Math.max(cacheSize, 30);
     }
 
     private void bindZoom() {

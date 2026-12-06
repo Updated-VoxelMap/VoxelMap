@@ -29,6 +29,7 @@ public final class VoxelMapSettings {
 
         return ImmutableList.of(
                 general(map),
+                map(map),
                 minimap(map),
                 worldMap(map, world),
                 waypoints(map),
@@ -43,7 +44,6 @@ public final class VoxelMapSettings {
                         toggle("minimap.slimeChunks", "options.minimap.slimeChunks", map, () -> map.slimeChunks, value -> map.slimeChunks = value,
                                 () -> VoxelConstants.getMinecraft().hasSingleplayerServer() || !VoxelConstants.getVoxelMapInstance().getWorldSeed().isEmpty(),
                                 requires("options.voxelmap.requires.seed"), 0),
-                        toggle("minimap.worldBorder", "options.minimap.worldBorder", map, () -> map.worldBorder, value -> map.worldBorder = value),
                         choice("advanced.biomeOverlay", "options.voxelmap.advanced.biomeOverlay", map, () -> map.biomeOverlay, value -> map.biomeOverlay = value,
                                 value(0, "options.off"), value(2, "options.minimap.biomeOverlay.transparent"), value(1, "options.voxelmap.biomeOverlay.solid"))),
                 group("options.voxelmap.group.mapRendering",
@@ -59,6 +59,18 @@ public final class VoxelMapSettings {
                         toggle("advanced.blocks", "options.minimap.blockTransparency", map, () -> map.blockTransparency, value -> map.blockTransparency = value),
                         toggle("advanced.biomes", "options.minimap.biomes", map, () -> map.biomes, value -> map.biomes = value),
                         toggle("advanced.filtering", "options.voxelmap.advanced.textureFiltering", map, () -> map.filtering, value -> map.filtering = value))));
+    }
+
+    private static SettingsCategory map(MapSettingsManager map) {
+        return new SettingsCategory("map", "options.voxelmap.category.map", ImmutableList.of(
+                group("options.voxelmap.group.overlays",
+                        toggle("minimap.worldBorder", "options.minimap.worldBorder", map, () -> map.worldBorder, value -> map.worldBorder = value)),
+                group("options.voxelmap.group.serverOverlays",
+                        toggle("worldmap.regions", "options.voxelmap.worldmap.regions", map, map::regionsShown, value -> map.showRegions = value,
+                                () -> map.regionsAllowed, serverDisabled(), 0),
+                        toggle("worldmap.markers", "options.voxelmap.worldmap.markers", map, map::markersShown, value -> map.showMarkers = value,
+                                () -> map.markersAllowed, serverDisabled(), 0),
+                        toggle("worldmap.livePlayers", "options.voxelmap.worldmap.livePlayers", map, () -> map.showLivePlayers, value -> map.showLivePlayers = value))));
     }
 
     private static SettingsCategory minimap(MapSettingsManager map) {
@@ -194,12 +206,6 @@ public final class VoxelMapSettings {
                         SettingsOption.choice("worldmap.nightLighting", "options.voxelmap.worldmap.nightLighting", tooltip("worldmap.nightLighting"),
                                 () -> world.realisticNight, value -> world.realisticNight = value,
                                 ImmutableList.of(value(false, "options.voxelmap.worldmap.nightLighting.moonlight"), value(true, "options.voxelmap.worldmap.nightLighting.realistic")))),
-                group("options.voxelmap.group.serverOverlays",
-                        toggle("worldmap.regions", "options.voxelmap.worldmap.regions", map, map::regionsShown, value -> map.showRegions = value,
-                                () -> map.regionsAllowed, serverDisabled(), 0),
-                        toggle("worldmap.markers", "options.voxelmap.worldmap.markers", map, map::markersShown, value -> map.showMarkers = value,
-                                () -> map.markersAllowed, serverDisabled(), 0),
-                        toggle("worldmap.livePlayers", "options.voxelmap.worldmap.livePlayers", map, () -> map.showLivePlayers, value -> map.showLivePlayers = value)),
                 group("options.voxelmap.group.map3d",
                         choice("worldmap.map3dCapture", "options.voxelmap.worldmap.map3dCapture", map, () -> map.map3dCapture, value -> map.map3dCapture = value,
                                 value(1, "options.voxelmap.worldmap.map3dCapture.all"), value(2, "options.voxelmap.worldmap.map3dCapture.nearby"), value(3, "options.voxelmap.worldmap.map3dCapture.visited"), value(0, "options.voxelmap.worldmap.map3dCapture.off")),

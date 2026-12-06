@@ -247,6 +247,7 @@
   "worldmap.subworld.deleteConfirm": "Confirm Delete Multiworld",
 
   "options.voxelmap.category.general": "General",
+  "options.voxelmap.category.map": "Map",
   "options.voxelmap.category.minimap": "Minimap",
   "options.voxelmap.category.waypoints": "Waypoints",
   "options.voxelmap.category.radar": "Radar",
@@ -293,7 +294,7 @@
   "options.voxelmap.minimap.caves.tooltip": "Uses an underground map when terrain blocks the surface view.",
   "options.voxelmap.minimap.chunkGrid.tooltip": "Draws chunk boundaries over the minimap.",
   "options.voxelmap.minimap.slimeChunks.tooltip": "Highlights chunks in which slimes can spawn. Multiplayer requires the correct seed.",
-  "options.voxelmap.minimap.worldBorder.tooltip": "Draws the configured world border on the minimap.",
+  "options.voxelmap.minimap.worldBorder.tooltip": "Draws the configured world border on the minimap and world map.",
   "options.voxelmap.minimap.effects.tooltip": "Moves the minimap to avoid overlapping status effect icons.",
   "options.voxelmap.minimap.scoreboard.tooltip": "Moves the scoreboard below the minimap when both occupy the same side.",
 

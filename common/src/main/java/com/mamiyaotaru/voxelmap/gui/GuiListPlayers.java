@@ -66,6 +66,13 @@ public class GuiListPlayers extends AbstractSelectionList<GuiListPlayers.Row> {
     }
 
     @Override
+    protected void extractSelection(GuiGraphicsExtractor graphics, Row entry, int outlineColor) {
+        if (getSelected() == entry) {
+            super.extractSelection(graphics, entry, outlineColor);
+        }
+    }
+
+    @Override
     public int getRowWidth() {
         return 400;
     }

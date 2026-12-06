@@ -198,6 +198,13 @@ public final class EntityTypeDialog extends AbstractWidget implements ContainerE
         }
 
         @Override
+        protected void extractSelection(GuiGraphicsExtractor graphics, EntityEntry entry, int outlineColor) {
+            if (getSelected() == entry) {
+                super.extractSelection(graphics, entry, outlineColor);
+            }
+        }
+
+        @Override
         public int getRowWidth() {
             return Math.max(120, getWidth() - 10);
         }

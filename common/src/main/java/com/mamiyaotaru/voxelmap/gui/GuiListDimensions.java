@@ -44,6 +44,13 @@ class GuiListDimensions extends AbstractSelectionList<GuiListDimensions.Dimensio
     }
 
     @Override
+    protected void extractSelection(GuiGraphicsExtractor graphics, DimensionItem entry, int outlineColor) {
+        if (getSelected() == entry) {
+            super.extractSelection(graphics, entry, outlineColor);
+        }
+    }
+
+    @Override
     public int getRowWidth() {
         return 100;
     }

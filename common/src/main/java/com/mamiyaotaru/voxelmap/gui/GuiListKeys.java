@@ -109,6 +109,13 @@ public class GuiListKeys extends AbstractSelectionList<GuiListKeys.RowItem> {
     }
 
     @Override
+    protected void extractSelection(GuiGraphicsExtractor graphics, RowItem entry, int outlineColor) {
+        if (getSelected() == entry) {
+            super.extractSelection(graphics, entry, outlineColor);
+        }
+    }
+
+    @Override
     public int getRowWidth() {
         return 340;
     }

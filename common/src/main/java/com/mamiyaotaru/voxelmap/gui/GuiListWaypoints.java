@@ -53,6 +53,13 @@ class GuiListWaypoints extends AbstractSelectionList<GuiListWaypoints.WaypointIt
     }
 
     @Override
+    protected void extractSelection(GuiGraphicsExtractor graphics, WaypointItem entry, int outlineColor) {
+        if (getSelected() == entry) {
+            super.extractSelection(graphics, entry, outlineColor);
+        }
+    }
+
+    @Override
     public void setSelected(WaypointItem entry) {
         super.setSelected(entry);
         if (getSelected() != null) {

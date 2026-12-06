@@ -65,6 +65,13 @@ class GuiListMobs extends AbstractSelectionList<GuiListMobs.MobItem> {
     }
 
     @Override
+    protected void extractSelection(GuiGraphicsExtractor graphics, MobItem entry, int outlineColor) {
+        if (getSelected() == entry) {
+            super.extractSelection(graphics, entry, outlineColor);
+        }
+    }
+
+    @Override
     public void setSelected(MobItem entry) {
         super.setSelected(entry);
         if (getSelected() != null) {

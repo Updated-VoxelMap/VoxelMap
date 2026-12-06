@@ -329,7 +329,7 @@ public class MapRenderer  {
                 }
 
                 if (fullscreen) {
-                    renderMapFull(pass, matrixStack, scWidth, scHeight, scaleProj);
+                    renderMapFull(pass, matrixStack, scWidth, scHeight, scScale, scaleProj);
                     drawArrow(pass, matrixStack, scWidth / 2, scHeight / 2, scaleProj);
                 } else {
                     renderMap(pass, matrixStack, mapX, mapY, scScale, scaleProj);
@@ -364,7 +364,7 @@ public class MapRenderer  {
                     float matrixScale = 512.0F / 64.0F;
                     float scale = 1.0F;
                     if (options.squareMap && options.rotates) {
-                        scale = 1.4142F;
+                        scale = SQRT_2;
                     }
                     float multi = (float) (1.0 / zoomScale);
                     float percentX = (float) (GameVariableAccessShim.xCoordDouble() - lastImageX) * multi;
@@ -382,6 +382,13 @@ public class MapRenderer  {
                     basePass.setRenderType(VoxelMapRenderTypes.GUI_TEXTURED_GEQUAL_DEPTH.apply(map.getUploadedMapImage(zoom)));
                     basePass.submitQuad(matrixStack, -256.0F, -256.0F, 0.0F, 512.0F, 512.0F, 0xFFFFFFFF);
                     basePass.nextDraw();
+                    matrixStack.popMatrix();
+
+                    matrixStack.pushMatrix();
+                    matrixStack.rotate(Axis.ZP.rotationDegrees(options.rotates ? -direction : rotation));
+                    matrixStack.scale(scale * matrixScale * multi, scale * matrixScale * multi, 1.0F);
+                    MinimapOverlays.drawRegions(basePass, matrixStack, options, GameVariableAccessShim.xCoordDouble(), GameVariableAccessShim.zCoordDouble(), (float) (48.0 * zoomScale), (float) zoomScaleAdjusted * 2.0F / scScale, 0.0F);
+                    MinimapOverlays.drawWorldBorder(basePass, matrixStack, options, minecraft.level.getWorldBorder(), GameVariableAccessShim.xCoordDouble(), GameVariableAccessShim.zCoordDouble(), (float) (48.0 * zoomScale), (float) zoomScaleAdjusted * 2.0F / scScale, 0.0F);
                     matrixStack.popMatrix();
 
                     if (VoxelConstants.getVoxelMapInstance().getRadar() != null) {
@@ -416,6 +423,9 @@ public class MapRenderer  {
             pass.submitQuad(matrixStack, x - 32.0F, y - 32.0F, MAP_OVERLAY_DEPTH, 64.0F, 64.0F, 0xFFFFFFFF);
             pass.nextDraw();
 
+            MinimapOverlays.drawMarkers(pass, matrixStack, options, waypointManager.getTextureAtlas(), GameVariableAccessShim.xCoordDouble(), GameVariableAccessShim.zCoordDouble(), x, y, (float) (1.0 / zoomScaleAdjusted), options.rotates ? -direction : rotation, options.squareMap, options.squareMap ? 28.5F : 31.0F, MAP_OVERLAY_DEPTH);
+            MinimapOverlays.drawLivePlayers(pass, matrixStack, options, GameVariableAccessShim.xCoordDouble(), GameVariableAccessShim.zCoordDouble(), x, y, (float) (1.0 / zoomScaleAdjusted), options.rotates ? -direction : rotation, options.squareMap, options.squareMap ? 28.5F : 31.0F, MAP_OVERLAY_DEPTH, true);
+
             if (options.waypointsAllowed) {
                 TextureAtlas textureAtlas = VoxelConstants.getVoxelMapInstance().getWaypointManager().getTextureAtlas();
                 pass.setRenderType(VoxelMapRenderTypes.GUI_TEXTURED_GEQUAL_DEPTH.apply(textureAtlas.getIdentifier()));
@@ -445,7 +455,7 @@ public class MapRenderer  {
         }
     }
 
-    private void renderMapFull(SubmitPass pass, Matrix4fStack matrixStack, int scWidth, int scHeight, float scaleProj) {
+    private void renderMapFull(SubmitPass pass, Matrix4fStack matrixStack, int scWidth, int scHeight, int scScale, float scaleProj) {
         matrixStack.pushMatrix();
         matrixStack.scale(scaleProj, scaleProj, 1.0F);
         matrixStack.translate(scWidth / 2.0F, scHeight / 2.0F, 0.0F);
@@ -456,6 +466,19 @@ public class MapRenderer  {
         pass.setRenderType(VoxelMapRenderTypes.GUI_TEXTURED_GEQUAL_DEPTH.apply(map.getUploadedMapImage(zoom)));
         pass.submitQuad(matrixStack, left, top, MAP_IMAGE_DEPTH, 256.0F, 256.0F, 0xFFFFFFFF);
         pass.nextDraw();
+        float blockScale = (float) (4.0 / zoomScale);
+        matrixStack.pushMatrix();
+        matrixStack.translate(scWidth / 2.0F, scHeight / 2.0F, 0.0F);
+        matrixStack.scale(blockScale, blockScale, 1.0F);
+        MinimapOverlays.drawRegions(pass, matrixStack, options, lastImageX, lastImageZ, (float) (48.0 * zoomScale), 2.0F / scScale / blockScale, MAP_IMAGE_DEPTH);
+        MinimapOverlays.drawWorldBorder(pass, matrixStack, options, minecraft.level.getWorldBorder(), lastImageX, lastImageZ, (float) (48.0 * zoomScale), 2.0F / scScale / blockScale, MAP_IMAGE_DEPTH);
+        matrixStack.popMatrix();
+        matrixStack.popMatrix();
+
+        matrixStack.pushMatrix();
+        matrixStack.scale(scaleProj, scaleProj, 1.0F);
+        MinimapOverlays.drawMarkers(pass, matrixStack, options, waypointManager.getTextureAtlas(), lastImageX, lastImageZ, scWidth / 2.0F, scHeight / 2.0F, blockScale, rotation, true, 124.0F, MAP_OVERLAY_DEPTH);
+        MinimapOverlays.drawLivePlayers(pass, matrixStack, options, lastImageX, lastImageZ, scWidth / 2.0F, scHeight / 2.0F, blockScale, rotation, true, 124.0F, MAP_OVERLAY_DEPTH, false);
         matrixStack.popMatrix();
 
         if (options.biomeOverlay != 0) {

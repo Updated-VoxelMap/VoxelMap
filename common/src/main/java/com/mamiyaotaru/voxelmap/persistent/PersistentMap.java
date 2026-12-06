@@ -481,15 +481,15 @@ public class PersistentMap implements IChangeObserver {
     }
 
     public int getPixelColor(AbstractMapData mapData, ClientLevel world, MutableBlockPos blockPos, MutableBlockPos loopBlockPos, boolean underground, int multi, int startX, int startZ, int imageX, int imageY) {
-        return this.getPixelColor(mapData, world, blockPos, loopBlockPos, underground, multi, startX, startZ, imageX, imageY, false, true, 80);
+        return this.getPixelColor(mapData, world, blockPos, loopBlockPos, underground, multi, startX, startZ, imageX, imageY, false, this.lightmapColors, 80);
     }
 
     int getLodPixelColor(AbstractMapData mapData, ClientLevel world, MutableBlockPos blockPos, MutableBlockPos loopBlockPos, boolean underground, int startX, int startZ, int imageX, int imageY, boolean lightable) {
-        return this.getPixelColor(mapData, world, blockPos, loopBlockPos, underground, 8, startX, startZ, imageX, imageY, false, lightable, 80);
+        return this.getPixelColor(mapData, world, blockPos, loopBlockPos, underground, 8, startX, startZ, imageX, imageY, false, lightable ? this.lightmapColors : null, 80);
     }
 
-    private int getPixelColor(AbstractMapData mapData, ClientLevel world, MutableBlockPos blockPos, MutableBlockPos loopBlockPos, boolean underground, int multi, int startX, int startZ, int imageX, int imageY, boolean flat, boolean lightable, int baseY) {
-        boolean lit = lightable && mapOptions.dynamicLighting && !flat;
+    private int getPixelColor(AbstractMapData mapData, ClientLevel world, MutableBlockPos blockPos, MutableBlockPos loopBlockPos, boolean underground, int multi, int startX, int startZ, int imageX, int imageY, boolean flat, int[] lights, int baseY) {
+        boolean lit = lights != null && mapOptions.dynamicLighting && !flat;
         int bottomY = world.getMinY();
         int mcX = startX + imageX;
         int mcZ = startZ + imageY;
@@ -543,7 +543,7 @@ public class PersistentMap implements IChangeObserver {
                 if (solid) {
                     surfaceColor = world.dimensionType().hasCeiling() ? 0xFF1A1C33 : 0;
                 } else if (lit) {
-                    int lightValue = this.getLight(light);
+                    int lightValue = lights[light];
                     surfaceColor = ColorUtils.colorMultiplier(surfaceColor, lightValue);
                 }
 
@@ -569,7 +569,7 @@ public class PersistentMap implements IChangeObserver {
                             int seafloorLight;
                             seafloorLight = mapData.getOceanFloorLight(imageX, imageY);
                             if (lit) {
-                                int lightValue = this.getLight(seafloorLight);
+                                int lightValue = lights[seafloorLight];
                                 seafloorColor = ColorUtils.colorMultiplier(seafloorColor, lightValue);
                             }
                         }
@@ -598,7 +598,7 @@ public class PersistentMap implements IChangeObserver {
                             int transparentLight;
                             transparentLight = mapData.getTransparentLight(imageX, imageY);
                             if (lit) {
-                                int lightValue = this.getLight(transparentLight);
+                                int lightValue = lights[transparentLight];
                                 transparentColor = ColorUtils.colorMultiplier(transparentColor, lightValue);
                             }
                         }
@@ -625,7 +625,7 @@ public class PersistentMap implements IChangeObserver {
                             int foliageLight;
                             foliageLight = mapData.getFoliageLight(imageX, imageY);
                             if (lit) {
-                                int lightValue = this.getLight(foliageLight);
+                                int lightValue = lights[foliageLight];
                                 foliageColor = ColorUtils.colorMultiplier(foliageColor, lightValue);
                             }
                         }
@@ -784,10 +784,6 @@ public class PersistentMap implements IChangeObserver {
         }
 
         return color24;
-    }
-
-    private int getLight(int light) {
-        return this.lightmapColors[light];
     }
 
     public CachedRegion[] getRegions(int left, int right, int top, int bottom) {
@@ -974,7 +970,7 @@ public class PersistentMap implements IChangeObserver {
     private volatile long cacheMissTime;
 
     public int getCachedColor(ClientLevel world, int blockX, int blockZ, int baseY) {
-        return this.getCachedColor(world, blockX, blockZ, false, baseY);
+        return this.getCachedColor(world, blockX, blockZ, false, baseY, this.rawLightmapColors);
     }
 
     public int[] getLightmapColors() {
@@ -1025,10 +1021,10 @@ public class PersistentMap implements IChangeObserver {
     }
 
     public int getCachedColor(ClientLevel world, int blockX, int blockZ, boolean flat) {
-        return this.getCachedColor(world, blockX, blockZ, flat, 80);
+        return this.getCachedColor(world, blockX, blockZ, flat, 80, this.lightmapColors);
     }
 
-    private int getCachedColor(ClientLevel world, int blockX, int blockZ, boolean flat, int baseY) {
+    private int getCachedColor(ClientLevel world, int blockX, int blockZ, boolean flat, int baseY, int[] lights) {
         if (this.world == null || this.world != world) {
             return 0;
         }
@@ -1057,7 +1053,7 @@ public class PersistentMap implements IChangeObserver {
         MutableBlockPos blockPos = MutableBlockPosCache.get();
         MutableBlockPos loopBlockPos = MutableBlockPosCache.get();
         try {
-            return this.getPixelColor(data, world, blockPos, loopBlockPos, region.isUnderground(), 8, regionX * 256, regionZ * 256, localX, localZ, flat, true, baseY);
+            return this.getPixelColor(data, world, blockPos, loopBlockPos, region.isUnderground(), 8, regionX * 256, regionZ * 256, localX, localZ, flat, lights, baseY);
         } finally {
             MutableBlockPosCache.release(blockPos);
             MutableBlockPosCache.release(loopBlockPos);

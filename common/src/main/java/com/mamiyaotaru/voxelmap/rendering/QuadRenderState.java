@@ -6,10 +6,8 @@ import com.mojang.math.Matrix4f;
 
 public record QuadRenderState(
         Matrix4f pose,
-        float x0, float y0,
-        float x1, float y1,
-        float x2, float y2,
-        float x3, float y3,
+        float[] points,
+        int count,
         int color) implements GuiElementRenderState {
 
     @Override
@@ -24,17 +22,15 @@ public record QuadRenderState(
 
     @Override
     public void buildVertices(VertexConsumer vertexConsumer) {
-        float cross = (this.x1 - this.x0) * (this.y2 - this.y0) - (this.y1 - this.y0) * (this.x2 - this.x0);
-        if (cross > 0.0F) {
-            vertexConsumer.vertex(this.pose, this.x0, this.y0, 0.0F).color(this.color).endVertex();
-            vertexConsumer.vertex(this.pose, this.x3, this.y3, 0.0F).color(this.color).endVertex();
-            vertexConsumer.vertex(this.pose, this.x2, this.y2, 0.0F).color(this.color).endVertex();
-            vertexConsumer.vertex(this.pose, this.x1, this.y1, 0.0F).color(this.color).endVertex();
-        } else {
-            vertexConsumer.vertex(this.pose, this.x0, this.y0, 0.0F).color(this.color).endVertex();
-            vertexConsumer.vertex(this.pose, this.x1, this.y1, 0.0F).color(this.color).endVertex();
-            vertexConsumer.vertex(this.pose, this.x2, this.y2, 0.0F).color(this.color).endVertex();
-            vertexConsumer.vertex(this.pose, this.x3, this.y3, 0.0F).color(this.color).endVertex();
+        float[] p = this.points;
+        for (int i = 0; i + 7 < this.count; i += 8) {
+            float cross = (p[i + 2] - p[i]) * (p[i + 5] - p[i + 1]) - (p[i + 3] - p[i + 1]) * (p[i + 4] - p[i]);
+            int a = cross > 0.0F ? 6 : 2;
+            int c = cross > 0.0F ? 2 : 6;
+            vertexConsumer.vertex(this.pose, p[i], p[i + 1], 0.0F).color(this.color).endVertex();
+            vertexConsumer.vertex(this.pose, p[i + a], p[i + a + 1], 0.0F).color(this.color).endVertex();
+            vertexConsumer.vertex(this.pose, p[i + 4], p[i + 5], 0.0F).color(this.color).endVertex();
+            vertexConsumer.vertex(this.pose, p[i + c], p[i + c + 1], 0.0F).color(this.color).endVertex();
         }
     }
 }

@@ -11,7 +11,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class SettingsTranslationsTest {
-    private static final List<String> CATEGORIES = Arrays.asList("general", "minimap", "worldmap", "waypoints", "radar", "controls", "advanced");
+    private static final List<String> CATEGORIES = Arrays.asList("general", "map", "minimap", "worldmap", "waypoints", "radar", "controls", "advanced");
     private static final List<String> OPTION_IDS = Arrays.asList(
             "minimap.visible", "minimap.location", "minimap.size", "minimap.shape", "minimap.orientation", "minimap.coordinates",
             "minimap.biome", "minimap.caves", "minimap.chunkGrid", "minimap.slimeChunks", "minimap.worldBorder",

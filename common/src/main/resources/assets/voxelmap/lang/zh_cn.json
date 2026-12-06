@@ -246,6 +246,7 @@
   "worldmap.subworld.deleteConfirm": "确认删除多世界",
 
   "options.voxelmap.category.general": "常规",
+  "options.voxelmap.category.map": "地图",
   "options.voxelmap.category.minimap": "小地图",
   "options.voxelmap.category.waypoints": "导航点",
   "options.voxelmap.category.radar": "雷达",

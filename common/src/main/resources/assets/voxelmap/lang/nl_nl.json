@@ -246,6 +246,7 @@
   "worldmap.subworld.deleteConfirm": "Bevestig verwijderen Multiworld",
 
   "options.voxelmap.category.general": "Algemeen",
+  "options.voxelmap.category.map": "Kaart",
   "options.voxelmap.category.minimap": "Minimap",
   "options.voxelmap.category.waypoints": "Waypoints",
   "options.voxelmap.category.radar": "Radar",

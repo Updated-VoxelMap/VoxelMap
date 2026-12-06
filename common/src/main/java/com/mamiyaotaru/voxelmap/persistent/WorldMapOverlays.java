@@ -24,6 +24,8 @@ import net.minecraft.client.gui.ScaledResolution;
 import com.mamiyaotaru.voxelmap.gui.overridden.GuiGraphics;
 import com.mamiyaotaru.voxelmap.rendering.RenderPipelines;
 import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.text.TextComponentString;
 import org.joml.Vector2d;
 
 final class WorldMapOverlays {
@@ -278,8 +280,15 @@ final class WorldMapOverlays {
             if (y < view.top() + 4 || y > view.bottom() - 12 || x < -textWidth || x > view.width() + textWidth) {
                 continue;
             }
-            graphics.drawString(font, region.label(), (int) (x - textWidth / 2.0F), (int) (y - 4), 0xFFFFFFFF, true);
+            text(graphics, font, new TextComponentString(region.label()), x - textWidth / 2.0F, y - 4);
         }
+    }
+
+    private static void text(GuiGraphics graphics, FontRenderer font, ITextComponent text, float x, float y) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y, 0.0F);
+        graphics.drawString(font, text, 0, 0, 0xFFFFFFFF, true);
+        graphics.pose().popPose();
     }
 
     static OverlayMarker drawMarkers(GuiGraphics graphics, FontRenderer font, View view, MapSettingsManager options, boolean showNames, int mouseX, int mouseY) {
@@ -307,7 +316,7 @@ final class WorldMapOverlays {
             }
             if (showNames && !marker.label().isEmpty() && y + ICON_SIZE < view.bottom()) {
                 int textWidth = font.getStringWidth(marker.label());
-                graphics.drawString(font, marker.label(), (int) (x - textWidth / 2.0F), (int) (y + ICON_SIZE / 2.0F), 0xFFFFFFFF, true);
+                text(graphics, font, new TextComponentString(marker.label()), x - textWidth / 2.0F, y + ICON_SIZE / 2.0F);
             }
             if (Math.abs(mouseX - x) <= ICON_SIZE / 2.0F && Math.abs(mouseY - y) <= ICON_SIZE / 2.0F) {
                 hovered = marker;
@@ -339,7 +348,7 @@ final class WorldMapOverlays {
                 contact.icon.blit(graphics, RenderPipelines.GUI_TEXTURED, x - width / 2.0F, y - height / 2.0F, width, height);
             }
             if (contact.name != null && radarOptions.showPlayerNames && y + height < view.bottom()) {
-                graphics.drawString(font, contact.name, (int) (x - font.getStringWidth(contact.name.getFormattedText()) / 2.0F), (int) (y + height / 2.0F), 0xFFFFFFFF, true);
+                text(graphics, font, contact.name, x - font.getStringWidth(contact.name.getFormattedText()) / 2.0F, y + height / 2.0F);
             }
             if (Math.abs(mouseX - x) <= width / 2.0F + 1 && Math.abs(mouseY - y) <= height / 2.0F + 1) {
                 hovered = player;

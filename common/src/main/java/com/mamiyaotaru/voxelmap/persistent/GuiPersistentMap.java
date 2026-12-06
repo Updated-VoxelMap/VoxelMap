@@ -1567,6 +1567,8 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
         boolean overUi = this.overUi(mouseX, mouseY);
         this.hoveredRegion = this.mouseCursorShown && !overUi && mouseY > this.top && mouseY < this.bottom ? WorldMapOverlays.hoveredRegion(mapOptions, cursor.x, cursor.z) : null;
         graphics.enableScissor(0, this.top, this.getWidth(), this.bottom);
+        WorldBorder border = minecraft.level.getWorldBorder();
+        WorldMapOverlays.drawWorldBorder(graphics, this.overlayView(), mapOptions, border.getMinX(), border.getMinZ(), border.getMaxX(), border.getMaxZ());
         WorldMapOverlays.drawRegions(graphics, this.overlayView(), mapOptions);
         if (mapOptions.pathTrail) {
             PathTrail.draw(graphics, 2.0F, this.view3d);

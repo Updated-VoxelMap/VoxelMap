@@ -246,6 +246,7 @@
   "worldmap.subworld.deleteConfirm": "تأكيد حذف تعدد العوالم",
 
   "options.voxelmap.category.general": "عام",
+  "options.voxelmap.category.map": "الخريطة",
   "options.voxelmap.category.minimap": "الخريطة المصغرة",
   "options.voxelmap.category.waypoints": "الإحداثيات",
   "options.voxelmap.category.radar": "الرادار",

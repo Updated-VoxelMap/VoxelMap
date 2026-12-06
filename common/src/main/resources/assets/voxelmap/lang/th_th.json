@@ -246,6 +246,7 @@
   "worldmap.subworld.deleteConfirm": "ยืนยันการลบหลายโลก",
 
   "options.voxelmap.category.general": "ทั่วไป",
+  "options.voxelmap.category.map": "แผนที่",
   "options.voxelmap.category.minimap": "แผนที่ขนาดย่อ",
   "options.voxelmap.category.waypoints": "เวย์พอยต์",
   "options.voxelmap.category.radar": "เรดาร์",

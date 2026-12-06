@@ -1,5 +1,6 @@
 package com.mamiyaotaru.voxelmap.util;
 
+import com.mamiyaotaru.voxelmap.util.DimensionScale;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.gui.GuiAddWaypoint;
 import com.mamiyaotaru.voxelmap.gui.GuiSelectPlayer;
@@ -223,7 +224,7 @@ public final class CommandUtils {
     }
 
     private static String getSharedCoordinates(Waypoint waypoint) {
-        double dimensionScale = !waypoint.dimensions.isEmpty() && waypoint.dimensions.first().type != null ? waypoint.dimensions.first().type.coordinateScale() : 1.0;
+        double dimensionScale = !waypoint.dimensions.isEmpty() && waypoint.dimensions.first().type != null ? DimensionScale.of(waypoint.dimensions.first().type) : 1.0;
         return (int) (waypoint.x / dimensionScale) + ", " + waypoint.y + ", " + (int) (waypoint.z / dimensionScale);
     }
 
@@ -378,7 +379,7 @@ public final class CommandUtils {
             DimensionContainer dimension = getXaeroDimension(getXaeroWorldField(matcher.group(9)));
             dimensions.add(dimension != null ? dimension : VoxelConstants.getVoxelMapInstance().getDimensionManager().getDimensionContainerByWorld(VoxelConstants.getPlayer().level()));
 
-            double dimensionScale = dimensions.first().type != null ? dimensions.first().type.coordinateScale() : 1.0;
+            double dimensionScale = dimensions.first().type != null ? DimensionScale.of(dimensions.first().type) : 1.0;
             String world = VoxelConstants.getVoxelMapInstance().getWaypointManager().getCurrentSubworldDescriptor(false);
 
             return new Waypoint(name, (int) (x * dimensionScale), (int) (z * dimensionScale), y, enabled, color[0], color[1], color[2], "", world, dimensions);
@@ -534,8 +535,8 @@ public final class CommandUtils {
             }
 
             if (x != null && z != null) {
-                if (dimensions.size() == 1 && (dimensions.first()).type.coordinateScale() != 1.0) {
-                    double dimensionScale = (dimensions.first()).type.coordinateScale();
+                if (dimensions.size() == 1 && DimensionScale.of(dimensions.first().type) != 1.0) {
+                    double dimensionScale = DimensionScale.of(dimensions.first().type);
                     x = (int) ((double) x * dimensionScale);
                     z = (int) ((double) z * dimensionScale);
                 }

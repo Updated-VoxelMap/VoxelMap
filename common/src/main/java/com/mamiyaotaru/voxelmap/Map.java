@@ -2,6 +2,8 @@ package com.mamiyaotaru.voxelmap;
 
 import com.mamiyaotaru.voxelmap.interfaces.IChangeObserver;
 import com.mamiyaotaru.voxelmap.interfaces.IReloadListener;
+import com.mamiyaotaru.voxelmap.persistent.GuiPersistentMap;
+import com.mamiyaotaru.voxelmap.persistent.PathTrail;
 import com.mamiyaotaru.voxelmap.rendering.RenderUtils;
 import com.mamiyaotaru.voxelmap.textures.DynamicMutableTexture;
 import com.mamiyaotaru.voxelmap.textures.ScaledDynamicMutableTexture;
@@ -98,6 +100,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
     private final int[] lightmapColors = new int[256];
     private final int[] lastLightmapValues = new int[16];
     private boolean needSkyColor;
+    private boolean worldMapLightPending;
     private int lastSkyColor;
     private double lastGamma;
     private float lastSunBrightness;
@@ -271,6 +274,16 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
     }
 
     public void onTickInGame(GuiGraphicsExtractor graphics) {
+        if (options.map3dCapture == 3 && minecraft.level != null && minecraft.player != null && minecraft.gui.screen() == null) {
+            VoxelConstants.getVoxelMapInstance().getPersistentMap().getColumnStore().recordVisit(minecraft.player.getBlockX(), minecraft.player.getBlockZ());
+        }
+        if (options.pathTrail && minecraft.level != null && minecraft.player != null) {
+            PathTrail.record(minecraft.level, minecraft.player.getX(), minecraft.player.getZ());
+        }
+        if (options.minimapCacheShown() && VoxelConstants.getVoxelMapInstance().getPersistentMap().takeCacheMiss()) {
+            forceFullRender(true);
+        }
+
         calculateCurrentLightAndSkyColor(false);
         if (threading) {
             if (zCalcRunning && !zCalc.isAlive()) {
@@ -512,6 +525,10 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
             }
         }
 
+        if (needLight || skyColorChanged) {
+            VoxelConstants.getVoxelMapInstance().getPersistentMap().setLightMapArray(lightmapColors);
+        }
+
         if (full || options.heightmap && needHeightMap || needHeightAndID || options.dynamicLighting && needLight || skyColorChanged) {
             for (int imageY = 32 * multi - 1; imageY >= 0; --imageY) {
                 for (int imageX = 0; imageX < 32 * multi; ++imageX) {
@@ -531,8 +548,11 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
             renderer.imageChanged();
         }
 
-        if (needLight || skyColorChanged) {
-            VoxelConstants.getVoxelMapInstance().getSettingsAndLightingChangeNotifier().notifyOfChanges();
+        if (needLight || skyColorChanged || worldMapLightPending) {
+            worldMapLightPending = minecraft.gui.screen() instanceof GuiPersistentMap;
+            if (!worldMapLightPending) {
+                VoxelConstants.getVoxelMapInstance().getSettingsAndLightingChangeNotifier().notifyOfChanges();
+            }
         }
 
     }
@@ -579,6 +599,16 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
     }
 
     private int getPixelColor(boolean needBiome, boolean needHeightAndID, boolean needTint, boolean needLight, boolean caves, ClientLevel world, int zoom, int multi, int startX, int startZ, int imageX, int imageY) {
+        if (!caves && options.minimapCacheShown() && !world.getChunkSource().hasChunk((startX + imageX) >> 4, (startZ + imageY) >> 4)) {
+            int cachedColor = VoxelConstants.getVoxelMapInstance().getPersistentMap().getCachedColor(world, startX + imageX, startZ + imageY);
+            if (cachedColor != 0) {
+                mapData[zoom].setHeight(imageX, imageY, Short.MIN_VALUE);
+                mapData[zoom].setOceanFloorHeight(imageX, imageY, Short.MIN_VALUE);
+                mapData[zoom].setTransparentHeight(imageX, imageY, Short.MIN_VALUE);
+                return ARGB.toABGR(cachedColor);
+            }
+        }
+
         int surfaceHeight = Short.MIN_VALUE;
         int seafloorHeight = Short.MIN_VALUE;
         int transparentHeight = Short.MIN_VALUE;

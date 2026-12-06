@@ -48,6 +48,14 @@ public class VoxelMapPipelines {
             .withCull(false)
             .build();
 
+    public static final RenderPipeline MAP_3D = RenderPipeline.builder(RenderPipelines.ENTITY_SNIPPET)
+            .withLocation(Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "pipeline/map_3d"))
+            .withShaderDefine("ALPHA_CUTOUT", 0.5F)
+            .withBindGroupLayout(BindGroupLayouts.SAMPLER1)
+            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+            .withCull(true)
+            .build();
+
     public static final RenderPipeline ENTITY_ICON_CULLED = RenderPipeline.builder(RenderPipelines.ENTITY_SNIPPET)
             .withLocation(Identifier.fromNamespaceAndPath(VoxelConstants.MOD_ID, "pipeline/entity_icon_culled"))
             .withShaderDefine("ALPHA_CUTOUT", 0.1F)

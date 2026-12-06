@@ -12,7 +12,7 @@ import net.minecraft.client.resources.language.I18n;
 public class WorldMatcher {
     private final PersistentMap map;
     private final ClientLevel world;
-    private boolean cancelled;
+    private volatile boolean cancelled;
 
     public WorldMatcher(PersistentMap map, ClientLevel world) {
         this.map = map;

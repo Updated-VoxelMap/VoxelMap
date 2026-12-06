@@ -67,9 +67,12 @@ public final class VoxelmapServerConfig {
     }
 
     public JsonObject createClientSettingsJson(String worldId) {
+        return effectiveSettings(worldId).toClientSettingsJson(worldId);
+    }
+
+    public VoxelmapServerSettings effectiveSettings(String worldId) {
         VoxelmapServerSettings override = overridesByWorld.get(worldId);
-        VoxelmapServerSettings effectiveSettings = override == null ? defaultConfig : defaultConfig.merge(override);
-        return effectiveSettings.toClientSettingsJson(worldId);
+        return override == null ? defaultConfig : defaultConfig.merge(override);
     }
 
     private static WorldOverride parseWorldOverride(JsonElement element, int index) {

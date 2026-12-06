@@ -1,7 +1,7 @@
 name: VoxelMap
 version: ${version}
 main: com.mamiyaotaru.voxelmap.paper.VoxelmapPaperPlugin
-description: Sends server-side VoxelMap settings to VoxelMap clients
+description: Sends server-side VoxelMap settings and map overlays to VoxelMap clients
 api-version: '1.14'
 commands:
   voxelmap:
@@ -12,3 +12,6 @@ permissions:
   voxelmap.reload:
     description: Allows reloading the VoxelMap server settings
     default: op
+  voxelmap.livemap.hidden:
+    description: Hides the player from the VoxelMap live player map
+    default: false

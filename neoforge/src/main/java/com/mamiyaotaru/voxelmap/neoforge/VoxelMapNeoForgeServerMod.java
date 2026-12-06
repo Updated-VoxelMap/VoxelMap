@@ -57,6 +57,13 @@ public final class VoxelMapNeoForgeServerMod {
         }
     }
 
+    @SubscribeEvent
+    public void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            sendVoxelmapSettings("respawn", player);
+        }
+    }
+
     private synchronized VoxelmapServerConfigManager getConfigManager() {
         if (configManager == null) {
             Path configFile = FMLPaths.CONFIGDIR.get().resolve("voxelmap.json");

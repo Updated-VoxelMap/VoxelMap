@@ -271,17 +271,14 @@ final class WorldMapOverlays {
                 continue;
             }
             Contact contact = radar.liveContact(LivePlayers.entity(player, now));
-            float width = contact.icon == null ? 0.0F : contact.icon.getIconWidth() / 8.0F;
-            float height = contact.icon == null ? 0.0F : contact.icon.getIconHeight() / 8.0F;
+            float scale = contact.icon == null ? 0.0F : ICON_SIZE * 0.66F / Math.max(contact.icon.getIconWidth(), contact.icon.getIconHeight());
+            float width = contact.icon == null ? 0.0F : contact.icon.getIconWidth() * scale;
+            float height = contact.icon == null ? 0.0F : contact.icon.getIconHeight() * scale;
             if (contact.icon != null) {
                 contact.icon.blit(graphics, RenderPipelines.GUI_TEXTURED, x - width / 2.0F, y - height / 2.0F, width, height);
             }
-            if (contact.name != null && radarOptions.showPlayerNames) {
-                float scaleFactor = radarOptions.fontScale / 4.0F;
-                graphics.pose().pushPose();
-                graphics.pose().scale(scaleFactor, scaleFactor, 1.0F);
-                graphics.drawString(font, contact.name, (int) (x / scaleFactor - font.width(contact.name) / 2.0F), (int) ((y + 3) / scaleFactor), 0xFFFFFFFF, radarOptions.outlines);
-                graphics.pose().popPose();
+            if (contact.name != null && radarOptions.showPlayerNames && y + height < view.bottom()) {
+                graphics.drawString(font, contact.name, (int) (x - font.width(contact.name) / 2.0F), (int) (y + height / 2.0F), 0xFFFFFFFF, true);
             }
             if (Math.abs(mouseX - x) <= width / 2.0F + 1 && Math.abs(mouseY - y) <= height / 2.0F + 1) {
                 hovered = player;

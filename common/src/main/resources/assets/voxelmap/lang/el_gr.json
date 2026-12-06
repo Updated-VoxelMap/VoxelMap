@@ -246,7 +246,6 @@
   "worldmap.subworld.deleteConfirm": "Επιβεβαίωση Διαγραφής Πολλαπλού Κόσμου",
 
   "options.voxelmap.category.general": "Γενικά",
-  "options.voxelmap.category.map": "Χάρτης",
   "options.voxelmap.category.minimap": "Μικρός Χάρτης",
   "options.voxelmap.category.waypoints": "Σημεία",
   "options.voxelmap.category.radar": "Ραντάρ",

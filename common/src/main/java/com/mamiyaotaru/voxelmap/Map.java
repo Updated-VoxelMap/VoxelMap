@@ -1576,6 +1576,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
             matrixStack.rotate(Axis.ZP.rotationDegrees(options.rotates ? -direction : rotationFactor));
             matrixStack.scale(scale * matrixScale * multi, scale * matrixScale * multi, 1.0F);
             MinimapOverlays.drawRegions(basePass, matrixStack, options, GameVariableAccessShim.xCoordDouble(), GameVariableAccessShim.zCoordDouble(), (float) (48.0 * this.zoomScale), (float) this.zoomScaleAdjusted * 2.0F / scScale, 0.0F);
+            MinimapOverlays.drawWorldBorder(basePass, matrixStack, options, minecraft.theWorld.getWorldBorder(), GameVariableAccessShim.xCoordDouble(), GameVariableAccessShim.zCoordDouble(), (float) (48.0 * this.zoomScale), (float) this.zoomScaleAdjusted * 2.0F / scScale, 0.0F);
             matrixStack.popMatrix();
 
             if (VoxelConstants.getVoxelMapInstance().getRadar() != null) {
@@ -1761,6 +1762,7 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
         matrixStack.translate(scWidth / 2.0F, scHeight / 2.0F, 0.0F);
         matrixStack.scale(blockScale, blockScale, 1.0F);
         MinimapOverlays.drawRegions(pass, matrixStack, options, this.lastImageX, this.lastImageZ, (float) (48.0 * this.zoomScale), 2.0F / scScale / blockScale, MAP_IMAGE_DEPTH);
+        MinimapOverlays.drawWorldBorder(pass, matrixStack, options, minecraft.theWorld.getWorldBorder(), this.lastImageX, this.lastImageZ, (float) (48.0 * this.zoomScale), 2.0F / scScale / blockScale, MAP_IMAGE_DEPTH);
         matrixStack.popMatrix();
         matrixStack.popMatrix();
 

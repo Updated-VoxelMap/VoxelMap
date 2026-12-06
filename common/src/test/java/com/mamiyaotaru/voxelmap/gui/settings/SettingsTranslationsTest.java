@@ -20,7 +20,7 @@ class SettingsTranslationsTest {
             "waypoints.deathpoints", "waypoints.deathpointRetention", "radar.visible", "radar.mode", "radar.elevation", "radar.invisible",
             "radar.players", "radar.playerNames", "radar.playerHelmets", "radar.sneaking", "radar.facing", "radar.hostiles", "radar.neutrals",
             "radar.mobNames", "map.livePlayerNames", "radar.mobHelmets", "radar.fullNames", "radar.individualEntities", "radar.filtering", "radar.outlines", "worldmap.coordinates",
-            "worldmap.waypoints", "worldmap.names", "worldmap.distant", "worldmap.nearestZoom", "worldmap.farthestZoom", "worldmap.cache",
+            "worldmap.waypoints", "worldmap.names", "worldmap.distant", "worldmap.nearestZoom", "worldmap.farthestZoom", "worldmap.cache", "worldmap.threads",
             "advanced.lighting", "advanced.terrain", "advanced.water", "advanced.blocks", "advanced.biomes", "advanced.biomeOverlay",
             "advanced.filtering", "advanced.seed", "advanced.teleport", "advanced.dataName", "advanced.aliases", "advanced.compatibilityRenderer", "advanced.colorPicker", "advanced.updates");
     private static final List<String> MANAGED_MESSAGES = Arrays.asList(

@@ -246,6 +246,7 @@
   "worldmap.subworld.deleteConfirm": "Több világ törlésének megerősítése",
 
   "options.voxelmap.category.general": "Általános",
+  "options.voxelmap.category.map": "Térkép",
   "options.voxelmap.category.minimap": "Minitérkép",
   "options.voxelmap.category.waypoints": "Útpontok",
   "options.voxelmap.category.radar": "Radar",

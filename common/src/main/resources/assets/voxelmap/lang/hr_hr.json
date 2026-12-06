@@ -246,6 +246,7 @@
   "worldmap.subworld.deleteConfirm": "Potvrdi Brisanje Svijeta",
 
   "options.voxelmap.category.general": "Općenito",
+  "options.voxelmap.category.map": "Karta",
   "options.voxelmap.category.minimap": "Minimapa",
   "options.voxelmap.category.waypoints": "Putanje",
   "options.voxelmap.category.radar": "Radar",

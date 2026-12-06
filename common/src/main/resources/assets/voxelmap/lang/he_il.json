@@ -246,6 +246,7 @@
   "worldmap.subworld.deleteConfirm": "אשר מחיקת עולם מרובה",
 
   "options.voxelmap.category.general": "כללי",
+  "options.voxelmap.category.map": "מפה",
   "options.voxelmap.category.minimap": "מיני-מפה",
   "options.voxelmap.category.waypoints": "נקודות ציון",
   "options.voxelmap.category.radar": "מכ\"ם",

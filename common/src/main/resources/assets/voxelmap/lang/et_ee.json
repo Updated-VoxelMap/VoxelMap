@@ -246,6 +246,7 @@
   "worldmap.subworld.deleteConfirm": "Kinnita mitmikmaailma kustutamine",
 
   "options.voxelmap.category.general": "Üldine",
+  "options.voxelmap.category.map": "Kaart",
   "options.voxelmap.category.minimap": "Minikaart",
   "options.voxelmap.category.waypoints": "Kontrollpunktid",
   "options.voxelmap.category.radar": "Radar",

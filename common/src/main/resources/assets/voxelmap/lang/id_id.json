@@ -246,6 +246,7 @@
   "worldmap.subworld.deleteConfirm": "Konfirmasi Hapus Multiworld",
 
   "options.voxelmap.category.general": "Umum",
+  "options.voxelmap.category.map": "Peta",
   "options.voxelmap.category.minimap": "Minimap",
   "options.voxelmap.category.waypoints": "Penanda Arah",
   "options.voxelmap.category.radar": "Radar",

@@ -10,6 +10,7 @@ import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.VoxelMap;
 import com.mamiyaotaru.voxelmap.gui.overridden.EnumOptionsMinimap;
 import com.mamiyaotaru.voxelmap.persistent.PersistentMapSettingsManager;
+import com.mamiyaotaru.voxelmap.persistent.ThreadManager;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -222,7 +223,13 @@ public final class VoxelMapSettings {
                                 PersistentMapSettingsManager.MIN_ZOOM_POWER, PersistentMapSettingsManager.MAX_ZOOM_POWER, 1, VoxelMapSettings::zoomLabel, () -> true, () -> new ChatComponentText(""), 0),
                         SettingsOption.slider("worldmap.cache", "options.worldmap.cacheSize", tooltip("worldmap.cache"),
                                 () -> (double) world.getFloatValue(EnumOptionsMinimap.CACHE_SIZE), value -> world.setFloatValue(EnumOptionsMinimap.CACHE_SIZE, (float) (value / 5000.0)),
-                                30, 5000, 10, value -> new ChatComponentTranslation("options.voxelmap.value.regions", value.intValue()), () -> true, () -> new ChatComponentText(""), 0))));
+                                30, 5000, 10, value -> new ChatComponentTranslation("options.voxelmap.value.regions", value.intValue()), () -> true, () -> new ChatComponentText(""), 0)),
+                group("options.voxelmap.group.performance",
+                        SettingsOption.slider("worldmap.threads", "options.voxelmap.worldmap.threads", tooltip("worldmap.threads"),
+                                () -> (double) Math.min(world.threads, ThreadManager.availableCores()), value -> world.setThreads(value.intValue()),
+                                0, ThreadManager.availableCores(), 1,
+                                value -> value < 1 ? new ChatComponentTranslation("options.voxelmap.value.auto").appendText(" (" + ThreadManager.resolvedThreads(0) + ")") : new ChatComponentText(Integer.toString(value.intValue())),
+                                () -> true, () -> new ChatComponentText(""), 0))));
     }
 
     private static SettingsCategory advanced(VoxelMap voxelMap, MapSettingsManager map, RadarSettingsManager radar, Runnable openServerAliases) {

@@ -123,6 +123,49 @@ final class WorldMapOverlays {
         }
     }
 
+    static void drawWorldBorder(GuiGraphics graphics, View view, MapSettingsManager options, double borderMinX, double borderMinZ, double borderMaxX, double borderMaxZ) {
+        if (!options.worldBorder || view.oblique() == null) {
+            return;
+        }
+        float radius = view.worldRadius();
+        double minX = view.worldCenterX() - radius;
+        double maxX = view.worldCenterX() + radius;
+        double minZ = view.worldCenterZ() - radius;
+        double maxZ = view.worldCenterZ() + radius;
+        double step = Math.max(1.0, Math.floor(4.0 / view.mapToGui()));
+        float strokeWidth = 2.0F / (float) VoxelConstants.getMinecraft().getWindow().getGuiScale();
+        Quads quads = new Quads();
+        borderEdge(quads, view, false, borderMinZ, 0.5, borderMinX, borderMaxX, minX, maxX, minZ, maxZ, step, strokeWidth);
+        borderEdge(quads, view, false, borderMaxZ, -0.5, borderMinX, borderMaxX, minX, maxX, minZ, maxZ, step, strokeWidth);
+        borderEdge(quads, view, true, borderMinX, 0.5, borderMinZ, borderMaxZ, minZ, maxZ, minX, maxX, step, strokeWidth);
+        borderEdge(quads, view, true, borderMaxX, -0.5, borderMinZ, borderMaxZ, minZ, maxZ, minX, maxX, step, strokeWidth);
+        if (quads.count > 0) {
+            quads.flush(graphics, 0xFFFF0000);
+        }
+    }
+
+    private static void borderEdge(Quads quads, View view, boolean alongZ, double fixed, double inside, double from, double to, double viewFrom, double viewTo, double fixedMin, double fixedMax, double step, float strokeWidth) {
+        if (fixed < fixedMin || fixed > fixedMax) {
+            return;
+        }
+        double start = Math.max(from, viewFrom);
+        double end = Math.min(to, viewTo);
+        Vector2d previous = null;
+        for (double t = start; t < end + step; t += step) {
+            double along = Math.min(t, end);
+            double sample = Math.min(Math.max(along, from + 0.5), to - 0.5);
+            double y = alongZ ? view.oblique().knownGroundY(fixed + inside, sample) : view.oblique().knownGroundY(sample, fixed + inside);
+            Vector2d current = Double.isNaN(y) ? null : alongZ ? view.point(fixed, y, along) : view.point(along, y, fixed);
+            if (previous != null && current != null) {
+                quads.line(previous, current, strokeWidth);
+            }
+            previous = current;
+            if (along >= end) {
+                break;
+            }
+        }
+    }
+
     private static void drawFlat(GuiGraphics graphics, Quads quads, View view, OverlayRegion region, float strokeWidth) {
         double y = regionTop(view, region);
         float[] xs = region.xs();

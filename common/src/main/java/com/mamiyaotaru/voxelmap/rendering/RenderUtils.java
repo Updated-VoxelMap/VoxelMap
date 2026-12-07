@@ -192,6 +192,10 @@ public class RenderUtils {
 
     public static void readTextureContentsToBufferedImage(GpuTexture gpuTexture, Consumer<BufferedImage> resultConsumer) {
         RenderSystem.assertOnRenderThread();
+        if ((gpuTexture.usage() & GpuTexture.USAGE_COPY_SRC) == 0) {
+            resultConsumer.accept(null);
+            return;
+        }
         int bytePerPixel = gpuTexture.getFormat().blockSize();
         int width = gpuTexture.getWidth(0);
         int height = gpuTexture.getHeight(0);

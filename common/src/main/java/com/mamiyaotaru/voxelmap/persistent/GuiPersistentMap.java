@@ -49,6 +49,10 @@ import java.util.Date;
 import java.nio.file.Files;
 import javax.imageio.ImageIO;
 import java.io.IOException;
+import java.net.URI;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.util.Util;
+import net.minecraft.core.ClientAsset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -220,37 +224,44 @@ public class GuiPersistentMap extends PopupGuiScreen implements IGuiWaypoints {
     }
 
     private void getSkin() {
-        Identifier source = VoxelConstants.getPlayer().getSkin().body().texturePath();
-        if (source.equals(skinSource)) {
+        ClientAsset.Texture body = VoxelConstants.getPlayer().getSkin().body();
+        Identifier source = body.texturePath();
+        if (source.equals(skinSource) || requestingSkin) {
             return;
         }
         BufferedImage skinImage = ImageUtils.createBufferedImageFromIdentifier(source);
-
         if (skinImage != null) {
             this.createSkinTexture(skinImage, source);
             return;
         }
 
-        if (requestingSkin) {
+        requestingSkin = true;
+        if (body instanceof ClientAsset.DownloadedTexture downloaded) {
+            CompletableFuture.supplyAsync(() -> {
+                try {
+                    return ImageIO.read(URI.create(downloaded.url()).toURL());
+                } catch (IOException | IllegalArgumentException e) {
+                    return null;
+                }
+            }, Util.ioPool()).thenAcceptAsync(image -> this.skinLoaded(image, source), minecraft);
             return;
         }
+        RenderUtils.readTextureContentsToBufferedImage(minecraft.getTextureManager().getTexture(source).textureView().texture(), image -> this.skinLoaded(image, source));
+    }
 
-        requestingSkin = true;
-        Identifier requested = source;
-        RenderUtils.readTextureContentsToBufferedImage(minecraft.getTextureManager().getTexture(requested).textureView().texture(), image -> {
-            requestingSkin = false;
-            if (image != null) {
-                this.createSkinTexture(image, requested);
-                return;
-            }
-            Identifier fallback = DefaultPlayerSkin.get(VoxelConstants.getPlayer().getUUID()).body().texturePath();
-            BufferedImage fallbackImage = fallback.equals(skinSource) ? null : ImageUtils.createBufferedImageFromIdentifier(fallback);
-            if (fallbackImage != null) {
-                this.createSkinTexture(fallbackImage, fallback);
-            } else if (VoxelConstants.DEBUG) {
-                VoxelConstants.getLogger().warn("Got no player skin!");
-            }
-        });
+    private void skinLoaded(BufferedImage image, Identifier source) {
+        requestingSkin = false;
+        if (image != null) {
+            this.createSkinTexture(image, source);
+            return;
+        }
+        Identifier fallback = DefaultPlayerSkin.get(VoxelConstants.getPlayer().getUUID()).body().texturePath();
+        BufferedImage fallbackImage = fallback.equals(skinSource) ? null : ImageUtils.createBufferedImageFromIdentifier(fallback);
+        if (fallbackImage != null) {
+            this.createSkinTexture(fallbackImage, fallback);
+        } else if (VoxelConstants.DEBUG) {
+            VoxelConstants.getLogger().warn("Got no player skin!");
+        }
     }
 
     private void createSkinTexture(BufferedImage skinImage, Identifier source) {

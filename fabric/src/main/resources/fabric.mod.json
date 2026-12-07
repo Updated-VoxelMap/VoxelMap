@@ -38,8 +38,8 @@
   ],
   "depends": {
     "fabricloader": ">=0.20.1",
-    "fabric-api": ">=0.169.1",
-    "minecraft": "26.4-rc.1"
+    "fabric-api": ">=0.169.2",
+    "minecraft": "26.4-rc.2"
   },
   "custom": {
     "modmenu": {

@@ -17,9 +17,11 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Checkout VoxelConfig
+        if: github.ref == 'refs/heads/snapshot'
         uses: actions/checkout@v4
         with:
           repository: Updated-VoxelMap/VoxelConfig
+          ref: snapshot
           path: VoxelConfig
 
       - name: Set up Temurin JDK 25
@@ -44,6 +46,7 @@ jobs:
           echo "FULL_VERSION: $FULL_VERSION"
 
       - name: Build & Publish VoxelConfig locally
+        if: github.ref == 'refs/heads/snapshot'
         run: |
           cd VoxelConfig
           ./gradlew publishToMavenLocal

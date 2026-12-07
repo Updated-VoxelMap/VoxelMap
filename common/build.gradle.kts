@@ -21,7 +21,7 @@ dependencies {
     compileOnly("net.fabricmc:fabric-loader:${fabricVersion}")
     implementation("net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}")
 
-    implementation("de.voxelmap:voxelconfig:${voxelConfigVersion}")
+    implementation("de.voxelmap:voxelconfig-mc26.4-rc-1:${voxelConfigVersion}")
 
     // Soft dependency: used only to build radar icons for GeckoLib-rendered mobs.
     // Never present at runtime unless the user has GeckoLib installed, so every

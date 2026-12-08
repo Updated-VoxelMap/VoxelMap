@@ -6,7 +6,7 @@ plugins {
     id("com.gradleup.shadow") version ("9.6.1") apply (false)
 }
 
-val minecraftVersion by extra { "26.4-rc-2" }
+val minecraftVersion by extra { "26.4" }
 val forgeVersion by extra { "66.0.3" }
 val neoForgeVersion by extra { "26.3.0.16-beta" }
 val fabricVersion by extra { "0.20.1" }

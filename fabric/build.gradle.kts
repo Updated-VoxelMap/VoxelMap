@@ -30,7 +30,7 @@ dependencies {
     implementation("net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}")
     compileOnly("maven.modrinth:modmenu:${modMenuVersion}")
 
-    shade("de.voxelmap:voxelconfig-mc26.4-rc-2:${voxelConfigVersion}")
+    shade("de.voxelmap:voxelconfig-mc26.4:${voxelConfigVersion}")
 
     implementation(project.project(":server-common").sourceSets.getByName("main").output)
     implementation(project.project(":common").sourceSets.getByName("main").output)

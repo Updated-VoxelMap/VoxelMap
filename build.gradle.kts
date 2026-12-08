@@ -8,7 +8,7 @@ plugins {
 
 val minecraftVersion by extra { "26.4" }
 val forgeVersion by extra { "66.0.3" }
-val neoForgeVersion by extra { "26.3.0.16-beta" }
+val neoForgeVersion by extra { "26.4.0.0-beta" }
 val fabricVersion by extra { "0.20.1" }
 val fabricApiVersion by extra { "0.169.2+26.4" }
 val modMenuVersion by extra { "21.0.0" }

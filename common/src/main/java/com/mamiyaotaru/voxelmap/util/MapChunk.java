@@ -10,7 +10,7 @@ public class MapChunk {
     private final int x;
     private final int z;
     private Chunk chunk;
-    private boolean isChanged;
+    private volatile boolean isChanged;
     private boolean isLoaded;
     private boolean isSurroundedByLoaded;
 
@@ -28,8 +28,8 @@ public class MapChunk {
             DebugRenderState.checkChunkX = x;
             DebugRenderState.checkChunkZ = z;
             DebugRenderState.chunksChanged++;
-            changeObserver.processChunk(this.chunk);
             this.isChanged = false;
+            changeObserver.processChunk(this.chunk);
         }
 
     }

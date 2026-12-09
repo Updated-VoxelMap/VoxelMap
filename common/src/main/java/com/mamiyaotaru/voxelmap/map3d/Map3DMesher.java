@@ -63,6 +63,7 @@ public final class Map3DMesher {
     private static final Direction[] DIRECTIONS = Direction.values();
     private static final Direction[] WEST_EAST = {Direction.WEST, Direction.EAST};
     private static final int OPEN_SKY = LightTexture.pack(0, 15);
+    private static final int SHADE_SKY = 8;
     private static final ThreadLocal<ArrayDeque<Dense>> SPARE = ThreadLocal.withInitial(ArrayDeque::new);
     private static final BlockState AIR = BlockRepository.air.defaultBlockState();
     private static final BlockState SOLID = Blocks.STONE.defaultBlockState();
@@ -279,10 +280,9 @@ public final class Map3DMesher {
                             Dense dense = this.blockDense(x >> 4, z >> 4);
                             if (dense == null || y < dense.minY || y > dense.maxY || !passable(dense.state(x & 15, y, z & 15))) {
                                 open = false;
-                            } else if ((dense.light(x & 15, y, z & 15) >> 4) != 0) {
+                            } else if (open || (dense.light(x & 15, y, z & 15) >> 4) != 0) {
                                 open = true;
-                            } else if (open) {
-                                dense.addSky(x & 15, y, z & 15);
+                                dense.raiseSky(x & 15, y, z & 15, SHADE_SKY);
                             }
                         }
                     }
@@ -297,9 +297,13 @@ public final class Map3DMesher {
                 }
                 for (int x = 0; x < 16; x++) {
                     for (int z = 0; z < 16; z++) {
+                        int depth = 0;
                         for (int y = dense.maxY - 1; y >= dense.minY; y--) {
-                            if ((dense.light(x, y, z) >> 4) == 0 && (dense.light(x, y + 1, z) >> 4) != 0 && !passable(dense.state(x, y, z)) && passable(dense.state(x, y + 1, z))) {
-                                dense.addSky(x, y, z);
+                            BlockState above = dense.state(x, y + 1, z);
+                            depth = above.getFluidState().isEmpty() ? 0 : depth + 1;
+                            int sky = dense.light(x, y + 1, z) >> 4;
+                            if (sky != 0 && passable(above) && !passable(dense.state(x, y, z))) {
+                                dense.raiseSky(x, y, z, Math.max(1, sky * Math.max(0, 15 - depth) / 15));
                             }
                         }
                         dense.updateFirstLit(x, z);
@@ -818,8 +822,11 @@ public final class Map3DMesher {
             this.light[index] = light;
         }
 
-        private void addSky(int x, int y, int z) {
-            this.light[this.index(x, y, z)] |= 0x10;
+        private void raiseSky(int x, int y, int z, int sky) {
+            int index = this.index(x, y, z);
+            if ((this.light[index] >> 4 & 15) < sky) {
+                this.light[index] = (byte) (sky << 4 | this.light[index] & 15);
+            }
         }
 
         private void updateFirstLit(int x, int z) {

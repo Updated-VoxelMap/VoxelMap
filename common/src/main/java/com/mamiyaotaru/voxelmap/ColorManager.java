@@ -67,8 +67,10 @@ import com.mamiyaotaru.voxelmap.util.Resource;
 import com.mamiyaotaru.voxelmap.util.ARGB;
 import net.minecraft.world.ColorizerFoliage;
 import net.minecraft.world.ColorizerGrass;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.chunk.Chunk;
+import net.minecraftforge.common.util.ForgeDirection;
 
 public class ColorManager implements IReloadListener {
     private boolean resourcePacksChanged;
@@ -509,7 +511,64 @@ public class ColorManager implements IReloadListener {
     }
 
     private int tintFromFakePlacedBlock(IBlockState blockState, MutableBlockPos loopBlockPos, BiomeGenBase biomeID) {
-        return this.getBlockTint(blockState, 0) | 0xFF000000;
+        BlockTintSource tintSource = BlockTintSource.get(blockState, 0);
+        WorldClient world = VoxelConstants.getClientWorld();
+        if (tintSource == null || biomeID == null || world == null) {
+            return this.getBlockTint(blockState, 0) | 0xFF000000;
+        }
+
+        IBlockAccess biomeView = new IBlockAccess() {
+            @Override
+            public Block getBlock(int x, int y, int z) {
+                return blockState.getBlock();
+            }
+
+            @Override
+            public TileEntity getTileEntity(int x, int y, int z) {
+                return null;
+            }
+
+            @Override
+            public int getLightBrightnessForSkyBlocks(int x, int y, int z, int lightValue) {
+                return world.getLightBrightnessForSkyBlocks(x, y, z, lightValue);
+            }
+
+            @Override
+            public int getBlockMetadata(int x, int y, int z) {
+                return blockState.getMeta();
+            }
+
+            @Override
+            public int isBlockProvidingPowerTo(int x, int y, int z, int direction) {
+                return 0;
+            }
+
+            @Override
+            public boolean isAirBlock(int x, int y, int z) {
+                return blockState.getBlock().isAir(this, x, y, z);
+            }
+
+            @Override
+            public BiomeGenBase getBiomeGenForCoords(int x, int z) {
+                return biomeID;
+            }
+
+            @Override
+            public int getHeight() {
+                return world.getHeight();
+            }
+
+            @Override
+            public boolean extendedLevelsInChunkCache() {
+                return world.extendedLevelsInChunkCache();
+            }
+
+            @Override
+            public boolean isSideSolid(int x, int y, int z, ForgeDirection side, boolean _default) {
+                return blockState.getBlock().isSideSolid(this, x, y, z, side);
+            }
+        };
+        return tintSource.colorInWorld(blockState, biomeView, loopBlockPos) | 0xFF000000;
     }
 
     public int getBiomeTint(AbstractMapData mapData, WorldClient world, IBlockState blockState, int blockStateID, MutableBlockPos blockPos, MutableBlockPos loopBlockPos, int startX, int startZ) {

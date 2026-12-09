@@ -93,3 +93,10 @@ Fabric dev server (seed 1234567, RCON 25722, port 25721) and a Fabric dev client
 ## Review
 
 Codex reviewed the 1.21.1 -> 1.20.1 diff once. Fixed: Paper's 32766 byte plugin message limit, missing `--mixin.config` arguments in the Forge dev runs, the native memory of the 3D map buffers (pool replaced by freeing), GL state after a failing radar icon draw, unsigned player head skins, Forge armor texture hooks, and the scoreboard row count when hidden `#` scores push the list over 15 entries. Not changed: the UUID-keyed head skin cache (same as master) and splitting single overlay operations above the payload limit (the protocol has no multi-part operations).
+
+### Backport test notes (Dec 2026)
+
+- Quick Play cannot create a world, and a world from another version or loader stops on the upgrade or missing data pack prompt. Run it once through the Fabric dev server (`fabric/run-server`, `--args="--nogui --forceUpgrade"`, `stop` on stdin) and copy the result to `fabric/run/saves`. For Forge/NeoForge copies, set `Data.DataPacks` in `level.dat` to `{Enabled:["vanilla"],Disabled:[]}` (nbtlib).
+- The autotest takes no minimap shot. For one, add a temporary, uncommitted `shot("minimap");` after `opened = true;` in `Map3DAutotest.tick` and create `<out>/screenshots` beforehand (1.21.1 and older do not create it).
+- Never send keys with XTest, xdotool or python-xlib: Xwayland forwards XTest through the libei portal, and KDE then asks the user for remote input control on the real desktop.
+- A client can hang at shutdown in `GlFence.awaitCompletion` after gamescope restarts its Xwayland; the screenshots are already written then, so kill the client tree.

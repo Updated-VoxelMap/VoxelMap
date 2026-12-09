@@ -502,7 +502,8 @@ public class ColorManager implements IReloadListener {
         try {
             Block block = blockState.getBlock();
             String blockName = String.valueOf(BuiltInRegistries.BLOCK.getKey(block));
-            if (BlockRepository.biomeBlocks.contains(block) || !blockName.startsWith("minecraft:")) {
+            boolean modded = !blockName.startsWith("minecraft:");
+            if (BlockRepository.biomeBlocks.contains(block) || modded) {
                 int tint;
                 MutableBlockPos tempBlockPos = new MutableBlockPos(0, 0, 0);
                 if (blockPos == this.dummyBlockPos) {
@@ -518,7 +519,7 @@ public class ColorManager implements IReloadListener {
                     }
                 }
 
-                if (tint != 16777215 && tint != -1) {
+                if (tint != 16777215 && tint != -1 || modded && BlockTintSource.get(blockState, 0) != null) {
                     int blockStateID = BlockRepository.getStateId(blockState);
                     this.biomeTintsAvailable.add(blockStateID);
                     this.blockColorsWithDefaultTint[blockStateID] = ColorUtils.colorMultiplier(color, tint);

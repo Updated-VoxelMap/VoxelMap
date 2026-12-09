@@ -88,3 +88,11 @@ Worktree `/home/tobi/Documents/git/VoxelConfig-1.21.1`, branch `backport/1.21.1`
 ## Test setup
 
 As on 1.21.11 (Fabric dev server seed 1234567, explore over RCON, end with a `kick`, clients in headless gamescope on the GPU, keys through the Xwayland display). The Xwayland keymap follows the system layout, so the zoom key Z is sent as keysym `y`. Forge dev: a world copy without entities avoids the Forge dev crash "Can not retrieve LootModifierManager" when a mob dies on the first tick. Production: Fabric loader 0.16.5, Fabric API 0.105.0+1.21.1 and `build/libs/voxelmap-fabric-1.21-1.17.0.jar` in `mods/`.
+
+### Backport test notes (Dec 2026)
+
+- Quick Play cannot create a world, and a world from another version or loader stops on the upgrade or missing data pack prompt. Run it once through the Fabric dev server (`fabric/run-server`, `--args="--nogui --forceUpgrade"`, `stop` on stdin) and copy the result to `fabric/run/saves`. For Forge/NeoForge copies, set `Data.DataPacks` in `level.dat` to `{Enabled:["vanilla"],Disabled:[]}` (nbtlib).
+- The autotest takes no minimap shot. For one, add a temporary, uncommitted `shot("minimap");` after `opened = true;` in `Map3DAutotest.tick` and create `<out>/screenshots` beforehand (1.21.1 and older do not create it).
+- Never send keys with XTest, xdotool or python-xlib: Xwayland forwards XTest through the libei portal, and KDE then asks the user for remote input control on the real desktop.
+- A client can hang at shutdown in `GlFence.awaitCompletion` after gamescope restarts its Xwayland; the screenshots are already written then, so kill the client tree.
+- ForgeGradle 6 names the Forge run task `Client`: `./gradlew :forge:Client --args="..."` (`runClient` does not exist).

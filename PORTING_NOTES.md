@@ -43,6 +43,7 @@ The topic commits contain master's files, the same blobs as the topic commits on
 | `DefaultVertexFormat.ENTITY` | `DefaultVertexFormat.NEW_ENTITY` |
 | `FluidModel` (`getFluidStateModelSet()`, `stillMaterial()`, `tintSource()`) | `util.FluidModel`: `ModelBakery.WATER_STILL`/`LAVA_STILL` through the atlas manager, water tinted with `BiomeColors.getAverageWaterColor`, the missing sprite for other fluids, matching 26.1's `FluidStateModelSet` |
 | `BlockColors.getTintSource(state, index)` / `BlockTintSource.color`, `colorInWorld` | `util.BlockTintSource`: `MixinBlockColors` records every `BlockColors.register` call, so "has a tint" stays exact on Fabric, Forge (which swaps the `IdMapper` for a holder map) and NeoForge. Water and bubble columns get a white tint like 26.1's `waterParticles()` (1.21.11 tints them with the biome water colour in world), so live water still falls back to the stored biome data |
+| `BlockAndTintGetter.cardinalLighting()` (abstract, `ColorManager.tintFromFakePlacedBlock` stand-in) | `getShade(Direction, boolean)`, delegated to the client level |
 | `ChatComponent.addClientSystemMessage` | `addMessage(message, null, GuiMessageTag.systemSinglePlayer())` |
 | `LightCoordsUtil` | `LightTexture` (`pack`, `block`, `sky`, `FULL_BRIGHT`) |
 | `BlockState.getLightDampening()` | `getLightBlock()` |

@@ -499,7 +499,7 @@ public class ColorManager implements IReloadListener {
 
                     Chunk chunk = Legacy.loadedChunk(clientWorld, blockPos.getX() >> 4, blockPos.getZ() >> 4);
                     if (chunk != null && !chunk.isEmpty()) {
-                        tint = this.getBlockTint(blockState, clientWorld, blockPos, 1) | 0xFF000000;
+                        tint = this.getBlockTint(blockState, clientWorld, blockPos, 0) | 0xFF000000;
                     } else {
                         tint = this.tintFromFakePlacedBlock(blockState, tempBlockPos, null); // Biome 4?
                     }
@@ -519,7 +519,7 @@ public class ColorManager implements IReloadListener {
     }
 
     private int tintFromFakePlacedBlock(IBlockState blockState, MutableBlockPos loopBlockPos, BiomeGenBase biomeID) {
-        return -1;
+        return this.getBlockTint(blockState, 0) | 0xFF000000;
     }
 
     public int getBiomeTint(AbstractMapData mapData, WorldClient world, IBlockState blockState, int blockStateID, MutableBlockPos blockPos, MutableBlockPos loopBlockPos, int startX, int startZ) {

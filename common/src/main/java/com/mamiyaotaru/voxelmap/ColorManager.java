@@ -60,7 +60,11 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.FoliageColor;
 import net.minecraft.world.level.GrassColor;
+import net.minecraft.world.level.CardinalLighting;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.lighting.LevelLightEngine;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -529,7 +533,54 @@ public class ColorManager implements IReloadListener {
     }
 
     private int tintFromFakePlacedBlock(BlockState blockState, MutableBlockPos loopBlockPos, Biome biomeID) {
-        return this.getBlockTint(blockState, 0) | 0xFF000000;
+        BlockTintSource tintSource = VoxelConstants.getMinecraft().getBlockColors().getTintSource(blockState, 0);
+        ClientLevel world = VoxelConstants.getClientWorld();
+        if (tintSource == null || biomeID == null || world == null) {
+            return this.getBlockTint(blockState, 0) | 0xFF000000;
+        }
+
+        BlockAndTintGetter biomeView = new BlockAndTintGetter() {
+            @Override
+            public CardinalLighting cardinalLighting() {
+                return world.cardinalLighting();
+            }
+
+            @Override
+            public int getBlockTint(BlockPos pos, net.minecraft.world.level.ColorResolver resolver) {
+                return resolver.getColor(biomeID, pos.getX(), pos.getZ());
+            }
+
+            @Override
+            public LevelLightEngine getLightEngine() {
+                return world.getLightEngine();
+            }
+
+            @Override
+            public BlockEntity getBlockEntity(BlockPos pos) {
+                return null;
+            }
+
+            @Override
+            public BlockState getBlockState(BlockPos pos) {
+                return blockState;
+            }
+
+            @Override
+            public FluidState getFluidState(BlockPos pos) {
+                return blockState.getFluidState();
+            }
+
+            @Override
+            public int getHeight() {
+                return world.getHeight();
+            }
+
+            @Override
+            public int getMinY() {
+                return world.getMinY();
+            }
+        };
+        return tintSource.colorInWorld(blockState, biomeView, loopBlockPos) | 0xFF000000;
     }
 
     public int getBiomeTint(AbstractMapData mapData, ClientLevel world, BlockState blockState, int blockStateID, MutableBlockPos blockPos, MutableBlockPos loopBlockPos, int startX, int startZ) {

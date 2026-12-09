@@ -67,3 +67,10 @@ As on 26.2: Fabric dev launch dumped with an init script, client started from se
 - Forge: `./gradlew :forge:runClient --args="--quickPlaySingleplayer <world> --username <name>"`. Joining the Fabric dev server crashes in Forge's `ForgeConfigSpec` (config not loaded, `Level.guardEntityTick`), a Forge dev-environment issue, so test Forge in singleplayer.
 - NeoForge: `--args` replaces the main class, so append the quick-play arguments to `neoforge/build/moddev/clientRunProgramArgs.txt` in a `prepareClientRun` `doLast` from an init script.
 - Paper: `paper-26.1.2-66.jar` with `build/libs/voxelmap-paper-26.1-1.17.0.jar` in `plugins/`.
+
+### Backport test notes (Dec 2026)
+
+- Quick Play cannot create a world, and a world from another version or loader stops on the upgrade or missing data pack prompt. Run it once through the Fabric dev server (`fabric/run-server`, `--args="--nogui --forceUpgrade"`, `stop` on stdin) and copy the result to `fabric/run/saves`. For Forge/NeoForge copies, set `Data.DataPacks` in `level.dat` to `{Enabled:["vanilla"],Disabled:[]}` (nbtlib).
+- The autotest takes no minimap shot. For one, add a temporary, uncommitted `shot("minimap");` after `opened = true;` in `Map3DAutotest.tick` and create `<out>/screenshots` beforehand (1.21.1 and older do not create it).
+- Never send keys with XTest, xdotool or python-xlib: Xwayland forwards XTest through the libei portal, and KDE then asks the user for remote input control on the real desktop.
+- A client can hang at shutdown in `GlFence.awaitCompletion` after gamescope restarts its Xwayland; the screenshots are already written then, so kill the client tree.

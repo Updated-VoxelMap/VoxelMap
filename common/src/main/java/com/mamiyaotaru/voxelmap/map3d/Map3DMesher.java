@@ -155,6 +155,9 @@ public final class Map3DMesher {
         this.grid = new Dense[this.gridSize * this.gridSize];
         this.gridLoaded = new boolean[this.grid.length];
         try {
+            if (blocks && this.surfaceOnly) {
+                this.exposeOverhangs();
+            }
             return this.build(builder, minX, minZ, tileChunks, blocks, cell);
         } finally {
             ArrayDeque<Dense> spare = SPARE.get();
@@ -249,6 +252,65 @@ public final class Map3DMesher {
                 }
             }
         }
+    }
+
+    private void exposeOverhangs() {
+        int size = this.gridSize * 16;
+        int minY = Integer.MAX_VALUE;
+        int maxY = Integer.MIN_VALUE;
+        for (int gx = 0; gx < this.gridSize; gx++) {
+            for (int gz = 0; gz < this.gridSize; gz++) {
+                Dense dense = this.blockDense(this.gridMinX + gx, this.gridMinZ + gz);
+                if (dense != null) {
+                    minY = Math.min(minY, dense.minY);
+                    maxY = Math.max(maxY, dense.maxY);
+                }
+            }
+        }
+        for (int y = minY; y <= maxY; y++) {
+            this.checkCancelled();
+            for (boolean alongX : new boolean[] {true, false}) {
+                for (int line = 0; line < size; line++) {
+                    for (int step = -1; step <= 1; step += 2) {
+                        boolean open = false;
+                        for (int t = step > 0 ? 0 : size - 1; t >= 0 && t < size; t += step) {
+                            int x = this.gridMinX * 16 + (alongX ? t : line);
+                            int z = this.gridMinZ * 16 + (alongX ? line : t);
+                            Dense dense = this.blockDense(x >> 4, z >> 4);
+                            if (dense == null || y < dense.minY || y > dense.maxY || !passable(dense.state(x & 15, y, z & 15))) {
+                                open = false;
+                            } else if ((dense.light(x & 15, y, z & 15) >> 4) != 0) {
+                                open = true;
+                            } else if (open) {
+                                dense.addSky(x & 15, y, z & 15);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for (int gx = 0; gx < this.gridSize; gx++) {
+            for (int gz = 0; gz < this.gridSize; gz++) {
+                Dense dense = this.blockDense(this.gridMinX + gx, this.gridMinZ + gz);
+                if (dense == null) {
+                    continue;
+                }
+                for (int x = 0; x < 16; x++) {
+                    for (int z = 0; z < 16; z++) {
+                        for (int y = dense.maxY - 1; y >= dense.minY; y--) {
+                            if ((dense.light(x, y, z) >> 4) == 0 && (dense.light(x, y + 1, z) >> 4) != 0 && !passable(dense.state(x, y, z)) && passable(dense.state(x, y + 1, z))) {
+                                dense.addSky(x, y, z);
+                            }
+                        }
+                        dense.updateFirstLit(x, z);
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean passable(IBlockState state) {
+        return state.getMaterial() == Material.AIR || isFluid(state);
     }
 
     private int litFloor(Dense dense, int x, int z) {
@@ -700,11 +762,7 @@ public final class Map3DMesher {
                         dense.set(x, y, z, state, (byte) run.light());
                     }
                 }
-                int y = dense.minY;
-                while (y <= dense.maxY && (dense.light(x, y, z) >> 4 & 15) == 0) {
-                    y++;
-                }
-                dense.firstLit[z * 16 + x] = y;
+                dense.updateFirstLit(x, z);
             }
         }
         return dense;
@@ -755,6 +813,18 @@ public final class Map3DMesher {
             int index = this.index(x, y, z);
             this.states[index] = state;
             this.light[index] = light;
+        }
+
+        private void addSky(int x, int y, int z) {
+            this.light[this.index(x, y, z)] |= 0x10;
+        }
+
+        private void updateFirstLit(int x, int z) {
+            int y = this.minY;
+            while (y <= this.maxY && (this.light(x, y, z) >> 4 & 15) == 0) {
+                y++;
+            }
+            this.firstLit[z * 16 + x] = y;
         }
 
         private IBlockState state(int x, int y, int z) {

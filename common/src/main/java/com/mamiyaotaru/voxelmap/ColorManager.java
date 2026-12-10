@@ -691,13 +691,13 @@ public class ColorManager implements IReloadListener {
 
             tint = (r / 9 & 0xFF) << 16 | (g / 9 & 0xFF) << 8 | b / 9 & 0xFF;
         } else if (this.biomeTintsAvailable.contains(blockStateID)) {
-            tint = this.getCustomBlockBiomeTintFromUnloadedChunk(mapData, world, blockState, blockPos, loopBlockPos, startX, startZ);
+            tint = this.getCustomBlockBiomeTintFromUnloadedChunk(mapData, world, blockState, blockPos, startX, startZ);
         }
 
         return tint;
     }
 
-    private int getCustomBlockBiomeTintFromUnloadedChunk(AbstractMapData mapData, ClientLevel world, BlockState blockState, MutableBlockPos blockPos, MutableBlockPos loopBlockPos, int startX, int startZ) {
+    private int getCustomBlockBiomeTintFromUnloadedChunk(AbstractMapData mapData, ClientLevel world, BlockState blockState, MutableBlockPos blockPos, int startX, int startZ) {
         int tint;
 
         try {
@@ -708,7 +708,7 @@ public class ColorManager implements IReloadListener {
             dataZ = Math.max(dataZ, 0);
             dataZ = Math.min(dataZ, mapData.getHeight() - 1);
             Biome biome = mapData.getBiome(dataX, dataZ);
-            tint = this.tintFromFakePlacedBlock(blockState, loopBlockPos, biome);
+            tint = this.tintFromFakePlacedBlock(blockState, blockPos, biome);
         } catch (Exception var12) {
             tint = -1;
         }

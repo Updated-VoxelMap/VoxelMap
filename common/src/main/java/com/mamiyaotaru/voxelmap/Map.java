@@ -938,7 +938,11 @@ public class Map implements Runnable, IChangeObserver, IReloadListener {
     }
 
     private boolean isChunkLive(WorldClient world, int chunkX, int chunkZ) {
-        return world.getChunkProvider().isChunkGeneratedAt(chunkX, chunkZ) && world.getChunk(chunkX, chunkZ).isTerrainPopulated();
+        try {
+            return world.getChunkProvider().isChunkGeneratedAt(chunkX, chunkZ) && world.getChunk(chunkX, chunkZ).isTerrainPopulated();
+        } catch (ArrayIndexOutOfBoundsException ignored) {
+            return false;
+        }
     }
 
     private int getPixelColor(boolean needBiome, boolean needHeightAndID, boolean needTint, boolean needLight, boolean nether, boolean caves, WorldClient world, int zoom, int multi, int startX, int startZ, int imageX, int imageY) {

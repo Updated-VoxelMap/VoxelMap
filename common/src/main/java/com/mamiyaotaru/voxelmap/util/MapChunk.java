@@ -3,13 +3,14 @@ package com.mamiyaotaru.voxelmap.util;
 import com.mamiyaotaru.voxelmap.DebugRenderState;
 import com.mamiyaotaru.voxelmap.VoxelConstants;
 import com.mamiyaotaru.voxelmap.interfaces.IChangeObserver;
+import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.world.chunk.Chunk;
 
 public class MapChunk {
     private final int x;
     private final int z;
     private Chunk chunk;
-    private volatile boolean isChanged;
+    private final AtomicBoolean isChanged = new AtomicBoolean(true);
     private boolean isLoaded;
     private boolean isSurroundedByLoaded;
 
@@ -19,15 +20,14 @@ public class MapChunk {
         this.chunk = VoxelConstants.getPlayer().world.getChunk(x, z);
         this.isLoaded = this.chunk != null && !this.chunk.isEmpty() && VoxelConstants.getPlayer().world.getChunkProvider().isChunkGeneratedAt(x, z);
         this.isSurroundedByLoaded = false;
-        this.isChanged = true;
     }
 
     public void checkIfChunkChanged(IChangeObserver changeObserver) {
-        if (this.hasChunkLoadedOrUnloaded() || this.isChanged) {
+        boolean loadedOrUnloaded = this.hasChunkLoadedOrUnloaded();
+        if (this.isChanged.getAndSet(false) || loadedOrUnloaded) {
             DebugRenderState.checkChunkX = x;
             DebugRenderState.checkChunkZ = z;
             DebugRenderState.chunksChanged++;
-            this.isChanged = false;
             changeObserver.processChunk(this.chunk);
         }
 
@@ -88,6 +88,6 @@ public class MapChunk {
     }
 
     public void setModified(boolean isModified) {
-        this.isChanged = isModified;
+        this.isChanged.set(isModified);
     }
 }

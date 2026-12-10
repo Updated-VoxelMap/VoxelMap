@@ -11,7 +11,7 @@ val mcpMappings by extra { "22-1.8.9" }
 val spigotApiVersion by extra { "1.8.8-R0.1-SNAPSHOT" }
 val voxelConfigVersion by extra { "1.0.2" }
 val jomlVersion by extra { "1.10.5" }
-val voxelMapVersion by extra { "1.17.0" }
+val voxelMapVersion by extra { "1.17.1" }
 
 val fullVersion by extra { "1.8.9-${voxelMapVersion}" }
 

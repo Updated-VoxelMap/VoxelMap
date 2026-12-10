@@ -13,7 +13,7 @@ val paperApiVersion by extra { "1.16.5-R0.1-SNAPSHOT" }
 val voxelConfigVersion by extra { "1.0.2" }
 val jomlVersion by extra { "1.10.5" }
 val geckolibVersion by extra { "3.0.106" }
-val voxelMapVersion by extra { "1.17.0" }
+val voxelMapVersion by extra { "1.17.1" }
 
 val fullVersion by extra { "1.16.5-${voxelMapVersion}" }
 

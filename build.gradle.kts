@@ -16,7 +16,7 @@ val paperApiVersion by extra { "26.1.2.build.66-stable" }
 val voxelConfigVersion by extra { "1.0.2" }
 val geckolibVersion by extra { "5.5.3" }
 val alexsMobsVersion by extra { "2.3.0+26.1.2-fabric" }
-val voxelMapVersion by extra { "1.17.0" }
+val voxelMapVersion by extra { "1.17.1" }
 
 val fullVersion by extra { "26.1-${voxelMapVersion}" }
 

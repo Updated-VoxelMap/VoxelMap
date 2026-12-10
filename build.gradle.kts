@@ -16,7 +16,7 @@ val paperApiVersion by extra { "1.21.1-R0.1-20250328.161643-128" }
 val voxelConfigVersion by extra { "1.0.2" }
 val geckolibVersion by extra { "4.7.3" }
 val alexsMobsVersion by extra { "2.3.0+1.21.1-neoforge" }
-val voxelMapVersion by extra { "1.17.0" }
+val voxelMapVersion by extra { "1.17.1" }
 
 val fullVersion by extra { "1.21-${voxelMapVersion}" }
 

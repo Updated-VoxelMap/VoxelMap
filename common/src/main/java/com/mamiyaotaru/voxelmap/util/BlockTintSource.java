@@ -25,7 +25,7 @@ public record BlockTintSource(BlockColor blockColor, int tintIndex) {
         for (Class<?> c = type; c != null && c != Block.class; c = c.getSuperclass()) {
             for (Method method : c.getDeclaredMethods()) {
                 Class<?>[] params = method.getParameterTypes();
-                if (method.getReturnType() == int.class && params.length == 3 && params[0] == IBlockAccess.class && params[1] == BlockPos.class && params[2] == int.class) {
+                if ((method.getName().equals("colorMultiplier") || method.getName().equals("func_180662_a")) && method.getReturnType() == int.class && params.length == 3 && params[0] == IBlockAccess.class && params[1] == BlockPos.class && params[2] == int.class) {
                     return true;
                 }
             }

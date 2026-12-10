@@ -17,7 +17,7 @@ val jomlVersion by extra { "1.10.5" }
 val geckolibVersion by extra { "3.1.40" }
 val originalAlexsMobsVersion by extra { "1.21.1" }
 val citadelVersion by extra { "1.12.6" }
-val voxelMapVersion by extra { "1.17.0" }
+val voxelMapVersion by extra { "1.17.1" }
 
 val fullVersion by extra { "1.19.2-${voxelMapVersion}" }
 

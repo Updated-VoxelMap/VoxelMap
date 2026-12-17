@@ -67,7 +67,7 @@ tasks.named(voxelConfig.classesTaskName) {
 dependencies {
     jarJar(project(":neoforge", "serviceConfig"))
 
-    shade("de.voxelmap:voxelconfig-mc26.4:${voxelConfigVersion}")
+    shade("de.voxelmap:voxelconfig-mc26.4.1:${voxelConfigVersion}")
 }
 
 tasks.jar {

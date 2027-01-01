@@ -4,12 +4,12 @@ import com.mamiyaotaru.voxelmap.packets.VoxelMapSettingsPayload;
 import com.mamiyaotaru.voxelmap.server.VoxelmapServerConfigManager;
 import com.mojang.brigadier.context.CommandContext;
 import java.nio.file.Path;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStartingEvent;
@@ -38,7 +38,7 @@ public final class VoxelMapForgeServerMod {
 
     private void onRegisterCommands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("voxelmap")
-                .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("reload").executes(this::reloadCommand)));
     }
 
